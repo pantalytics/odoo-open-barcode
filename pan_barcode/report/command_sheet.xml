@@ -13,10 +13,10 @@
                         ('OCDDISC', env._('Close the Transfer')), ('OBTCANC', env._('Cancel the Transfer')),
                         ('OBTRETU', env._('Return')), ('OBTHOME', env._('Barcode Home'))]"/>
                     <table class="table table-bordered text-center">
-                        <tr t-foreach="range(0, len(commands), 2)" t-as="row" style="page-break-inside: avoid;">
-                            <td t-foreach="commands[row:row + 2]" t-as="command" class="w-50 py-4">
+                        <tr t-foreach="range(0, len(commands), 3)" t-as="row" style="page-break-inside: avoid;">
+                            <td t-foreach="commands[row:row + 3]" t-as="command" style="width: 33%;" class="py-4">
                                 <h4 t-out="command[1]"/>
-                                <div t-out="command[0]" t-options="{'widget': 'barcode', 'width': 600, 'height': 100, 'img_style': 'width:280px;height:60px'}"/>
+                                <div t-out="command[0]" t-options="{'widget': 'barcode', 'width': 600, 'height': 100, 'img_style': 'width:200px;height:60px'}"/>
                                 <small t-out="command[0]"/>
                             </td>
                         </tr>

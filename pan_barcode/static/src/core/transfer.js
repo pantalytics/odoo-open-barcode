@@ -146,7 +146,8 @@ export class Transfer extends Work {
         );
         const fits = planned && (!planned.lot_name || !item.lotName || planned.lot_name === item.lotName);
         const from = (fits ? planned : null) || stock.find((quant) => !quant.owner) || stock[0] || before;
-        const line = planned || before;
+        // Where a colleague or an earlier scan put its pieces is not where these go.
+        const line = planned || (before?.placed ? null : before);
         return {
             product: item.product,
             uom: item.uom,

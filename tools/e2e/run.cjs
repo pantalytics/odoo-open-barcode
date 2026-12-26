@@ -2,11 +2,11 @@
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 // The app in a real browser with a scanner that types. Makes a warehouse of its own; needs admin/admin on a
 // database that may be written to. Numbers are those of docs/SCENARIOS.md.
-//   BASE=http://127.0.0.1:8069 DB=barcode node tools/e2e/run.cjs [transfer] [count] [trouble] [large]
+//   BASE=http://127.0.0.1:8069 DB=barcode node tools/e2e/run.cjs [transfer] [count] [trouble] [large] [batch] [camera]
 // SHOTS=folder: also screenshots, at 390 and 1280 wide.
 const {check, done, open: browser, quit, said} = require("./lib.cjs");
 const {Warehouse} = require("./data.cjs");
-const PARTS = ["transfer", "count", "trouble", "large", "batch"];
+const PARTS = ["transfer", "count", "trouble", "large", "batch", "camera"];
 
 (async () => {
     const parts = process.argv.slice(2).length ? process.argv.slice(2) : PARTS;
