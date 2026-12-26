@@ -87,6 +87,10 @@ export class Transfer extends Lines {
             if (this.linesOf(item.product).some((line) => line.picked && line.lot_name === item.lotName)) {
                 return wrong(_t("%s was already scanned.", item.lotName));
             }
+            const other = this.takesFromStock && lot && this.serialElsewhere(lot, item);
+            if (other) {
+                return other;
+            }
             if (!this.takesFromStock && lot && this.records.serials[lot.id]) {
                 return wrong(this.records.serials[lot.id]);
             }
@@ -148,6 +152,19 @@ export class Transfer extends Lines {
         this.lotName = lotName;
         this.undoable.push({ uids, product, lotName, name });
         this.recent.push(...uids.map((uid) => ({ uid, placed: Boolean(placed), packed })));
+    }
+
+    /** Odoo has this serial number, but not where it is taken now: it cannot be in both. */
+    serialElsewhere(lot, item) {
+        const quants = (this.records.stock.get(item.product) || []).filter((quant) => quant.lot === lot.id && quant.qty > 0);
+        const { location, package: pack } = this.piece(item, this.document.pickings ? undefined : this.document.id);
+        const isIt = (quant) => quant.location === location && (quant.package || false) === (pack || false);
+        if (!quants.length || quants.some(isIt)) {
+            return null;
+        }
+        const [{ location: place, package: box }] = quants;
+        const where = box ? this.records.name("packages", box) : this.records.name("locations", place);
+        return wrong(_t("%(name)s is in %(location)s.", { name: item.lotName, location: where }));
     }
 
     needsPlace() {

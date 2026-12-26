@@ -250,6 +250,33 @@ class TestScans(BarcodeCase):
         take = {"kind": "take", "package": pallet.id, "seen": seen}
         self.assertEqual(self._codes(self._scan(picking, take)), ["changed"])
 
+    def test_package_with_products_of_no_line(self):
+        """The screen is told what else is in a package, and gets it when it asks."""
+        pallet, _boxes = self._pallet()
+        picking = self._transfer("outgoing", (self.product, 3))
+        sent = self.app.open_document(picking._name, picking.id)["records"]["packages"]
+        self.assertEqual(
+            {package["name"]: package["more"] for package in sent},
+            {"PALLET": self.other.ids, "BOX1": []},
+        )
+        found = self.app.find(picking._name, picking.id, ["PALLET"])
+        self.assertEqual([p["more"] for p in found["records"]["packages"]], [[]] * 3)
+        self.assertEqual(sum(quant["qty"] for quant in found["stock"]), 5)
+
+    def test_serial_taken_where_it_is_not(self):
+        """Odoo has it on another shelf: moving it from here would leave it on both."""
+        lot = self.env["stock.lot"].create({"name": "S1", "product_id": self.serial.id})
+        self._put(self.serial, 1, self.shelf_a, lot_id=lot)
+        picking = self._transfer("internal")
+        scan = {"product": self.serial.id, "lot": lot.id, "yes": ["stock"]}
+        wrong = {**scan, "location": self.shelf_b.id}
+        [refused] = self._scan(picking, wrong)
+        self.assertIn(self.shelf_a.name, refused["message"])
+        self.assertEqual(
+            self._codes(self._scan(picking, {**scan, "location": self.shelf_a.id})),
+            ["ok"],
+        )
+
     # -- what only a yes allows ----------------------------------------------------------------
 
     def test_more_than_there_is(self):

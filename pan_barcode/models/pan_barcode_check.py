@@ -83,11 +83,7 @@ class PanBarcode(models.AbstractModel):
     def _check_stock(self, document, piece, base, yes):
         """More than Odoo has of exactly this: the place, the lot, the package, the owner."""
         product = piece["product_id"]
-        if (
-            "stock" in yes
-            or not product.is_storable
-            or piece["location_id"].usage not in STOCK
-        ):
+        if not product.is_storable or piece["location_id"].usage not in STOCK:
             return
         by_lot = self._tracked(product, self._picking_type(document))
 
@@ -114,7 +110,23 @@ class PanBarcode(models.AbstractModel):
             for line in lines
             if line.picked and is_it(line, self._lot_name(line))
         )
-        if product.uom_id.compare(taken + base, there) > 0:
+        if product.uom_id.compare(taken + base, there) <= 0:
+            return
+        # One piece cannot be here and there: no yes helps.
+        if by_lot and product.tracking == "serial" and piece["lot_id"]:
+            elsewhere = quants.search(
+                [
+                    ("lot_id", "=", piece["lot_id"].id),
+                    ("quantity", ">", 0),
+                    ("location_id.usage", "in", STOCK),
+                ],
+                limit=1,
+            )
+            if elsewhere:
+                self._is_elsewhere(
+                    piece["lot_id"], elsewhere.package_id or elsewhere.location_id
+                )
+        if "stock" not in yes:
             raise Refused(
                 "stock",
                 _(

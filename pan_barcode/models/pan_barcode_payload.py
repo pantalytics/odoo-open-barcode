@@ -319,6 +319,7 @@ class PanBarcode(models.AbstractModel):
     ):
         products = products if products is not None else self.env["product.product"]
         packages = self._with_containers(packages)
+        inside = self._products_in(packages)
         with_image = {
             product.id
             for product in products.with_context(bin_size=True)
@@ -352,6 +353,7 @@ class PanBarcode(models.AbstractModel):
                     "name": package.name,
                     "location": package.location_id.id,
                     "path": package.parent_path,
+                    "more": sorted(inside.get(package.id, set()) - set(products.ids)),
                 }
                 for package in packages or []
             ],
@@ -435,6 +437,8 @@ class PanBarcode(models.AbstractModel):
             locations=locations | stock.location_id | packages.location_id,
             owners=stock.owner_id,
         )
+        for package in records["packages"]:
+            package["more"] = []
         return {
             "records": records,
             "stock": [self._stock_values(quant) for quant in stock],

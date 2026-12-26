@@ -9,7 +9,7 @@ class Floor {
     static refused = 0;
 
     constructor(n, mode, owner, products) {
-        Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set()});
+        Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set(), known: new Set()});
         this.stock = new Map(); // "place|lot|pack|owner" per product id
         this.packs = new Map(); // name: {place, parent}
     }
@@ -112,7 +112,7 @@ class Floor {
         this.workers.get(who).pack = text.startsWith("Count in ") ? text.slice(9) : "";
     }
     alive(uid) {
-        return !this.refusals.has(uid);
+        return !this.refusals.has(uid) && !this.known.has(uid);
     }
     // Scanned and still to be put somewhere, as this worker knows.
     open(worker) {
@@ -132,7 +132,7 @@ class Floor {
         }
         const targets = this.open(worker).filter((item) => !item.placed).map((item) => item.piece.uid);
         const said = Number(text.split(" ")[0]);
-        if (said !== new Set(targets).size && !this.refusals.size && this.workers.size === 1) {
+        if (said !== new Set(targets).size && !this.known.size && !this.refusals.size && this.workers.size === 1) {
             this.fail(`"${text}", but ${new Set(targets).size} scans had no place`);
         }
         this.log.set(ops[0].uid, {worker, kind: "place", targets, place});
@@ -163,7 +163,7 @@ class Floor {
         }
         const targets = this.open(worker).filter((item) => !item.packed && !item.result).map((item) => item.piece.uid);
         const [{uid, of}] = ops;
-        if (Boolean(of) !== Boolean(targets.length) && !this.refusals.size && this.workers.size === 1) {
+        if (Boolean(of) !== Boolean(targets.length) && !this.known.size && !this.refusals.size && this.workers.size === 1) {
             this.fail(`"${text}": ${of ? "nothing new was scanned" : "it took everything, not what was scanned"}`);
         }
         this.log.set(uid, {worker, kind: "pack", targets: of ? targets : [], name: code === "OBTPACK" ? "new" : code});
@@ -182,7 +182,7 @@ class Floor {
         const last = worker.done.pop() || [];
         const of = ops[0].of;
         // With two people the screen can be a few seconds behind; then the server refuses.
-        if (this.workers.size === 1 && !this.refusals.size && String(last) !== String(of)) {
+        if (this.workers.size === 1 && !this.known.size && !this.refusals.size && String(last) !== String(of)) {
             this.fail(`"${text}": that is not the last scan`);
         }
         const [piece] = worker.pieces.filter((other) => of.includes(other.uid));

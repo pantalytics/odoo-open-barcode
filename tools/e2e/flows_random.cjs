@@ -38,6 +38,7 @@ module.exports = async ({w}) => {
         const u = await browser(login, {phone: true});
         await u.context.addInitScript((prefix) => {
             window.pushed = [];
+            window.known = []; // refused before what is scanned next
             window.told = [];
             let last;
             // Everything the big line said: news about an earlier scan can come right after this one.
@@ -52,6 +53,9 @@ module.exports = async ({w}) => {
             const set = Storage.prototype.setItem;
             Storage.prototype.setItem = function (key, value) {
                 const entry = key.startsWith(prefix) && JSON.parse(value);
+                if (entry && entry.problem && !window.pushed.length) {
+                    window.known.push(entry.op.uid);
+                }
                 if (entry && !entry.problem && !window.pushed.some((op) => op.uid === entry.op.uid)) {
                     window.pushed.push(entry.op);
                 }
@@ -185,7 +189,8 @@ module.exports = async ({w}) => {
         return done(floor, who, code, text);
     }
     async function done(floor, who, code, text) {
-        const ops = await who.page.evaluate(() => window.pushed.splice(0));
+        const [ops, known] = await who.page.evaluate(() => [window.pushed.splice(0), window.known.splice(0)]);
+        known.forEach((uid) => floor.known.add(uid));
         floor.note(`${who.name} ${code} | ${text}${ops.length ? ` [${ops.map((op) => op.kind)}]` : ""}`);
         return {text, ops, good: !text.startsWith("wrong: ") && text !== "Nothing changed"};
     }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { allowTranslations } from "@web/../tests/web_test_helpers";
 import { buildRows } from "@pan_barcode/core/rows";
-import { A, B, BOLT, confirm, delivery, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
+import { A, B, BOLT, confirm, delivery, DRILL, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
 
 describe.current.tags("headless");
 beforeEach(allowTranslations);
@@ -352,6 +352,23 @@ describe("packages", () => {
         const [take] = work.pending;
         expect(work.setQuantity(work.target(NUT), 0).ops[0]).toMatchObject({ kind: "undo", of: [take.uid] });
         expect([work.picked(NUT), work.picked(BOLT)]).toEqual([0, 0]);
+    });
+
+    test("a package with a product in it that the screen does not have: asked, not taken in part", () => {
+        const work = delivery(asked, { stock });
+        work.records.add({ records: { packages: [{ id: 5, name: "PALLET", location: A, path: "5/", more: [12345] }] } });
+        expect(work.records.package("PALLET")).toBe(undefined);
+        expect(work.records.package("PACK6").id).toBe(6);
+    });
+
+    test("a serial number on another location than the one scanned: said where, no yes", () => {
+        const work = move([], { stock: [quant(DRILL, A, 1, { lot: 3 })] });
+        work.records.serials = {};
+        scan(work, "LOC-B", "DRILL");
+        const last = scan(work, "S1");
+        expect([last.message, last.ask]).toEqual(["S1 is in A.", undefined]);
+        scan(work, "LOC-A", "DRILL");
+        expect(scan(work, "S1").ok).toBe(true);
     });
 
     test("a box taken off a pallet: what is put on the pallet stays where the pallet is", () => {

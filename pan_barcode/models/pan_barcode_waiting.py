@@ -4,10 +4,25 @@ from odoo import api, models
 
 
 class PanBarcode(models.AbstractModel):
-    """A document that is opened while scans for it still wait on the device: they can be of
-    products, packages and places that the document itself does not know yet."""
+    """What the screen needs beside the document itself: a document that is opened while scans for
+    it still wait on the device, and packages with other products in them."""
 
     _inherit = "pan.barcode"
+
+    @api.model
+    def _products_in(self, packages):
+        """{package: products in it}, also those in packages in it. The screen asks for what is in a
+        package that has something else in it than the document's own products."""
+        found = {}
+        if packages:
+            groups = self.env["stock.quant"]._read_group(
+                [("package_id", "child_of", packages.ids), ("quantity", ">", 0)],
+                ["package_id", "product_id"],
+            )
+            for package, product in groups:
+                for outer in (package.parent_path or "").split("/")[:-1]:
+                    found.setdefault(int(outer), set()).add(product.id)
+        return found
 
     @api.model
     def _add_waiting(self, document, payload, scans):

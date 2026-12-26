@@ -86,8 +86,10 @@ export class Records {
         return this._lots.get(name) || [];
     }
 
+    /** Not one with products in it that are not here: then the server has to say what is in it. */
     package(name) {
-        return this._packages.get(name);
+        const pack = this._packages.get(name);
+        return pack?.more?.some((id) => !this.products.has(id)) ? undefined : pack;
     }
 
     location(code) {
