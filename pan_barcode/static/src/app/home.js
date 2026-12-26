@@ -118,6 +118,10 @@ export class Home extends Component {
         return this.barcode.open(`stock.location-${id}`);
     }
 
+    get soundLabel() {
+        return this.state.muted ? _t("Sound On") : _t("Sound Off");
+    }
+
     toggleSound() {
         this.barcode.sound.toggle();
         this.state.muted = this.barcode.sound.muted;

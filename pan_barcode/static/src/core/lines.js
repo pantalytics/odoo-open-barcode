@@ -1,0 +1,154 @@
+import { Work } from "./work";
+
+// What makes two picked pieces the same, but for their unit. The server has the same list.
+export const SAME = ["product", "lot_name", "package", "owner", "location", "result", "dest", "picking"];
+export const same = (one, two, names = SAME) => names.every((name) => (one[name] || false) === (two[name] || false));
+export const only = (line) => Object.fromEntries(SAME.map((name) => [name, line[name] || false]));
+export const sum = (items, name) => items.reduce((total, item) => total + item[name], 0);
+
+/** The lines of a transfer or batch, with the scans on top that the server did not answer yet. */
+export class Lines extends Work {
+    get takesFromStock() {
+        return this.isStock(this.document.location);
+    }
+
+    get putsInStock() {
+        return this.isStock(this.document.dest);
+    }
+
+    isStock(id) {
+        return ["internal", "transit", "view"].includes(this.records.locations.get(id)?.usage);
+    }
+
+    linesOf(product, picking) {
+        return this.lines.filter((line) => line.product === product && (!picking || line.picking === picking));
+    }
+
+    demand(product, picking) {
+        const moves = this.moves.filter((move) => move.product === product && (!picking || move.picking === picking));
+        return this.round(sum(moves, "demand"));
+    }
+
+    picked(product, picking) {
+        return this.round(sum(this.linesOf(product, picking).filter((line) => line.picked), "base"));
+    }
+
+    /** Whether a package is another one, or in it. */
+    isInside(id, outer) {
+        const [path, above] = [this.records.packages.get(id)?.path, this.records.packages.get(outer)?.path];
+        return id === outer || Boolean(path && above && path.startsWith(above));
+    }
+
+    /** Where a package goes with this transfer, or else where it stands: what is put in it goes there too. */
+    homeOf(pack) {
+        const inside = this.lines.find((line) => line.picked && line.result && this.isInside(line.result, pack.id));
+        return inside ? inside.dest : this.isStock(pack.location) ? pack.location : false;
+    }
+
+    // -- the lines while the server has not answered -------------------------------------------
+
+    apply(op, products) {
+        const mine = (piece) => !products || products.has(piece.product);
+        const move = (uids, change) => {
+            for (const uid of uids) {
+                const pieces = this.now.get(uid) || [];
+                const after = pieces.map((piece) => ({ ...piece, ...change(piece) }));
+                pieces.forEach((piece, at) => {
+                    if (mine(piece)) {
+                        this.applyAdd(piece, -piece.qty, false);
+                        this.applyAdd(after[at], piece.qty, false);
+                    }
+                });
+                this.now.set(uid, after);
+            }
+        };
+        switch (op.kind) {
+            case "add":
+            case "take": {
+                const pieces = op.show || [{ ...only(op), lot_name: op.lot_name || "", uom: op.uom, qty: op.qty, placed: op.placed }];
+                this.now.set(op.uid, pieces);
+                return pieces.filter(mine).forEach((piece) => this.applyAdd(piece, piece.qty));
+            }
+            case "set":
+                return this.applySet(op, mine);
+            case "undo":
+                for (const piece of this.piecesOf(op.of).filter(mine)) {
+                    this.applyAdd(piece, -piece.qty);
+                }
+                return op.of.forEach((uid) => this.now.set(uid, []));
+            case "place":
+                return move(op.of, () => ({ dest: op.dest, placed: true }));
+            case "pack": {
+                const change = { result: op.package || op.name || true, ...(op.home ? { dest: op.home, placed: true } : {}) };
+                if (op.of) {
+                    return move(op.of, (piece) => (piece.result ? {} : change));
+                }
+                this.lines = this.lines.map((line) => (line.picked && !line.result && mine(line) ? { ...line, ...change } : line));
+                for (const [uid, pieces] of this.now) {
+                    this.now.set(uid, pieces.map((piece) => (piece.result ? piece : { ...piece, ...change })));
+                }
+            }
+        }
+    }
+
+    /** A typed quantity: all pieces of one place, lot, package and transfer are of this scan from now on. */
+    applySet(op, mine) {
+        const piece = { ...only(op), lot_name: op.lot_name || "", uom: this.product(op.product).uom, placed: op.placed };
+        for (const [uid, pieces] of this.now) {
+            if (pieces.some((other) => same(other, piece))) {
+                this.now.set(uid, pieces.filter((other) => !same(other, piece)));
+            }
+        }
+        this.now.set(op.uid, op.qty ? [{ ...piece, qty: op.qty }] : []);
+        if (mine(piece)) {
+            const more = this.round(op.qty - op.base);
+            this.free(piece, more);
+            this.lines = this.lines.filter((line) => !line.picked || !same(line, piece));
+            this.applyAdd(piece, op.qty, false);
+        }
+    }
+
+    applyAdd(piece, qty, frees = true) {
+        const product = this.product(piece.product);
+        const base = this.round(this.records.convert(qty, piece.uom, product.uom) ?? qty);
+        if (frees) {
+            this.free(piece, base);
+        }
+        const line = this.lines.find((other) => other.picked && other.uom === piece.uom && same(other, piece));
+        if (line) {
+            const changed = { ...line, qty: this.round(line.qty + qty), base: this.round(line.base + base) };
+            this.lines = this.lines.flatMap((other) => (other !== line ? [other] : changed.qty > 0 ? [changed] : []));
+        } else if (qty > 0) {
+            const fresh = { ...only(piece), lot_name: piece.lot_name || "", uom: piece.uom, placed: Boolean(piece.placed) };
+            this.lines = [...this.lines, { ...fresh, id: `new-${this.version}-${this.lines.length}`, qty, base, picked: true }];
+        }
+    }
+
+    /** Take scanned pieces off what still waits, or put them back. The server does it exactly. */
+    free(piece, base) {
+        const fits = (line) =>
+            Number(line.location === piece.location) * 2 + Number(!line.lot_name || line.lot_name === (piece.lot_name || ""));
+        const waiting = this.linesOf(piece.product, piece.picking)
+            .filter((line) => !line.picked)
+            .sort((one, two) => fits(two) - fits(one));
+        if (base < 0) {
+            if (waiting.length && this.demand(piece.product) > this.picked(piece.product) + base) {
+                this.swap(waiting[0], this.round(waiting[0].base - base));
+            }
+            return;
+        }
+        for (const line of waiting) {
+            const part = Math.min(base, line.base);
+            this.swap(line, this.round(line.base - part));
+            base = this.round(base - part);
+            if (base <= 0) {
+                return;
+            }
+        }
+    }
+
+    swap(line, base) {
+        const qty = this.round((line.qty * base) / line.base);
+        this.lines = this.lines.flatMap((other) => (other !== line ? [other] : base > 0 ? [{ ...line, base, qty }] : []));
+    }
+}

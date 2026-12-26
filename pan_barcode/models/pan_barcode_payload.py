@@ -71,6 +71,11 @@ class PanBarcode(models.AbstractModel):
             payload["stock"] = [self._stock_values(quant) for quant in stock]
         if products is None:
             payload["settings"] = self._settings(document)
+            payload["booked"] = {
+                scan.uid: scan.booked
+                for scan in self.env["pan.barcode.scan"]._own(document)
+                if scan.booked
+            }
         if counting:
             payload["serials"] = self._serials(lines.lot_id, document)
         payload["records"] = self._records(

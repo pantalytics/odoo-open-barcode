@@ -1,48 +1,27 @@
 import { _t } from "@web/core/l10n/translation";
-import { ok, Work, wrong } from "./work";
-
-// What makes two picked pieces the same line. The server has the same list.
-const SAME = ["product", "lot_name", "package", "owner", "location", "uom", "result", "dest", "picking"];
-const same = (one, two) => SAME.every((name) => (one[name] || false) === (two[name] || false));
-const sum = (items, name) => items.reduce((total, item) => total + item[name], 0);
+import { Lines, only, SAME, same, sum } from "./lines";
+import { ok, wrong } from "./work";
 
 /** A receipt, delivery, internal transfer or batch while it is scanned. */
-export class Transfer extends Work {
+export class Transfer extends Lines {
     constructor(payload) {
         super(payload);
         this.here = null; // the location scanned to take from
         this.there = null; // the location scanned to put in, before the products
-        this.recent = []; // pieces scanned and not put in a location or package yet
+        this.recent = []; // [{uid, placed, packed}]: scans not put in a location or package yet
     }
 
-    get isIncoming() {
-        return !this.takesFromStock;
+    remember() {
+        const { here, there, recent } = this;
+        return { ...super.remember(), here, there, recent: recent.slice(-2000) };
     }
 
-    get takesFromStock() {
-        return this.isStock(this.document.location);
-    }
-
-    get putsInStock() {
-        return this.isStock(this.document.dest);
-    }
-
-    isStock(id) {
-        return ["internal", "transit", "view"].includes(this.records.locations.get(id)?.usage);
-    }
-
-    linesOf(product) {
-        return this.lines.filter((line) => line.product === product);
-    }
-
-    demand(product, picking) {
-        const moves = this.moves.filter((move) => move.product === product && (!picking || move.picking === picking));
-        return this.round(sum(moves, "demand"));
-    }
-
-    picked(product, picking) {
-        const lines = this.linesOf(product).filter((line) => line.picked && (!picking || line.picking === picking));
-        return this.round(sum(lines, "base"));
+    forget(op) {
+        super.forget(op);
+        // A location or package that was refused: those scans still have to go somewhere.
+        const back = op.before || [];
+        const gone = new Set([op.uid, ...back.map((entry) => entry.uid)]);
+        this.recent = [...back, ...this.recent.filter((entry) => !gone.has(entry.uid))];
     }
 
     // -- a scan --------------------------------------------------------------------------------
@@ -87,79 +66,129 @@ export class Transfer extends Work {
             return item;
         }
         const product = this.product(item.product);
-        const type = this.settings.type;
-        if (this.takesFromStock && this.settings.locations && type.source === "required" && !this.here) {
+        if (this.needsPlace()) {
             return wrong(_t("Scan the location first"));
         }
-        const lines = this.linesOf(item.product);
         if (product.tracking === "serial" && item.lotName) {
             const lot = this.records.lotsNamed(item.lotName).find((other) => other.product === item.product);
-            if (lines.some((line) => line.picked && line.lot_name === item.lotName)) {
+            if (this.linesOf(item.product).some((line) => line.picked && line.lot_name === item.lotName)) {
                 return wrong(_t("%s was already scanned.", item.lotName));
             }
             if (!this.takesFromStock && lot && this.records.serials[lot.id]) {
                 return wrong(this.records.serials[lot.id]);
             }
         }
-        const piece = this.piece(item, lines);
-        if (scan.dest) {
-            Object.assign(piece, { dest: scan.dest, placed: true });
-        }
-        const refusal = this.checkAsked(item, product) || this.checkLot(item, product, lines);
+        const refusal = this.checkAsked(item, product) || this.checkLot(item, product);
         if (refusal) {
             return refusal;
         }
-        const question = this.ask(this.reasons(item, piece, product, lines), () => this.item(scan));
+        const parts = this.divide(item);
+        // They come from one place, also when they are for two transfers.
+        const piece = this.piece(item, parts[0].picking);
+        if (scan.dest) {
+            Object.assign(piece, { dest: scan.dest, placed: true });
+        }
+        const reasons = this.reasons(item, piece, product);
+        const question = this.ask(reasons, () => this.item(scan));
         if (question) {
             return question;
         }
-        const over = this.allowed.has(`over-${item.product}`);
-        const extra = this.allowed.has(`extra-${item.product}`);
-        const ops = this.divide(item).map((part) => ({ kind: "add", ...piece, ...part, over, extra, expiry: scan.expiry }));
+        const yes = this.answered(reasons);
+        const ops = parts.map((part) => {
+            const dest = piece.placed ? piece.dest : this.destOf(item, part.picking);
+            return { kind: "add", ...piece, ...part, dest, yes, expiry: scan.expiry };
+        });
         this.commit(ops);
-        this.waiting = null;
-        this.current = item.product;
-        this.lotName = item.lotName;
-        const pieces = ops.map((op) => ({ ...Object.fromEntries(SAME.map((name) => [name, op[name]])), qty: op.qty }));
-        this.remember(pieces, ops, { placed: piece.placed });
-        const packed = scan.package || scan.packageName ? this.scanPackage(scan.package, scan.packageName, true) : null;
-        if (packed?.ok) {
+        this.scanned(ops, item.product, item.lotName, { placed: piece.placed });
+        if (scan.package || scan.packageName) {
+            const pack = scan.package ? this.records.packages.get(scan.package) : null;
+            const packed = this.pack({ pack, name: scan.packageName, uids: ops.map((op) => op.uid) });
+            if (!packed.ok) {
+                return { ...packed, ops };
+            }
             ops.push(...packed.ops);
         }
         const now = this.picked(item.product);
-        const asked = this.demand(item.product);
-        const complete = this.document.planned && asked && now >= asked;
-        const count = this.document.planned && asked ? `${now} / ${asked}` : `${now}`;
+        const asked = this.document.planned && this.demand(item.product);
         const whom = this.forWhom(ops);
-        const text = `${product.name}: ${count} ${this.unit(product.uom)}`;
-        return ok(whom ? `${whom} · ${text}` : text, { ops, complete, product: item.product });
+        // No template in a template: Odoo's minifier takes the spaces out of the inner one.
+        const name = [product.name, item.lotName].filter(Boolean).join(" ");
+        const text = `${name}: ${asked ? now + " / " + asked : now} ${this.unit(product.uom)}`;
+        return ok(whom ? `${whom} · ${text}` : text, { ops, complete: asked && now >= asked, product: item.product });
     }
 
-    /** Where the pieces come from and go to: what was scanned, else what Odoo planned. */
-    piece(item, lines) {
-        const waiting = lines.filter((line) => !line.picked && (!this.here || line.location === this.here));
-        const planned = waiting.find((line) => line.lot_name === item.lotName) || waiting.find((line) => !line.lot_name) || waiting[0];
-        const before = lines.filter((line) => line.picked && (!this.here || line.location === this.here)).at(-1);
-        const stock = (this.records.stock.get(item.product) || []).filter(
-            (quant) =>
-                (!this.here || quant.location === this.here) && (!item.lotName || this.records.name("lots", quant.lot) === item.lotName)
-        );
-        const fits = planned && (!planned.lot_name || !item.lotName || planned.lot_name === item.lotName);
-        const from = (fits ? planned : null) || stock.find((quant) => !quant.owner) || stock[0] || before;
-        // Where a colleague or an earlier scan put its pieces is not where these go.
-        const line = planned || (before?.placed ? null : before);
+    scanned(ops, product, lotName, { placed = false, packed = false } = {}) {
+        const uids = ops.map((op) => op.uid);
+        this.waiting = null;
+        this.current = product;
+        this.lotName = lotName;
+        this.undoable.push({ uids, product, lotName });
+        this.recent.push(...uids.map((uid) => ({ uid, placed: Boolean(placed), packed })));
+    }
+
+    needsPlace() {
+        return this.takesFromStock && this.settings.locations && this.settings.type.source === "required" && !this.here;
+    }
+
+    // -- which pieces ---------------------------------------------------------------------------
+
+    /** Where the pieces come from and go to: what was scanned, else what Odoo planned, else where there are enough. */
+    piece(item, picking, here = this.here) {
+        const near = (line) => !here || this.records.within(line.location, here);
+        const lines = this.linesOf(item.product, this.document.pickings && picking).filter(near);
+        const before = lines.filter((line) => line.picked).at(-1);
+        const from = this.takesFromStock ? this.source(item, lines, near) || before : null;
         return {
             product: item.product,
             uom: item.uom,
             lot_name: item.lotName,
-            location: this.takesFromStock ? this.here || from?.location || this.document.location : this.document.location,
-            package: (this.takesFromStock && from?.package) || false,
-            owner: from?.owner || false,
+            location: this.takesFromStock ? from?.location || here || this.document.location : this.document.location,
+            package: from?.package || false,
+            owner: (from || (this.takesFromStock ? null : lines.find((line) => !line.picked) || before))?.owner || false,
             result: false,
-            dest: this.there || line?.dest || this.document.dest,
+            dest: this.there || this.destOf(item, picking, lines),
             placed: Boolean(this.there),
         };
     }
+
+    destOf(item, picking, lines = this.linesOf(item.product, this.document.pickings && picking)) {
+        const waiting = lines.filter((line) => !line.picked);
+        const planned = waiting.find((line) => line.lot_name === item.lotName) || waiting[0];
+        const before = lines.filter((line) => line.picked).at(-1);
+        // Where a colleague or an earlier scan put its pieces is not where these go.
+        return this.there || (planned || (before?.placed ? null : before))?.dest || this.document.dest;
+    }
+
+    /** What was reserved, then goods that lie loose, then those in a package, then somebody else's. */
+    source(item, lines, near) {
+        const isLot = (name) => !item.lotName || !name || name === item.lotName;
+        const waiting = lines.filter((line) => !line.picked && isLot(line.lot_name));
+        waiting.sort((one, two) => Number(two.lot_name === item.lotName) - Number(one.lot_name === item.lotName));
+        const quants = (this.records.stock.get(item.product) || []).filter((quant) => near(quant) && isLot(this.records.name("lots", quant.lot)));
+        const order = (quant) => (quant.owner ? 4 : 0) + (quant.package ? 2 : 0) + (quant.location === this.here ? 0 : 1);
+        quants.sort((one, two) => order(one) - order(two));
+        const room = (place) => this.room({ ...place, product: item.product, lot_name: item.lotName });
+        const enough = (place) => room(place) >= item.base;
+        const some = (place) => room(place) > 0;
+        return waiting.find(enough) || quants.find((quant) => !quant.owner && enough(quant)) || waiting.find(some) || quants.find(some) || waiting[0] || quants[0];
+    }
+
+    room(piece) {
+        const { there, taken } = this.stockAt(piece);
+        return this.round(there - taken);
+    }
+
+    /** How many Odoo has of exactly this: the place, the lot, the package, the owner. And what was scanned of it here. */
+    stockAt(piece) {
+        const names = ["location", "package", "owner"];
+        const tracked = this.isTracked(this.product(piece.product));
+        const lot = (name) => !tracked || (name || "") === (piece.lot_name || "");
+        const quants = (this.records.stock.get(piece.product) || []).filter((quant) => same(quant, piece, names) && lot(this.records.name("lots", quant.lot)));
+        const taken = this.linesOf(piece.product).filter((line) => line.picked && same(line, piece, names) && lot(line.lot_name));
+        return { there: this.round(sum(quants, "qty")), taken: this.round(sum(taken, "base")) };
+    }
+
+    // -- what is refused or asked ---------------------------------------------------------------
 
     /** Refusals: more than asked or not asked, when the operation type does not want that. */
     checkAsked(item, product) {
@@ -184,55 +213,72 @@ export class Transfer extends Work {
         return _t("%(product)s: only %(asked)s %(unit)s asked.", { product: product.name, asked, unit: this.unit(product.uom) });
     }
 
-    /** The lots Odoo reserved and that were not scanned yet. */
-    reservedLots(lines) {
+    lotText(name, reserved) {
+        return _t("%(lot)s is not the lot that was reserved: %(reserved)s", { lot: name, reserved: reserved.join(", ") });
+    }
+
+    /** The lots Odoo reserved, or only those not scanned yet. */
+    reservedLots(product, waiting = false) {
+        const lines = this.linesOf(product).filter((line) => !waiting || !line.picked);
         return [...new Set(lines.map((line) => line.lot_name).filter(Boolean))];
     }
 
-    checkLot(item, product, lines) {
-        const reserved = this.reservedLots(lines);
-        const refuse = this.takesFromStock && this.settings.type.lot === "refuse";
+    checkLot(item, product) {
+        const reserved = this.reservedLots(product.id);
+        const refuse = this.document.planned && this.takesFromStock && this.settings.type.lot === "refuse";
         if (refuse && item.lotName && reserved.length && !reserved.includes(item.lotName)) {
-            return wrong(_t("%(lot)s is not the lot that was reserved: %(reserved)s", { lot: item.lotName, reserved: reserved.join(", ") }));
+            return wrong(this.lotText(item.lotName, reserved));
         }
         return null;
     }
 
-    /** What somebody has to say yes to before this counts, each once. */
-    reasons(item, piece, product, lines) {
-        const reasons = [];
+    askedReasons(item, product) {
         const id = item.product;
+        if (!this.document.planned) {
+            return [];
+        }
+        const reasons = [];
         const asked = this.demand(id);
-        if (this.document.planned && !asked) {
-            reasons.push({ key: `extra-${id}`, text: _t("%s is not on this transfer.", product.name) });
-        } else if (this.document.planned && this.round(this.picked(id) + item.base) > asked) {
-            reasons.push({ key: `over-${id}`, text: this.overText(product, asked) });
+        if (!asked) {
+            reasons.push({ kind: "extra", key: `extra-${id}`, text: _t("%s is not on this transfer.", product.name) });
+        } else if (this.round(this.picked(id) + item.base) > asked) {
+            reasons.push({ kind: "over", key: `over-${id}`, text: this.overText(product, asked) });
         }
-        if (!this.takesFromStock) {
-            return reasons;
-        }
-        const waiting = this.reservedLots(lines.filter((line) => !line.picked));
-        const scanned = lines.some((line) => line.picked && line.lot_name === item.lotName);
-        if (item.lotName && waiting.length && !waiting.includes(item.lotName) && !scanned) {
-            const text = _t("%(lot)s is not the lot that was reserved: %(reserved)s", { lot: item.lotName, reserved: waiting.join(", ") });
-            reasons.push({ key: `lot-${id}-${item.lotName}`, text });
-        }
-        if (product.storable) {
-            const here = (quant) => this.records.within(quant.location, piece.location);
-            const lot = (quant) => !item.lotName || this.records.name("lots", quant.lot) === item.lotName;
-            const there = this.round(sum((this.records.stock.get(id) || []).filter((quant) => here(quant) && lot(quant)), "qty"));
-            const taken = lines.filter((line) => line.picked && here(line) && (!item.lotName || line.lot_name === item.lotName));
-            if (this.round(sum(taken, "base") + item.base) > there) {
-                const place = this.records.name("locations", piece.location);
-                const text = _t("Odoo has %(there)s of %(product)s in %(place)s.", {
-                    there,
-                    product: [product.name, item.lotName].filter(Boolean).join(" "),
-                    place,
-                });
-                reasons.push({ key: `stock-${id}-${piece.location}-${item.lotName}`, text });
-            }
+        const waiting = this.reservedLots(id, true);
+        if (this.takesFromStock && item.lotName && waiting.length && !this.reservedLots(id).includes(item.lotName)) {
+            reasons.push({ kind: "lot", key: `lot-${id}-${item.lotName}`, text: this.lotText(item.lotName, waiting) });
         }
         return reasons;
+    }
+
+    /** What somebody has to say yes to before this counts, each once. */
+    reasons(item, piece, product) {
+        const reasons = this.askedReasons(item, product);
+        const { location, owner } = piece;
+        if (!this.takesFromStock || !product.storable) {
+            return reasons;
+        }
+        const place = piece.package ? this.records.name("packages", piece.package) : this.records.name("locations", location);
+        const name = [product.name, item.lotName].filter(Boolean).join(" ");
+        if (owner && !this.linesOf(item.product).some((line) => line.owner === owner)) {
+            const text = _t("%(product)s in %(place)s is of %(owner)s.", { product: name, place, owner: this.records.name("owners", owner) });
+            reasons.push({ kind: "owner", key: `owner-${item.product}-${owner}`, text });
+        }
+        const { there, taken } = this.stockAt(piece);
+        if (this.round(taken + item.base) > there) {
+            const key = ["stock", item.product, location, piece.package, owner, item.lotName].join("-");
+            reasons.push({ kind: "stock", key, text: _t("Odoo has %(there)s of %(product)s in %(place)s.", { there, product: name, place }) });
+        }
+        return reasons;
+    }
+
+    // -- a batch --------------------------------------------------------------------------------
+
+    /** The transfers of a batch that ask for a product; first those that wait for this lot. */
+    transfersFor(product, lotName) {
+        const own = this.document.pickings.filter(({ id }) => this.moves.some((move) => move.product === product && move.picking === id));
+        const waits = ({ id }) => this.linesOf(product, id).some((line) => !line.picked && line.lot_name === lotName);
+        return lotName ? [...own.filter(waits), ...own.filter((picking) => !waits(picking))] : own;
     }
 
     /**
@@ -240,11 +286,10 @@ export class Transfer extends Work {
      * box that is for two transfers are counted one by one. A single transfer takes everything.
      */
     divide(item) {
-        const pickings = this.document.pickings;
-        if (!pickings) {
+        if (!this.document.pickings) {
             return [{ qty: item.qty, uom: item.uom, picking: this.document.id }];
         }
-        const own = pickings.filter((picking) => this.moves.some((move) => move.product === item.product && move.picking === picking.id));
+        const own = this.transfersFor(item.product, item.lotName);
         const parts = [];
         let left = item.base;
         for (const { id } of own) {
@@ -262,14 +307,6 @@ export class Transfer extends Work {
     forWhom(ops) {
         const names = ops.map((op) => this.document.pickings?.find((picking) => picking.id === op.picking)?.name);
         return [...new Set(names.filter(Boolean))].join(", ");
-    }
-
-    remember(pieces, ops, { placed = false, packed = false } = {}) {
-        const uids = ops.map((op) => op.uid);
-        this.undoable.push({ pieces, uids });
-        for (const piece of pieces) {
-            this.recent.push({ piece, placed, packed, uids });
-        }
     }
 
     // -- locations -----------------------------------------------------------------------------
@@ -304,262 +341,274 @@ export class Transfer extends Work {
             this.touch();
             return ok(_t("Put in %s", name), { location: id });
         }
-        const items = open.map((entry) => ({ ...entry.piece }));
-        const ops = this.commit([{ kind: "place", dest: id, items }]);
-        for (const entry of open) {
-            entry.piece.dest = id;
-            entry.placed = true;
-        }
+        const before = open.map((entry) => ({ ...entry }));
+        const ops = this.commit([{ kind: "place", dest: id, of: open.map((entry) => entry.uid), before }]);
+        open.forEach((entry) => (entry.placed = true));
+        this.recent = this.recent.filter((entry) => !entry.packed || !entry.placed);
         return ok(_t("%(count)s scans put in %(name)s", { count: open.length, name }), { ops });
     }
 
     // -- packages ------------------------------------------------------------------------------
 
-    scanPackage(id, name, withItem = false) {
+    scanPackage(id, name) {
         const pack = id ? this.records.packages.get(id) : null;
         const contents = pack ? this.records.contents(pack) : [];
-        if (this.takesFromStock && contents.length && !withItem) {
+        if (this.takesFromStock && contents.length) {
             const inside = contents.every((quant) => this.records.within(quant.location, this.document.location));
-            if (inside) {
+            const loose = this.putsInStock && this.recent.some((entry) => !entry.packed);
+            if (inside && loose && !this.taken(contents)) {
+                return this.askWhich(pack, contents);
+            }
+            if (inside && !(loose && this.taken(contents))) {
                 return this.takePackage(pack, contents);
             }
         }
-        const joins = this.putsInStock && this.records.within(pack?.location, this.document.dest);
-        if (pack?.location && !joins) {
-            return wrong(_t("%(name)s is in %(location)s.", { name: pack.name, location: this.records.name("locations", pack.location) }));
+        return this.pack({ pack, name });
+    }
+
+    /** Products in hand and a package that is not empty: it can be the goods or the box. */
+    askWhich(pack, contents) {
+        const message = _t("Put the products in %s?", pack.name);
+        return {
+            ok: false,
+            message,
+            ask: [message],
+            choices: [
+                { label: _t("Put in %s", pack.name), answer: () => this.pack({ pack }) },
+                { label: _t("Take %s", pack.name), answer: () => this.takePackage(pack, contents) },
+            ],
+        };
+    }
+
+    taken(contents) {
+        const packages = new Set(contents.map((quant) => quant.package));
+        return this.lines.some((line) => line.picked && packages.has(line.package));
+    }
+
+    /** The transfer that a whole package is for: in a batch one that still needs everything in it. */
+    transferFor(totals) {
+        if (!this.document.pickings) {
+            return this.document.id;
         }
-        return this.pack({ package: pack?.id || false, name: pack ? pack.name : name });
+        const fits = ({ id }) => [...totals].every(([product, qty]) => qty <= this.round(this.demand(product, id) - this.picked(product, id)));
+        return this.document.pickings.find(fits)?.id;
     }
 
     takePackage(pack, contents) {
-        const ids = new Set(contents.map((quant) => quant.package));
-        if (this.lines.some((line) => line.picked && ids.has(line.package))) {
+        if (this.taken(contents)) {
             return wrong(_t("%s was already scanned.", pack.name));
+        }
+        if (this.needsPlace()) {
+            return wrong(_t("Scan the location first"));
         }
         const totals = new Map();
         for (const quant of contents) {
-            totals.set(quant.product, (totals.get(quant.product) || 0) + quant.qty);
+            totals.set(quant.product, this.round((totals.get(quant.product) || 0) + quant.qty));
         }
         const reasons = [];
         for (const [id, qty] of totals) {
             const product = this.product(id);
-            const refusal = this.checkAsked({ product: id, base: qty }, product);
-            if (refusal) {
-                return refusal;
-            }
-            const asked = this.demand(id);
-            if (this.document.planned && !asked) {
-                reasons.push({ key: `extra-${id}`, text: _t("%s is not on this transfer.", product.name) });
-            } else if (this.document.planned && this.round(this.picked(id) + qty) > asked) {
-                reasons.push({ key: `over-${id}`, text: this.overText(product, asked) });
+            const lots = new Set(contents.filter((quant) => quant.product === id).map((quant) => this.records.name("lots", quant.lot)));
+            for (const lotName of lots) {
+                const item = { product: id, base: qty, lotName: this.isTracked(product) ? lotName : "" };
+                const refusal = this.checkAsked(item, product) || this.checkLot(item, product);
+                if (refusal) {
+                    return refusal;
+                }
+                reasons.push(...this.askedReasons(item, product));
             }
         }
-        const question = this.ask(reasons, () => this.takePackage(pack, contents));
+        const picking = this.transferFor(totals);
+        if (!picking) {
+            return wrong(_t("%s does not fit one transfer. Scan what is in it.", pack.name));
+        }
+        const once = reasons.filter((reason, at) => reasons.findIndex((other) => other.key === reason.key) === at);
+        const question = this.ask(once, () => this.takePackage(pack, contents));
         if (question) {
             return question;
         }
         const products = [...totals.keys()];
-        const planned = this.lines.find((line) => !line.picked && ids.has(line.package));
+        const planned = this.lines.find((line) => !line.picked && contents.some((quant) => quant.package === line.package));
         const dest = this.there || planned?.dest || this.document.dest;
-        const quants = contents.map((quant) => ({ ...quant }));
-        const picking = this.divide({ product: products[0], qty: 1, base: 1 })[0].picking;
-        const ops = this.commit([
-            { kind: "take", package: pack.id, name: pack.name, products, quants, dest, picking, over: true, extra: true },
-        ]);
-        this.waiting = null;
-        this.current = products[0];
-        const pieces = quants.map((quant) => ({ ...this.quantPiece(quant, dest, picking), qty: quant.qty }));
-        this.remember(pieces, ops, { placed: Boolean(this.there), packed: true });
-        return ok(_t("%s: everything in it", pack.name), { ops, complete: true, product: products[0] });
+        const placed = Boolean(this.there);
+        const show = contents.map((quant) => this.quantPiece(quant, { dest, picking, placed }));
+        const op = { kind: "take", package: pack.id, products, dest, placed, picking, seen: Object.fromEntries(totals), yes: this.answered(once), show };
+        const ops = this.commit([op]);
+        this.scanned(ops, products[0], "", { placed, packed: true });
+        const whom = this.forWhom(ops);
+        const text = _t("%s: everything in it", pack.name);
+        return ok(whom ? `${whom} · ${text}` : text, { ops, complete: true, product: products[0] });
     }
 
-    quantPiece(quant, dest, picking) {
+    quantPiece(quant, more) {
         return {
             product: quant.product,
-            uom: this.product(quant.product)?.uom,
+            uom: this.product(quant.product).uom,
             lot_name: this.records.name("lots", quant.lot),
             location: quant.location,
             package: quant.package,
             owner: quant.owner || false,
             result: quant.package,
-            dest,
-            picking,
+            qty: quant.qty,
+            ...more,
         };
     }
 
-    /** Put what was scanned since the last package in one; with nothing new, everything that is still loose. */
-    pack({ package: id = false, name = "", type = false } = {}) {
-        let items = this.recent.filter((entry) => !entry.packed && !entry.piece.result).map((entry) => ({ ...entry.piece }));
-        if (!items.length) {
-            const loose = this.lines.filter((line) => line.picked && !line.result);
-            items = loose.map((line) => ({ ...Object.fromEntries(SAME.map((key) => [key, line[key]])), qty: line.qty }));
+    /**
+     * Put what was scanned since the last package in one (`uids`: only those); with nothing new, everything that
+     * is still loose. What goes in a package that stands somewhere goes there.
+     */
+    pack({ pack = null, name = "", type = false, uids } = {}) {
+        name = pack ? pack.name : name;
+        const loose = (uid) => this.piecesOf([uid]).some((piece) => !piece.result);
+        const of = this.recent.filter((entry) => !entry.packed && (!uids || uids.includes(entry.uid)) && loose(entry.uid)).map((entry) => entry.uid);
+        const pieces = of.length ? this.piecesOf(of).filter((piece) => !piece.result) : this.lines.filter((line) => line.picked && !line.result);
+        const home = pack && this.homeOf(pack);
+        if (pack?.location && !(this.putsInStock && this.records.within(pack.location, this.document.dest))) {
+            return this.isElsewhere(pack, pack.location);
         }
-        if (!items.length) {
+        if (!pieces.length) {
             return wrong(_t("Scan the products first, then the package."));
         }
-        if (!id && !name && !type && this.settings.package_types?.length) {
+        if (new Set(pieces.map((piece) => piece.dest)).size > 1) {
+            return wrong(_t("These go to different locations. Put them in packages per location."));
+        }
+        if (home && pieces.some((piece) => piece.placed && piece.dest !== home)) {
+            return this.isElsewhere(pack, home);
+        }
+        const pickings = new Set(pieces.map((piece) => piece.picking));
+        if (name && pickings.size > 1) {
+            return wrong(_t("These are for different transfers. Put each in a package of its own."));
+        }
+        if (!name && !type && this.settings.package_types?.length) {
             return { ok: true, choose: this.settings.package_types, message: _t("Which package?") };
         }
-        const ops = this.commit([{ kind: "pack", package: id, name, type, items }]);
-        this.recent = this.recent.map((entry) => ({ ...entry, packed: true })).filter((entry) => !entry.placed);
-        this.recent.forEach((entry) => (entry.piece.result = id || name || true));
+        const op = { kind: "pack", package: pack?.id || false, name, type, home };
+        if (of.length) {
+            op.of = of;
+            op.before = this.recent.filter((entry) => of.includes(entry.uid)).map((entry) => ({ ...entry }));
+        } else {
+            op.loose = {};
+            for (const line of pieces) {
+                op.loose[line.product] = this.round((op.loose[line.product] || 0) + line.base);
+            }
+            op.products = Object.keys(op.loose).map(Number);
+        }
+        const ops = this.commit([op]);
+        for (const entry of this.recent) {
+            if (!of.length || of.includes(entry.uid)) {
+                entry.packed = true;
+                entry.placed ||= Boolean(home);
+            }
+        }
+        this.recent = this.recent.filter((entry) => !entry.packed || !entry.placed);
         this.undoable = [];
-        return ok(_t("Packed in %s", name || _t("a new package")), { ops, complete: true });
+        const text = pickings.size > 1 ? _t("Packed, one package per transfer") : _t("Packed in %s", name || _t("a new package"));
+        return ok(text, { ops, complete: true });
+    }
+
+    isElsewhere(pack, location) {
+        return wrong(_t("%(name)s is in %(location)s.", { name: pack.name, location: this.records.name("locations", location) }));
     }
 
     // -- by hand -------------------------------------------------------------------------------
 
-    /** The line a typed quantity is for: the last one scanned, else the one that waits. */
-    target(product) {
-        const lines = this.linesOf(product);
-        const lot = product === this.current ? this.lotName : "";
-        const mine = lines.filter((line) => line.picked && (!lot || line.lot_name === lot));
-        const loose = mine.filter((line) => !line.result);
-        return loose.at(-1) || mine.at(-1) || lines.find((line) => !line.picked) || null;
-    }
-
-    /** What the number pad starts with. */
-    typed(product) {
-        const line = this.target(product);
+    /**
+     * What the number pad is for: pieces of one product, place, lot and package, and what the screen showed of
+     * them. `location` is that of the row that was tapped; otherwise the location that was scanned.
+     */
+    target(id, location) {
+        const product = this.product(id);
+        const lot = id === this.current ? this.lotName : "";
+        const near = (line) => (location ? line.location === location : !this.here || this.records.within(line.location, this.here));
+        const lines = this.linesOf(id).filter((line) => near(line) && (!lot || line.lot_name === lot));
+        const mine = lines.filter((line) => line.picked && (!this.there || line.dest === this.there));
+        const line = mine.filter((other) => !other.result).at(-1) || mine.at(-1);
+        const waiting = lines.filter((other) => !other.picked);
+        const lotName = lot || line?.lot_name || waiting[0]?.lot_name || "";
+        const picking = this.document.pickings ? this.transfersFor(id, lotName)[0]?.id : this.document.id;
+        const item = { product: id, uom: product.uom, qty: 1, base: 1, lotName };
+        const piece = line ? { ...only(line), placed: line.placed } : { ...this.piece(item, picking, location || this.here), picking };
+        piece.lot_name = lotName;
+        const qty = this.round(sum(this.alike(piece), "base"));
+        const waits = sum(waiting.filter((other) => !lotName || !other.lot_name || other.lot_name === lotName), "base");
+        const left = Math.max(this.round(this.demand(id) - this.picked(id)), 0);
+        const more = location && this.takesFromStock && waits ? Math.min(waits, left) : left;
+        const place = (at) => this.records.name("locations", at);
+        const route = [this.takesFromStock && place(piece.location), piece.dest !== this.document.dest && place(piece.dest)];
         return {
-            qty: line?.picked ? line.qty : 0,
-            unit: this.unit(line?.uom || this.product(product).uom),
-            asked: this.demand(product),
+            product: id,
+            lotName,
+            piece,
+            qty,
+            unit: this.unit(product.uom),
+            asked: this.document.planned ? this.round(qty + more) : 0,
+            place: route.map((name, at) => name && (at ? _t("To %s", name) : _t("From %s", name))).filter(Boolean).join(" · "),
         };
     }
 
-    setQuantity(id, qty) {
+    /** The scanned lines of a piece; in a batch over its transfers. */
+    alike(piece, picking) {
+        const names = this.document.pickings ? SAME.filter((name) => name !== "picking") : SAME;
+        return this.lines.filter((line) => line.picked && same(line, piece, names) && (!picking || line.picking === picking));
+    }
+
+    setQuantity(target, qty) {
+        const { product: id, lotName, piece } = target;
         const product = this.product(id);
-        const line = this.target(id);
         if (!this.settings.type.typing) {
             return wrong(_t("Quantities cannot be typed here."));
         }
-        const lotName = line?.lot_name || (id === this.current ? this.lotName : "");
         if (this.isTracked(product) && !lotName) {
             return wrong(_t("Scan the lot or serial number first"));
         }
         if (product.tracking === "serial" && this.isTracked(product) && qty > 1) {
             return wrong(_t("%s is a serial number: it is one piece.", lotName));
         }
-        const before = line?.picked ? line.qty : 0;
-        if (this.takesFromStock && this.settings.locations && this.settings.type.source === "required" && !this.here && !before) {
+        if (!target.qty && this.needsPlace()) {
             return wrong(_t("Scan the location first"));
         }
-        const uom = line?.uom || product.uom;
-        const more = this.round(this.records.convert(qty - before, uom, product.uom) || 0);
-        const item = { product: id, uom, qty: qty - before, base: more, lotName };
-        const piece = line
-            ? { ...Object.fromEntries(SAME.map((name) => [name, line[name]])), result: line.picked ? line.result : false }
-            : { ...this.piece(item, []), ...this.divide(item)[0] };
-        if (!piece.picking) {
-            piece.picking = this.divide(item)[0].picking;
-        }
+        const more = this.round(qty - target.qty);
+        const item = { product: id, uom: product.uom, qty: more, base: more, lotName };
+        let yes = [];
         if (more > 0) {
-            const refusal = this.checkAsked(item, product);
-            const question =
-                refusal || this.ask(this.reasons(item, piece, product, this.linesOf(id)), () => this.setQuantity(id, qty));
+            const refusal = this.checkAsked(item, product) || this.checkLot(item, product);
+            const reasons = this.reasons(item, piece, product);
+            const question = refusal || this.ask(reasons, () => this.setQuantity(target, qty));
             if (question) {
                 return question;
             }
+            yes = this.answered(reasons);
         }
-        const flags = { over: this.allowed.has(`over-${id}`), extra: this.allowed.has(`extra-${id}`) };
-        const ops = this.commit([{ kind: "set", ...piece, ...flags, qty, base: before }]);
+        const parts = this.divideTyped(target, qty).filter((part) => part.qty !== part.base);
+        const ops = this.commit(parts.map((part) => ({ kind: "set", ...piece, ...part, yes })));
         this.current = id;
         this.lotName = lotName;
         this.waiting = null;
-        this.recent = this.recent.filter((entry) => !same(entry.piece, piece));
         this.undoable = [];
-        if (qty) {
-            this.recent.push({ piece: { ...piece, qty }, placed: Boolean(line?.placed), packed: Boolean(piece.result), uids: [ops[0].uid] });
+        this.recent = this.recent.filter((entry) => this.piecesOf([entry.uid]).length);
+        for (const op of ops.filter((other) => other.qty)) {
+            this.recent.push({ uid: op.uid, placed: Boolean(piece.placed), packed: Boolean(piece.result) });
         }
-        return ok(`${product.name}: ${this.picked(id)} ${this.unit(product.uom)}`, { ops, product: id });
+        const name = [product.name, lotName].filter(Boolean).join(" ");
+        const text = `${name}: ${this.picked(id)} ${this.unit(product.uom)}`;
+        return ok(target.place ? `${text} · ${target.place}` : text, { ops, product: id });
     }
 
-    undo() {
-        if (this.waiting) {
-            this.waiting = null;
-            this.touch();
-            return ok(_t("Undone"));
+    /** A typed total over the transfers of a batch: to each what it needs, the rest to the last. */
+    divideTyped(target, qty) {
+        const { product, lotName, piece } = target;
+        if (!this.document.pickings) {
+            return [{ picking: this.document.id, qty, base: target.qty }];
         }
-        const entry = this.undoable.pop();
-        if (!entry) {
-            return wrong(_t("Nothing to undo. Change the quantity on the line."));
-        }
-        const ops = this.commit(entry.pieces.map((piece) => ({ kind: "add", ...piece, qty: -piece.qty })));
-        this.recent = this.recent.filter((other) => !entry.uids.some((uid) => other.uids.includes(uid)));
-        this.current = entry.pieces[0].product;
-        return ok(_t("Undone: %s", this.product(this.current).name), { ops, product: this.current });
-    }
-
-    confirm(answer) {
-        const refused = super.confirm(answer);
-        this.recent = this.recent.filter((entry) => !refused.some((result) => entry.uids.includes(result.uid)));
-        return refused;
-    }
-
-    // -- the lines while the server has not answered -------------------------------------------
-
-    apply(op, only) {
-        const mine = (product) => !only || only.has(product);
-        if (op.kind === "add" && mine(op.product)) {
-            this.applyAdd(op, op.qty);
-        } else if (op.kind === "set" && mine(op.product)) {
-            this.applyAdd(op, op.qty - op.base);
-        } else if (op.kind === "take") {
-            for (const quant of op.quants.filter((item) => mine(item.product))) {
-                this.applyAdd(this.quantPiece(quant, op.dest, op.picking), quant.qty);
-            }
-        } else if (op.kind === "place" || op.kind === "pack") {
-            const change = op.kind === "place" ? { dest: op.dest, placed: true } : { result: op.package || op.name || true };
-            for (const item of op.items.filter((other) => mine(other.product))) {
-                this.applyAdd(item, -item.qty, false);
-                this.applyAdd({ ...item, ...change }, item.qty, false);
-            }
-        }
-    }
-
-    applyAdd(piece, qty, frees = true) {
-        const product = this.product(piece.product);
-        const base = this.round(this.records.convert(qty, piece.uom, product.uom) ?? qty);
-        if (frees) {
-            this.free(piece, base);
-        }
-        const line = this.lines.find((other) => other.picked && same(other, piece));
-        if (line) {
-            const changed = { ...line, qty: this.round(line.qty + qty), base: this.round(line.base + base) };
-            this.lines = this.lines.flatMap((other) => (other !== line ? [other] : changed.qty > 0 ? [changed] : []));
-        } else if (qty > 0) {
-            const fresh = Object.fromEntries(SAME.map((name) => [name, piece[name] || false]));
-            const lot_name = piece.lot_name || "";
-            this.lines = [...this.lines, { ...fresh, lot_name, id: `new-${this.version}-${this.lines.length}`, qty, base, picked: true, placed: Boolean(piece.placed) }];
-        }
-    }
-
-    /** Take scanned pieces off what still waits, or put them back. The server does it exactly. */
-    free(piece, base) {
-        const fits = (line) =>
-            Number(line.location === piece.location) * 2 + Number(!line.lot_name || line.lot_name === (piece.lot_name || ""));
-        const waiting = this.lines
-            .filter((line) => !line.picked && line.product === piece.product && (!piece.picking || line.picking === piece.picking))
-            .sort((one, two) => fits(two) - fits(one));
-        if (base < 0) {
-            if (waiting.length && this.demand(piece.product) > this.picked(piece.product) + base) {
-                this.swap(waiting[0], this.round(waiting[0].base - base));
-            }
-            return;
-        }
-        for (const line of waiting) {
-            const part = Math.min(base, line.base);
-            this.swap(line, this.round(line.base - part));
-            base = this.round(base - part);
-            if (base <= 0) {
-                return;
-            }
-        }
-    }
-
-    swap(line, base) {
-        const qty = this.round((line.qty * base) / line.base);
-        this.lines = this.lines.flatMap((other) => (other !== line ? [other] : base > 0 ? [{ ...line, base, qty }] : []));
+        const own = this.transfersFor(product, lotName);
+        let left = qty;
+        return own.map(({ id }) => {
+            const base = this.round(sum(this.alike(piece, id), "base"));
+            const room = this.round(this.demand(product, id) - this.picked(product, id) + base);
+            const part = id === own.at(-1).id ? left : Math.min(left, Math.max(room, 0));
+            left = this.round(left - part);
+            return { picking: id, qty: part, base };
+        });
     }
 }

@@ -177,6 +177,8 @@ class PanBarcode(models.AbstractModel):
             if any(lines.mapped("pan_barcode_placed")):
                 self._is_elsewhere(package, home)
             lines.location_dest_id = home
+        if home:
+            lines.pan_barcode_placed = True
         places = {}
         for picking in lines.picking_id:
             own = lines.filtered(lambda line: line.picking_id == picking)

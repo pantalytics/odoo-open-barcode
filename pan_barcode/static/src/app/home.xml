@@ -5,7 +5,7 @@
             <button t-if="state.found" type="button" class="btn btn-light" t-on-click="reset" aria-label="Back"><i class="fa fa-arrow-left"/></button>
             <button t-else="" type="button" class="btn btn-light" t-on-click="exit" aria-label="Close"><i class="fa fa-times"/></button>
             <h1 class="fs-3 m-0 flex-grow-1 text-truncate">Barcode</h1>
-            <button type="button" class="btn btn-light" t-on-click="toggleSound" t-att-aria-label="state.muted ? 'Sound On' : 'Sound Off'"><i class="fa" t-att-class="state.muted ? 'fa-volume-off' : 'fa-volume-up'"/></button>
+            <button type="button" class="btn btn-light" t-on-click="toggleSound" t-att-aria-label="soundLabel"><i class="fa" t-att-class="state.muted ? 'fa-volume-off' : 'fa-volume-up'"/></button>
             <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
         </header>
         <QueueStatus/>

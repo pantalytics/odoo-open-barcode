@@ -6,7 +6,7 @@ export class Row extends Component {
     static props = { row: Object, current: Boolean, onClick: Function };
 
     onClick() {
-        this.props.onClick(this.props.row.product);
+        this.props.onClick(this.props.row.product, this.props.row.place);
     }
 
     get details() {

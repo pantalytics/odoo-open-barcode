@@ -50,7 +50,13 @@ export const RECORDS = {
         { id: 2, name: "L2", product: GLUE },
         { id: 3, name: "S1", product: DRILL },
     ],
-    packages: [{ id: 1, name: "PACK1", location: STOCK, path: "1/" }],
+    // A box, and a pallet in the stock with two boxes on it.
+    packages: [
+        { id: 1, name: "PACK1", location: STOCK, path: "1/" },
+        { id: 5, name: "PALLET", location: A, path: "5/" },
+        { id: 6, name: "PACK6", location: A, path: "5/6/" },
+        { id: 7, name: "PACK7", location: A, path: "5/7/" },
+    ],
     locations: [
         location(VENDOR, "Vendors", "10/", "supplier"),
         location(CUSTOMER, "Customers", "11/", "customer"),
@@ -59,7 +65,7 @@ export const RECORDS = {
         location(B, "B", "20/22/"),
         location(ELSEWHERE, "Elsewhere", "30/"),
     ],
-    owners: [],
+    owners: [{ id: 9, name: "Owner" }],
 };
 
 export const SETTINGS = {
@@ -97,6 +103,7 @@ export function payload(kind, asked = [], { type = {}, stock = [], lines, ...mor
             model: "stock.picking",
             id: 7,
             name: "WH/7",
+            company: 1,
             state: "assigned",
             open: true,
             planned: asked.length > 0,
@@ -181,7 +188,17 @@ export const picked = (work) =>
         .filter((item) => item.picked)
         .map((item) => {
             const where = `${work.records.name("locations", item.location)}>${work.records.name("locations", item.dest)}`;
-            const parts = [work.product(item.product).name, item.lot_name, where, item.result && `in ${item.result}`, item.qty, work.unit(item.uom)];
+            const parts = [work.product(item.product).name, item.lot_name, where, item.result && `in ${work.records.name("packages", item.result) || item.result}`, item.qty, work.unit(item.uom)];
             return parts.filter(Boolean).join(" ");
         });
 export const waiting = (work, id) => work.lines.filter((item) => !item.picked && item.product === id).reduce((sum, item) => sum + item.base, 0);
+
+let booked = 100;
+/** The server says yes to everything that waits, with what the screen thought was booked, or `other` pieces. */
+export function confirm(work, other = {}) {
+    booked++;
+    const results = work.pending.map((op) => ({ uid: op.uid, ok: true, booked: other[op.uid] || work.now.get(op.uid) || [] }));
+    return work.confirm({ results, part: { document: work.document, sig: String(booked), only: [-1], lines: [], moves: [], records: {} } });
+}
+export const refuse = (work, op, message = "No") =>
+    work.confirm({ results: [{ uid: op.uid, ok: false, message }], part: { document: work.document, sig: "r", only: [-1], lines: [], moves: [], records: {} } });

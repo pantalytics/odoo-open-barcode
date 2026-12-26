@@ -107,6 +107,7 @@ export function buildRows(work, before = new Map()) {
             barcode: product.barcode,
             tracked: work.isTracked(product),
             unit: work.unit(product.uom),
+            place: row.location || false,
             location: work.records.name("locations", row.location),
             done: work.round(row.done),
             asked: work.round(row.asked),

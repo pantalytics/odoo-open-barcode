@@ -14,6 +14,10 @@ export class Count extends Work {
         this.inPackage = false;
     }
 
+    remember() {
+        return { ...super.remember(), inPackage: this.inPackage };
+    }
+
     linesOf(product) {
         return this.lines.filter((line) => line.product === product);
     }
@@ -51,7 +55,7 @@ export class Count extends Work {
         const last = this.waiting || this.lotName ? this.product(this.current) : null;
         if (last && scan.code && !scan.message && this.isTracked(last)) {
             const name = scan.code;
-            const reason = { key: `new-${last.id}-${name}`, text: _t("%(lot)s is new for %(product)s.", { lot: name, product: last.name }) };
+            const reason = { kind: "new", key: `new-${last.id}-${name}`, text: _t("%(lot)s is new for %(product)s.", { lot: name, product: last.name }) };
             return this.ask([reason], () => this.item({ lotName: name })) || this.item({ lotName: name });
         }
         return wrong(scan.message || _t("Unknown barcode: %s", scan.code), { unknown: true });
@@ -70,13 +74,29 @@ export class Count extends Work {
         if (product.tracking === "serial" && line?.picked && line.base >= 1) {
             return wrong(_t("%s was already scanned.", item.lotName));
         }
-        const piece = this.piece(item, line);
-        const ops = this.commit([{ kind: "add", ...piece, qty: item.qty }]);
+        const reasons = this.reasons(item);
+        const question = this.ask(reasons, () => this.item(scan));
+        if (question) {
+            return question;
+        }
+        const op = { kind: "add", ...this.piece(item, line), qty: item.qty, expected: line?.expected || 0, yes: this.answered(reasons) };
+        const ops = this.commit([op]);
         this.waiting = null;
         this.current = item.product;
         this.lotName = item.lotName;
-        this.undoable.push({ pieces: [{ ...piece, qty: item.qty }], uids: [ops[0].uid] });
-        return ok(`${product.name}: ${this.counted(item.product)} ${this.unit(product.uom)}`, { ops, product: item.product });
+        this.undoable.push({ uids: [op.uid], product: item.product, lotName: item.lotName });
+        return ok(this.tell(product), { ops, product: item.product });
+    }
+
+    tell(product) {
+        return `${product.name}: ${this.counted(product.id)} ${this.unit(product.uom)}`;
+    }
+
+    /** Odoo has this serial number on another location: it cannot be on both. */
+    reasons(item) {
+        const lot = this.records.lotsNamed(item.lotName).find((other) => other.product === item.product);
+        const text = lot && this.product(item.product).tracking === "serial" && this.records.serials[lot.id];
+        return text ? [{ kind: "serial", key: `serial-${lot.id}`, text }] : [];
     }
 
     lineFor(item) {
@@ -95,70 +115,76 @@ export class Count extends Work {
         };
     }
 
-    target(product) {
-        const lines = this.linesOf(product);
-        const lot = product === this.current ? this.lotName : "";
-        return lines.find((line) => line.lot_name === lot) || lines.find((line) => line.picked) || lines[0] || null;
-    }
-
-    typed(product) {
-        const line = this.target(product);
+    /** What the number pad is for: the pieces, and what the screen showed of them. */
+    target(id) {
+        const product = this.product(id);
+        const lines = this.linesOf(id).filter((line) => !this.inPackage || line.package === this.inPackage);
+        const lot = id === this.current ? this.lotName : "";
+        const line = lot ? this.lineFor({ product: id, lotName: lot }) : lines.find((other) => other.picked) || lines[0];
+        const lotName = lot || line?.lot_name || "";
         return {
+            product: id,
+            lotName,
+            piece: this.piece({ product: id, uom: product.uom, lotName }, line),
             qty: line?.picked ? line.base : 0,
-            unit: this.unit(this.product(product).uom),
+            expected: line?.expected || 0,
+            unit: this.unit(product.uom),
             asked: this.settings.blind || !line ? 0 : line.expected,
+            place: line?.package ? _t("In %s", this.records.name("packages", line.package)) : "",
         };
     }
 
-    setQuantity(id, qty) {
+    setQuantity(target, qty) {
+        const { product: id, lotName } = target;
         const product = this.product(id);
-        const line = this.target(id);
-        const lotName = (id === this.current && this.lotName) || line?.lot_name || "";
         if (this.isTracked(product) && !lotName) {
             return wrong(_t("Scan the lot or serial number first"));
         }
         if (product.tracking === "serial" && qty > 1) {
             return wrong(_t("%s is a serial number: it is one piece.", lotName));
         }
-        const before = line?.picked ? line.base : 0;
-        const piece = this.piece({ product: id, uom: product.uom, lotName }, line);
-        const ops = this.commit([{ kind: "set", ...piece, qty, base: before }]);
+        const reasons = qty ? this.reasons(target) : [];
+        const question = this.ask(reasons, () => this.setQuantity(target, qty));
+        if (question) {
+            return question;
+        }
+        const { piece, qty: base, expected } = target;
+        const ops = this.commit([{ kind: "set", ...piece, qty, base, expected, yes: this.answered(reasons) }]);
         this.current = id;
         this.lotName = lotName;
         this.waiting = null;
         this.undoable = [];
-        return ok(`${product.name}: ${this.counted(id)} ${this.unit(product.uom)}`, { ops, product: id });
-    }
-
-    undo() {
-        if (this.waiting) {
-            this.waiting = null;
-            this.touch();
-            return ok(_t("Undone"));
-        }
-        const entry = this.undoable.pop();
-        if (!entry) {
-            return wrong(_t("Nothing to undo. Change the quantity on the line."));
-        }
-        const ops = this.commit(entry.pieces.map((piece) => ({ kind: "add", ...piece, qty: -piece.qty })));
-        this.current = entry.pieces[0].product;
-        return ok(_t("Undone: %s", this.product(this.current).name), { ops, product: this.current });
+        return ok(this.tell(product), { ops, product: id });
     }
 
     apply(op, only) {
-        if (only && !only.has(op.product)) {
+        if (op.kind === "undo") {
+            for (const piece of this.piecesOf(op.of)) {
+                this.applyCount(piece, -piece.qty, only);
+            }
+            op.of.forEach((uid) => this.now.set(uid, []));
             return;
         }
         const product = this.product(op.product);
-        const more = this.round(this.records.convert(op.qty, op.uom, product.uom) ?? op.qty);
-        const line = this.lines.find((other) => same(other, op));
-        const now = line?.picked ? line.base : 0;
-        const base = op.kind === "set" ? more : this.round(now + more);
+        const base = this.round(this.records.convert(op.qty, op.uom, product.uom) ?? op.qty);
+        this.now.set(op.uid, op.kind === "add" ? [{ ...op, qty: base }] : []);
+        this.applyCount(op, base, only, op.kind === "set");
+    }
+
+    applyCount(piece, more, only, total = false) {
+        if (only && !only.has(piece.product)) {
+            return;
+        }
+        const line = this.lines.find((other) => same(other, piece));
+        const base = total ? more : this.round((line?.picked ? line.base : 0) + more);
+        // Taken back until nothing is left is not a count of 0.
+        const picked = total || base > 0;
         if (line) {
-            this.lines = this.lines.map((other) => (other === line ? { ...line, base, picked: true, user: "" } : other));
-        } else {
-            const { package: pack, owner, lot_name } = op;
-            const fresh = { id: `new-${this.version}`, product: op.product, uom: product.uom, lot_name, package: pack, owner };
+            const changed = { ...line, base: picked ? base : 0, picked, user: "" };
+            this.lines = this.lines.flatMap((other) => (other !== line ? [other] : picked || line.expected ? [changed] : []));
+        } else if (picked) {
+            const { package: pack, owner, lot_name } = piece;
+            const fresh = { id: `new-${this.version}-${this.lines.length}`, product: piece.product, uom: this.product(piece.product).uom, lot_name, package: pack, owner };
             this.lines = [...this.lines, { ...fresh, location: this.document.id, expected: 0, base, picked: true }];
         }
     }

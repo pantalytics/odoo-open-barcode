@@ -3,25 +3,32 @@ import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/r
 const WAITS = [1000, 2000, 5000, 10000];
 const ATONCE = 25;
 
+const keyOf = ({ model, id }) => `${model},${id}`;
+const time = (entry) => parseInt(entry.op.uid.split("-")[0], 36);
+
 /**
- * The scans that are not booked yet. Each is written on the device before anything else happens, is
- * sent in the order it was made, and goes away only when the server has answered for it. Because
- * the server takes a number once, sending again after a lost answer is safe.
+ * The scans that are not booked yet. Each is written on the device before anything else happens and
+ * goes away only when the server has answered for it. Every document has its own: they are sent in the
+ * order they were made, and one that fails does not hold up another. Because the server takes a number
+ * once, sending again after a lost answer is safe.
  */
 export class ScanQueue {
     /**
      * @param {Object} options
      * @param {Storage} options.storage
-     * @param {string} options.prefix of the database and the user
-     * @param {(model, id, scans, sig) => Promise} options.send
+     * @param {string} options.prefix of the database
+     * @param {number} options.user
+     * @param {string} [options.userName]
+     * @param {(document, scans, sig) => Promise} options.send
      * @param {() => void} options.onChange
      */
-    constructor({ storage, prefix, send, onChange = () => {} }) {
-        Object.assign(this, { storage, prefix, send, onChange });
+    constructor({ storage, prefix, user, userName = "", send, onChange = () => {} }) {
+        Object.assign(this, { storage, prefix, user, userName, send, onChange });
         this.entries = [];
         this.problems = []; // refused, to be read by somebody
+        this.others = []; // [{name, count}]: scans of who was logged in before
         this.offline = false;
-        this.error = "";
+        this.errors = new Map(); // per document: {name, message, count}
         this.tries = 0;
         this.listeners = new Map();
         this.saves = 0;
@@ -29,31 +36,40 @@ export class ScanQueue {
     }
 
     read() {
-        for (let index = 0; index < this.storage.length; index++) {
-            const key = this.storage.key(index);
+        const others = new Map();
+        for (const key of Array.from({ length: this.storage.length }, (_, at) => this.storage.key(at))) {
             if (!key?.startsWith(this.prefix)) {
                 continue;
             }
             try {
                 const entry = JSON.parse(this.storage.getItem(key));
-                (entry.problem ? this.problems : this.entries).push(entry);
+                if (entry.user !== this.user) {
+                    const name = entry.userName || "?";
+                    others.set(name, (others.get(name) || 0) + (entry.problem ? 0 : 1));
+                } else {
+                    (entry.problem ? this.problems : this.entries).push(entry);
+                }
             } catch {
                 this.storage.removeItem(key);
             }
         }
-        const time = (entry) => parseInt(entry.op.uid.split("-")[0], 36);
         this.entries.sort((one, two) => time(one) - time(two));
         this.problems.sort((one, two) => time(one) - time(two));
+        this.others = [...others].map(([name, count]) => ({ name, count })).filter((other) => other.count);
+    }
+
+    /** Scans that are only in memory: the storage of the device is full, or not allowed. */
+    get unsafe() {
+        return this.entries.some((entry) => entry.unsafe);
     }
 
     keep(entry) {
         try {
-            this.storage.setItem(this.prefix + entry.op.uid, JSON.stringify(entry));
-            return true;
+            const { unsafe, ...kept } = entry;
+            this.storage.setItem(this.prefix + entry.op.uid, JSON.stringify(kept));
+            delete entry.unsafe;
         } catch {
-            // Full or not allowed: it still goes out from memory.
-            this.unsafe = true;
-            return false;
+            entry.unsafe = true;
         }
     }
 
@@ -61,23 +77,24 @@ export class ScanQueue {
         this.storage.removeItem(this.prefix + entry.op.uid);
     }
 
-    listen(model, id, callback) {
-        const key = `${model},${id}`;
-        this.listeners.set(key, callback);
-        return () => this.listeners.get(key) === callback && this.listeners.delete(key);
+    /** The open screen of a document: `answer` gets what the server says, `sig` tells what it shows. */
+    listen(model, id, answer, sig = () => null) {
+        const [key, listener] = [keyOf({ model, id }), { answer, sig }];
+        this.listeners.set(key, listener);
+        return () => this.listeners.get(key) === listener && this.listeners.delete(key);
     }
 
     of(model, id) {
         return this.entries.filter((entry) => entry.model === model && entry.id === id);
     }
 
-    push(model, id, name, ops, sig) {
+    /** `document`: {model, id, name, company} */
+    push({ model, id, name, company }, ops) {
         for (const op of ops) {
-            const entry = { model, id, name, op };
+            const entry = { model, id, name, company, user: this.user, userName: this.userName, op };
             this.keep(entry);
             this.entries.push(entry);
         }
-        this.sig = sig;
         this.onChange();
         return this.flush();
     }
@@ -92,38 +109,79 @@ export class ScanQueue {
         return this.running;
     }
 
+    /** Resolves when the scans of one document are booked, or when that does not work now. */
+    async sent(model, id) {
+        const key = keyOf({ model, id });
+        while (this.of(model, id).length) {
+            const all = this.flush();
+            const one = new Promise((resolve) => (this.waiter = { key, resolve }));
+            if ((await Promise.race([all.then(() => "all"), one])) !== "sent") {
+                break;
+            }
+        }
+        return !this.of(model, id).length;
+    }
+
+    /** The next document: the one on the screen first, those that failed before last. */
+    next(done) {
+        const rank = (entry) => (this.errors.get(keyOf(entry))?.count || 0) * 2 + (this.listeners.has(keyOf(entry)) ? 0 : 1);
+        const open = this.entries.filter((entry) => !done.has(keyOf(entry)));
+        return open.reduce((best, entry) => (!best || rank(entry) < rank(best) ? entry : best), null);
+    }
+
     async work() {
-        while (this.entries.length) {
-            const { model, id } = this.entries[0];
-            const other = this.entries.findIndex((entry) => entry.model !== model || entry.id !== id);
-            const batch = this.entries.slice(0, Math.min(other < 0 ? Infinity : other, ATONCE));
-            const listener = this.listeners.get(`${model},${id}`);
+        const failed = new Set();
+        let first;
+        while ((first = this.next(failed))) {
+            const { model, id, name, company } = first;
+            const key = keyOf(first);
+            const batch = this.of(model, id).slice(0, ATONCE);
+            const listener = this.listeners.get(key);
+            // `show` and `before` are for the screen only.
+            const scans = batch.map(({ op: { show, before, ...op } }) => op);
             let answer;
             this.saves++;
             try {
-                answer = await this.send(model, id, batch.map((entry) => entry.op), listener ? this.sig?.() : null);
+                answer = await this.send({ model, id, company }, scans, listener ? listener.sig() : null);
             } catch (error) {
-                const lost = error instanceof ConnectionLostError || error instanceof ConnectionAbortedError;
-                this.offline = lost;
-                this.error = lost ? "" : error.data?.message || error.message || String(error);
-                this.retry();
-                return false;
+                const late = error instanceof ConnectionAbortedError;
+                this.offline = late || error instanceof ConnectionLostError;
+                failed.add(key);
+                const message = this.offline ? "" : error.data?.message || error.message || String(error);
+                this.errors.set(key, { name, message, count: (this.errors.get(key)?.count || 0) + 1 });
+                this.answered(key);
+                this.onChange();
+                if (this.offline) {
+                    break;
+                }
+                continue;
             }
             this.offline = false;
-            this.error = "";
+            this.errors.delete(key);
             this.tries = 0;
             this.settle(batch, answer, listener);
+            this.answered(key);
             this.onChange();
         }
+        if (this.entries.length) {
+            this.retry();
+            return false;
+        }
         this.offline = false;
-        this.error = "";
+        this.errors.clear();
         return true;
+    }
+
+    answered(key) {
+        if (this.waiter?.key === key) {
+            this.waiter.resolve(this.errors.has(key) ? "failed" : "sent");
+        }
     }
 
     settle(batch, answer, listener) {
         const results = new Map(answer.results.map((result) => [result.uid, result]));
-        const done = batch.filter((entry) => results.has(entry.op.uid));
-        this.entries = this.entries.filter((entry) => !done.includes(entry));
+        const done = new Set(batch.filter((entry) => results.has(entry.op.uid)));
+        this.entries = this.entries.filter((entry) => !done.has(entry));
         for (const entry of done) {
             const result = results.get(entry.op.uid);
             if (result.ok) {
@@ -134,7 +192,9 @@ export class ScanQueue {
                 this.keep(entry);
             }
         }
-        listener?.(answer);
+        // There can be room again.
+        this.entries.filter((entry) => entry.unsafe).forEach((entry) => this.keep(entry));
+        listener?.answer(answer);
     }
 
     retry() {
@@ -144,9 +204,9 @@ export class ScanQueue {
     }
 
     /** Somebody read that this scan was refused. */
-    dismiss(entry) {
-        this.drop(entry);
-        this.problems = this.problems.filter((other) => other !== entry);
+    dismiss(uid) {
+        this.problems.filter((entry) => entry.op.uid === uid).forEach((entry) => this.drop(entry));
+        this.problems = this.problems.filter((entry) => entry.op.uid !== uid);
         this.onChange();
     }
 }

@@ -1,10 +1,10 @@
-import { Component, onMounted, onWillStart, onWillUnmount, useState } from "@odoo/owl";
+import { Component, onMounted, onWillStart, onWillUnmount, toRaw, useState } from "@odoo/owl";
 import { BarcodeParser } from "@barcodes/js/barcode_parser";
 import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/rpc";
 import { useService } from "@web/core/utils/hooks";
-import { lookUp } from "../core/meaning";
+import { COMMANDS, lookUp } from "../core/meaning";
 import { Count } from "../core/count";
 import { buildRows } from "../core/rows";
 import { Transfer } from "../core/transfer";
@@ -45,23 +45,18 @@ export class WorkScreen extends Component {
         this.rows = [];
         this.byKey = new Map();
         this.chain = Promise.resolve();
-        this.memory = `pan_barcode.screen.${this.props.model}.${this.props.id}`;
-        this.remember = () => this.saveScreen();
+        this.codes = []; // scanned and not handled yet
         onWillStart(() => this.load());
         onMounted(() => {
             this.stop = [
                 this.barcode.take((code) => this.onScan(code)),
-                this.barcode.queue.listen(this.props.model, this.props.id, (answer) => this.onAnswer(answer)),
+                this.barcode.queue.listen(this.props.model, this.props.id, (answer) => this.onAnswer(answer), () => this.work?.sig),
             ];
             this.poll = browser.setInterval(() => this.lookAround(), LOOK);
-            window.addEventListener("pagehide", this.remember);
-            document.addEventListener("visibilitychange", this.remember);
         });
         onWillUnmount(() => {
             this.stop.forEach((stop) => stop());
             browser.clearInterval(this.poll);
-            window.removeEventListener("pagehide", this.remember);
-            document.removeEventListener("visibilitychange", this.remember);
             this.saveScreen();
         });
     }
@@ -80,7 +75,7 @@ export class WorkScreen extends Component {
         const { model, id } = this.props;
         this.state.failed = "";
         if (this.barcode.queue.of(model, id).length) {
-            await Promise.race([this.barcode.queue.flush(), new Promise((done) => browser.setTimeout(done, 3000))]);
+            await Promise.race([this.barcode.queue.sent(model, id), new Promise((done) => browser.setTimeout(done, 3000))]);
         }
         let payload;
         try {
@@ -95,36 +90,40 @@ export class WorkScreen extends Component {
         }
         this._work = this.counting ? new Count(payload) : new Transfer(payload);
         this.parser = new BarcodeParser({ nomenclature: payload.settings.nomenclature });
-        this.restoreScreen();
         this.work.pending = this.barcode.queue.of(model, id).map((entry) => entry.op);
         this.work.load(payload);
+        this.restoreScreen();
         this.state.ready = true;
         if (!payload.document.open) {
             this.say("", payload.document.state_name);
         }
         this.draw();
+        this.scanAgain();
     }
 
-    /** What was scanned but has no place yet survives a reload of the page. */
+    /** Codes that were scanned when the browser stopped, before they were handled. Not the commands: too late. */
+    scanAgain() {
+        const { model, id } = this.props;
+        const left = this.barcode.memory.read("codes", model, id) || [];
+        this.barcode.memory.forget("codes", model, id);
+        if (this.work.document.open) {
+            left.filter((code) => !COMMANDS[code]).forEach((code) => this.onScan(code));
+        }
+    }
+
+    /** What was scanned but has no place yet survives a reload, and the browser being killed. */
     saveScreen() {
+        const { model, id } = this.props;
         if (!this.work || this.state.finished) {
-            return browser.sessionStorage.removeItem(this.memory);
+            return this.barcode.memory.forget("work", model, id);
         }
-        const { recent, here, there, current, lotName, waiting, inPackage, undoable } = this.work;
-        const kept = { recent, here, there, current, lotName, waiting, inPackage, undoable, allowed: [...this.work.allowed] };
-        try {
-            browser.sessionStorage.setItem(this.memory, JSON.stringify(kept));
-        } catch {
-            // No room: the document itself is safe, only the last place is forgotten.
-        }
+        this.barcode.memory.write("work", model, id, this.work.remember());
     }
 
     restoreScreen() {
-        const kept = JSON.parse(browser.sessionStorage.getItem(this.memory) || "null");
-        if (kept && this.work.document.open && (!kept.current || this.work.product(kept.current))) {
-            const { allowed, ...values } = kept;
-            Object.assign(this.work, Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)));
-            this.work.allowed = new Set(allowed);
+        const kept = this.barcode.memory.read("work", this.props.model, this.props.id);
+        if (kept && this.work.document.open) {
+            this.work.restore(kept);
         }
     }
 
@@ -207,8 +206,28 @@ export class WorkScreen extends Component {
         return done;
     }
 
+    /** On the device before anything else: handling it can take a question to the server. */
     onScan(code) {
-        return this.enqueue(() => this.handle(code));
+        const scan = { code };
+        this.codes.push(scan);
+        this.saveCodes();
+        return this.enqueue(async () => {
+            try {
+                await this.handle(code);
+            } finally {
+                this.codes = this.codes.filter((other) => other !== scan);
+                this.saveCodes();
+            }
+        });
+    }
+
+    saveCodes() {
+        const { model, id } = this.props;
+        if (this.codes.length) {
+            this.barcode.memory.write("codes", model, id, this.codes.map((scan) => scan.code));
+        } else {
+            this.barcode.memory.forget("codes", model, id);
+        }
     }
 
     press(name) {
@@ -264,7 +283,15 @@ export class WorkScreen extends Component {
 
     /** Tell what a scan did, send it, or ask. */
     show(result) {
-        if (result.ask) {
+        if (result.choices) {
+            const pick = (answer) => () => {
+                this.state.question = null;
+                this.show(answer());
+            };
+            const choices = result.choices.map(({ label, answer }) => ({ label, pick: pick(answer) }));
+            this.state.question = { title: result.message, lines: [], choices, yes: () => choices[0].pick() };
+            this.say("wrong", result.message, "ask");
+        } else if (result.ask) {
             this.state.question = {
                 lines: result.ask,
                 yes: () => {
@@ -282,9 +309,10 @@ export class WorkScreen extends Component {
             this.say("ok", result.message, result.complete ? "done" : result.hold ? "ask" : "ok");
         }
         if (result.ops?.length) {
-            const { model, id } = this.props;
-            this.barcode.queue.push(model, id, this.work.document.name, result.ops, () => this.work.sig);
+            const { name, company } = this.work.document;
+            this.barcode.queue.push({ ...this.props, name, company }, result.ops);
         }
+        this.saveScreen();
         if (result.open) {
             this.barcode.open(`${result.open.model}-${result.open.id}`, { stackPosition: "replaceCurrentAction" });
         }
@@ -375,11 +403,11 @@ export class WorkScreen extends Component {
         const at = products.indexOf(this.work.current);
         const next = products[(at + by + products.length) % products.length];
         if (next) {
-            this.select(next, false);
+            this.select(next, false, false);
         }
     }
 
-    select(product, keypad = true) {
+    select(product, place, keypad = true) {
         if (!this.work.document.open || this.state.busy || this.state.question) {
             return;
         }
@@ -390,29 +418,29 @@ export class WorkScreen extends Component {
         }
         this.draw();
         if (keypad) {
-            this.openKeypad(product);
+            this.openKeypad(product, place);
         }
     }
 
-    openKeypad(product) {
+    openKeypad(id, place) {
         const { settings } = this.work;
+        const product = this.work.product(id);
         if (settings.type.typing === false) {
-            return this.say("", this.work.product(product).name);
+            return this.say("", product.name);
         }
-        const target = this.work.target(product);
-        if (this.work.isTracked(this.work.product(product)) && !target?.lot_name && !this.work.lotName) {
-            this.work.waiting = { product, qty: 1, uom: this.work.product(product).uom };
+        const target = this.work.target(id, place);
+        if (this.work.isTracked(product) && !target.lotName) {
+            this.work.waiting = { product: id, qty: 1, uom: product.uom };
             this.draw();
-            return this.say("", _t("Scan the lot or serial number of %s", this.work.product(product).name));
+            return this.say("", _t("Scan the lot or serial number of %s", product.name));
         }
-        const lot = target?.lot_name ? ` ${target.lot_name}` : "";
-        this.state.keypad = { product, name: this.work.product(product).name + lot, ...this.work.typed(product) };
+        this.state.keypad = { ...target, name: [product.name, target.lotName].filter(Boolean).join(" ") };
     }
 
     typed(qty) {
-        const { product } = this.state.keypad;
+        const target = toRaw(this.state.keypad);
         this.state.keypad = null;
-        this.show(this.work.setQuantity(product, qty));
+        this.show(this.work.setQuantity(target, qty));
     }
 
     choosePackage(type) {
@@ -429,10 +457,10 @@ export class WorkScreen extends Component {
     /** Everything scanned is booked first; without a connection nothing is validated. */
     async booked() {
         const { queue } = this.barcode;
-        await queue.flush();
         const { model, id } = this.props;
-        if (queue.of(model, id).length) {
-            this.say("wrong", _t("Not connected. Your scans are safe; validate when there is a connection."));
+        if (!(await queue.sent(model, id))) {
+            const error = queue.errors.get(`${model},${id}`)?.message;
+            this.say("wrong", error || _t("Not connected. Your scans are safe; validate when there is a connection."));
             return false;
         }
         if (queue.problems.some((entry) => entry.model === model && entry.id === id)) {
@@ -491,7 +519,7 @@ export class WorkScreen extends Component {
     finish(answer) {
         this.state.finished = { next: answer.next || [], count: answer.count };
         this.say("ok", answer.closed ? _t("%s was already done", this.work.document.name) : _t("%s is done", this.work.document.name), "done");
-        browser.sessionStorage.removeItem(this.memory);
+        this.saveScreen();
     }
 
     askAnswer(answer, answers) {
@@ -560,11 +588,22 @@ export class WorkScreen extends Component {
         await this.call("cancel", [this.props.model, this.props.id], () => this.back());
     }
 
-    async clearCount() {
+    async clearCount(sure = false) {
         this.state.menu = false;
-        await this.call("clear_count", [this.props.id], (payload) => {
+        this.state.question = null;
+        if (!(await this.booked())) {
+            return;
+        }
+        await this.call("clear_count", [this.props.id, sure], (answer) => {
+            if (answer.ask) {
+                const title = _t("Others counted here too");
+                const choices = [{ label: _t("Start Again"), pick: () => this.clearCount(true) }];
+                this.state.question = { title, lines: answer.names, choices, yes: () => this.clearCount(true) };
+                return this.say("wrong", title, "ask");
+            }
             Object.assign(this.work, { undoable: [], current: null, lotName: "", waiting: null });
-            this.work.load(payload);
+            this.work.load(answer);
+            this.saveScreen();
             this.draw();
             this.say("ok", _t("Start counting"));
         });

@@ -26,7 +26,13 @@ export class QueueStatus extends Component {
     }
 
     read() {
-        const { offline, error, entries, problems } = this.barcode.queue;
-        return { offline, error, waiting: entries.length, problems: [...problems] };
+        const { offline, unsafe, entries, others } = this.barcode.queue;
+        const errors = [...this.barcode.queue.errors.values()].filter((error) => error.message);
+        const problems = this.barcode.queue.problems.map(({ op, name, problem }) => ({ uid: op.uid, name, message: problem.message }));
+        return { offline, unsafe, errors, waiting: entries.length, others, problems };
+    }
+
+    ok(uid) {
+        this.barcode.queue.dismiss(uid);
     }
 }

@@ -32,7 +32,28 @@ describe("counting", () => {
         const work = count([expected(NUT, 5)], { blind: true });
         scan(work, "NUT");
         expect(buildRows(work)[0]).toMatchObject({ showAsked: false, status: "done" });
-        expect(work.typed(NUT).asked).toBe(0);
+        expect(work.target(NUT).asked).toBe(0);
+    });
+});
+
+describe("a count and the server", () => {
+    test("says what was expected when it was counted, and undo names the scan", () => {
+        const work = count([expected(NUT, 5)]);
+        const [op] = scan(work, "NUT").ops;
+        expect(op).toMatchObject({ kind: "add", qty: 1, expected: 5 });
+        expect(work.undo().ops[0]).toMatchObject({ kind: "undo", of: [op.uid] });
+        // Taken back is not a count of 0.
+        expect(work.lines[0]).toMatchObject({ picked: false, base: 0 });
+        expect(work.setQuantity(work.target(NUT), 0).ops[0]).toMatchObject({ kind: "set", qty: 0, base: 0, expected: 5 });
+        expect(work.lines[0].picked).toBe(true);
+    });
+
+    test("a serial number that is somewhere else is asked first", () => {
+        const work = count([]);
+        work.records.serials[3] = "S1 is in B.";
+        const asks = scan(work, "S1");
+        expect(asks.ask).toEqual(["S1 is in B."]);
+        expect(asks.answer().ops[0].yes).toEqual(["serial"]);
     });
 });
 
@@ -47,19 +68,20 @@ describe("the queue", () => {
         setItem = (key, value) => this.data.set(key, value);
         removeItem = (key) => this.data.delete(key);
     }
+    const doc = (id, name, company = 1) => ({ model: "stock.picking", id, name, company });
     const ops = (...names) => names.map((name) => ({ uid: newUid(), name }));
     const ok = (scans) => ({ results: scans.map((op) => ({ uid: op.uid, ok: true })) });
 
     test("in order, and gone from the device when the server answered", async () => {
         const [storage, sent] = [new Memory(), []];
-        const send = async (model, id, scans) => {
+        const send = async ({ id }, scans) => {
             sent.push([id, ...scans.map((op) => op.name)]);
             return ok(scans);
         };
-        const queue = new ScanQueue({ storage, prefix: "q.", send });
-        queue.push("stock.picking", 1, "one", ops("a", "b"));
-        queue.push("stock.picking", 2, "two", ops("c"));
-        await queue.push("stock.picking", 1, "one", ops("d"));
+        const queue = new ScanQueue({ storage, prefix: "q.", user: 5, userName: "Ann", send });
+        queue.push(doc(1, "one"), ops("a", "b"));
+        queue.push(doc(2, "two"), ops("c"));
+        await queue.push(doc(1, "one"), ops("d"));
         expect(sent.flatMap(([, ...names]) => names)).toEqual(["a", "b", "c", "d"]);
         expect(sent.every(([id, ...names]) => names.every((name) => (name === "c" ? 2 : 1) === id))).toBe(true);
         expect(storage.length).toBe(0);
@@ -68,33 +90,89 @@ describe("the queue", () => {
     test("without a connection everything stays, also for the next time the browser opens", async () => {
         const storage = new Memory();
         const lost = () => Promise.reject(new ConnectionLostError("/"));
-        const queue = new ScanQueue({ storage, prefix: "q.", send: lost });
+        const queue = new ScanQueue({ storage, prefix: "q.", user: 5, userName: "Ann", send: lost });
         const scans = ops("a", "b", "c");
-        expect(await queue.push("stock.picking", 1, "one", scans)).toBe(false);
+        expect(await queue.push(doc(1, "one"), scans)).toBe(false);
         clearTimeout(queue.timer);
         expect([queue.offline, storage.length]).toEqual([true, 3]);
         const sent = [];
         const later = new ScanQueue({
             storage,
             prefix: "q.",
-            send: async (model, id, all) => {
+            user: 5,
+            send: async (doc, all) => {
                 sent.push(...all.map((op) => op.uid));
                 return ok(all);
             },
         });
         expect(await later.flush()).toBe(true);
         expect(sent).toEqual(scans.map((op) => op.uid));
-        expect(new ScanQueue({ storage, prefix: "other.", send: lost }).entries).toEqual([]);
+        expect(new ScanQueue({ storage, prefix: "other.", user: 5, send: lost }).entries).toEqual([]);
     });
 
     test("a refused scan stays until somebody read it", async () => {
         const storage = new Memory();
-        const send = async (model, id, scans) => ({ results: scans.map((op) => ({ uid: op.uid, ok: false, message: "No" })) });
-        const queue = new ScanQueue({ storage, prefix: "q.", send });
-        await queue.push("stock.picking", 1, "one", ops("a"));
-        const again = new ScanQueue({ storage, prefix: "q.", send });
+        const send = async ({ id }, scans) => ({ results: scans.map((op) => ({ uid: op.uid, ok: false, message: "No" })) });
+        const queue = new ScanQueue({ storage, prefix: "q.", user: 5, userName: "Ann", send });
+        await queue.push(doc(1, "one"), ops("a"));
+        const again = new ScanQueue({ storage, prefix: "q.", user: 5, userName: "Ann", send });
         expect([again.entries.length, again.problems.map((entry) => entry.problem.message)]).toEqual([0, ["No"]]);
-        again.dismiss(again.problems[0]);
+        again.dismiss(again.problems[0].op.uid);
         expect([storage.length, again.problems.length]).toEqual([0, 0]);
+    });
+
+    test("a document that fails does not hold up another, and each is sent in its company", async () => {
+        const sent = [];
+        const send = async ({ id, company }, scans) => {
+            if (id === 1) {
+                throw new Error("No access");
+            }
+            sent.push([id, company, scans.length]);
+            return ok(scans);
+        };
+        const queue = new ScanQueue({ storage: new Memory(), prefix: "q.", user: 5, send });
+        queue.push(doc(1, "one"), ops("a"));
+        expect(await queue.push(doc(2, "two", 8), ops("b", "c"))).toBe(false);
+        clearTimeout(queue.timer);
+        expect(sent).toEqual([[2, 8, 2]]);
+        expect([...queue.errors.values()].map(({ name, message }) => [name, message])).toEqual([["one", "No access"]]);
+        expect(await queue.sent("stock.picking", 2)).toBe(true);
+        expect(await queue.sent("stock.picking", 1)).toBe(false);
+        clearTimeout(queue.timer);
+    });
+
+    test("scans of who was logged in before are named, not sent", async () => {
+        const storage = new Memory();
+        const lost = () => Promise.reject(new ConnectionLostError("/"));
+        const queue = new ScanQueue({ storage, prefix: "q.", user: 5, userName: "Ann", send: lost });
+        await queue.push(doc(1, "one"), ops("a", "b"));
+        clearTimeout(queue.timer);
+        const next = new ScanQueue({ storage, prefix: "q.", user: 6, userName: "Bob", send: lost });
+        expect([next.entries.length, next.others]).toEqual([0, [{ name: "Ann", count: 2 }]]);
+    });
+
+    test("a device without room says so, and the scan still goes out", async () => {
+        const storage = new Memory();
+        let full = true;
+        const set = storage.setItem;
+        storage.setItem = (key, value) => {
+            if (full) {
+                throw new Error("QuotaExceededError");
+            }
+            set(key, value);
+        };
+        let answer;
+        const send = (document, scans) => new Promise((resolve) => (answer = () => resolve(ok(scans))));
+        const queue = new ScanQueue({ storage, prefix: "q.", user: 5, send });
+        const all = queue.push(doc(1, "one"), ops("a"));
+        expect(queue.unsafe).toBe(true);
+        queue.push(doc(1, "one"), ops("b"));
+        full = false;
+        answer();
+        await new Promise((resolve) => setTimeout(resolve));
+        // There is room again: the one that waits is on the device now.
+        expect([queue.unsafe, storage.length]).toEqual([false, 1]);
+        answer();
+        expect(await all).toBe(true);
     });
 });

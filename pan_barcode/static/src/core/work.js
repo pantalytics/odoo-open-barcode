@@ -16,6 +16,9 @@ export const wrong = (message, more = {}) => ({ ok: false, message, ...more });
  * A document that is scanned: what transfers and counts share. Holds what the server said (`lines`) with the
  * scans on top that the server did not confirm yet (`pending`), so the screen never waits for the network.
  *
+ * What comes later names the scan by its number: an undo, a location, a package. `booked` is what the server
+ * said each number booked; `now` is that with the pending ones on top. Nothing here is sent back as a fact.
+ *
  * `scan(meaning)` gives {ok, message}, with `ops` to send, or with `ask` (reasons) when somebody has to
  * decide first: `answer()` then does the scan after all.
  */
@@ -29,7 +32,9 @@ export class Work {
         this.current = null; // the product that was scanned last
         this.lotName = ""; // its lot
         this.waiting = null; // {product, qty, uom}: scanned, its lot is not yet
-        this.undoable = [];
+        this.undoable = []; // [{uids, product, lotName}]
+        this.booked = new Map();
+        this.now = new Map();
         this.settings = {};
         this.version = 0;
         this.load(payload);
@@ -43,36 +48,74 @@ export class Work {
             this.records.add({ uoms: payload.settings.uoms });
         }
         this.records.add(payload);
+        if (payload.booked) {
+            this.booked = new Map(Object.entries(payload.booked));
+        }
         const only = payload.only ? new Set(payload.only) : null;
         const keep = (line) => only && !only.has(line.product);
         this.lines = [...this.lines.filter(keep), ...payload.lines];
         this.moves = [...this.moves.filter(keep), ...payload.moves];
+        this.now = new Map(this.booked);
         for (const op of this.pending) {
-            if (!only || this.productsOf(op).some((product) => only.has(product))) {
-                this.apply(op, only);
-            }
+            this.apply(op, only);
         }
-        this.touch(only);
+        this.touch();
     }
 
-    /** The server answered: these scans are in what it sent, or were refused. */
+    /** The server answered: what these scans booked, or why not. */
     confirm({ results, part }) {
-        const uids = new Set(results.map((result) => result.uid));
-        const refused = results.filter((result) => !result.ok);
-        const known = new Set(this.pending.map((op) => op.uid));
-        const back = this.pending.filter((op) => uids.has(op.uid) && refused.some((r) => r.uid === op.uid));
-        this.pending = this.pending.filter((op) => !uids.has(op.uid));
-        this.undoable = this.undoable.filter((entry) => !refused.some((r) => entry.uids.includes(r.uid)));
+        const byUid = new Map(results.map((result) => [result.uid, result]));
+        const mine = this.pending.filter((op) => byUid.has(op.uid));
+        this.pending = this.pending.filter((op) => !byUid.has(op.uid));
+        for (const op of mine) {
+            const result = byUid.get(op.uid);
+            this.booked.set(op.uid, (result.ok && result.booked) || []);
+            for (const [uid, pieces] of Object.entries((result.ok && result.moved) || {})) {
+                this.booked.set(uid, pieces);
+            }
+        }
+        const refused = mine.filter((op) => !byUid.get(op.uid).ok);
         if (part) {
             this.load(part);
         }
-        return refused
-            .filter((result) => known.has(result.uid))
-            .map((result) => ({ ...result, op: back.find((op) => op.uid === result.uid) }));
+        for (const op of refused) {
+            this.forget(op);
+        }
+        return refused.map((op) => ({ ...byUid.get(op.uid), op }));
     }
 
-    productsOf(op) {
-        return op.items ? op.items.map((item) => item.product) : [op.product];
+    /** A refused scan: nothing to undo or to put away, and its lot is not the one in hand. */
+    forget(op) {
+        this.undoable = this.undoable.filter((entry) => !entry.uids.includes(op.uid));
+        if (op.product === this.current && op.lot_name && op.lot_name === this.lotName) {
+            this.lotName = "";
+        }
+    }
+
+    /** What survives a reload, a crash of the browser included. What was booked comes from the server. */
+    remember() {
+        const { current, lotName, waiting } = this;
+        return { current, lotName, waiting, undoable: this.undoable.slice(-50), allowed: [...this.allowed] };
+    }
+
+    /** After `pending` is back: a scan that was refused meanwhile is not there any more. */
+    restore({ allowed, ...values }) {
+        const known = (id) => !id || this.product(id);
+        if (!known(values.current) || !known(values.waiting?.product)) {
+            return;
+        }
+        Object.assign(this, values);
+        this.allowed = new Set(allowed);
+        const there = ({ uids, uid }) => (uids || [uid]).some((one) => this.now.has(one));
+        this.undoable = this.undoable.filter(there);
+        if (this.recent) {
+            this.recent = this.recent.filter(there);
+        }
+    }
+
+    /** The pieces of scans, where they are now. */
+    piecesOf(uids) {
+        return uids.flatMap((uid) => this.now.get(uid) || []);
     }
 
     touch() {
@@ -86,7 +129,7 @@ export class Work {
             this.pending.push(op);
             this.apply(op);
         }
-        this.touch(new Set(ops.flatMap((op) => this.productsOf(op))));
+        this.touch();
         return ops;
     }
 
@@ -106,6 +149,29 @@ export class Work {
     isTracked(product) {
         const type = this.settings.type;
         return product.tracking !== "none" && (type.create_lots || type.existing_lots);
+    }
+
+    /** The questions that apply and that somebody said yes to: only those go to the server as answered. */
+    answered(reasons) {
+        return [...new Set(reasons.filter((reason) => this.allowed.has(reason.key)).map((reason) => reason.kind))];
+    }
+
+    undo() {
+        if (this.waiting) {
+            this.waiting = null;
+            this.touch();
+            return ok(_t("Undone"));
+        }
+        const entry = this.undoable.pop();
+        if (!entry) {
+            return wrong(_t("Nothing to undo. Change the quantity on the line."));
+        }
+        const ops = this.commit([{ kind: "undo", of: entry.uids }]);
+        // The next scan of this product goes on with the lot of the scan before, if that was the same product.
+        const before = this.undoable.at(-1);
+        this.current = entry.product;
+        this.lotName = before?.product === entry.product ? before.lotName : "";
+        return ok(_t("Undone: %s", [this.product(entry.product).name, entry.lotName].filter(Boolean).join(" ")), { ops, product: entry.product });
     }
 
     ask(reasons, answer) {

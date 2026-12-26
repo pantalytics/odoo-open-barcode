@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { allowTranslations } from "@web/../tests/web_test_helpers";
 import { buildRows } from "@pan_barcode/core/rows";
-import { A, B, BOLT, delivery, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
+import { A, B, BOLT, confirm, delivery, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
 
 describe.current.tags("headless");
 beforeEach(allowTranslations);
@@ -41,6 +41,31 @@ describe("receiving", () => {
         expect(work.picked(NUT)).toBe(2);
     });
 
+    test("products, a package, then the location: the location is for all of it", () => {
+        const work = receipt([[NUT, 5]]);
+        const uids = [...scan(work, "NUT").ops, ...scan(work, "NUT", "PACK-9", "LOC-A").ops];
+        expect(picked(work)).toEqual(["Nut Vendors>A in PACK-9 2 Units"]);
+        expect(work.pending.at(-1)).toMatchObject({ kind: "place", dest: A });
+        expect(work.pending.at(-1).of[0]).toBe(uids[0].uid);
+        expect(work.pending.at(-1).of).toHaveLength(2);
+        // And the next location is for what comes.
+        scan(work, "LOC-B", "NUT");
+        expect(picked(work).at(-1)).toBe("Nut Vendors>B 1 Units");
+    });
+
+    test("a location that was refused: the products still wait for one", () => {
+        const work = receipt([[NUT, 5]]);
+        const [op] = scan(work, "NUT", "LOC-A").ops;
+        refuse(work, op);
+        expect(scan(work, "LOC-B").ops[0]).toMatchObject({ kind: "place", dest: B, of: op.of });
+    });
+
+    test("products for different locations do not go in one package", () => {
+        const work = receipt([[NUT, 5]]);
+        scan(work, "NUT", "LOC-A", "NUT", "LOC-B");
+        expect(work.pack().message).toBe("These go to different locations. Put them in packages per location.");
+    });
+
     test("a location after products is for those, before products for what comes", () => {
         const work = receipt([
             [BOLT, 5],
@@ -58,14 +83,15 @@ describe("receiving", () => {
         ]);
         scan(work, BOLT_CODE, BOLT_CODE, "PACK-9", "NUT");
         expect(picked(work)).toEqual(["Bolt Vendors>Stock in PACK-9 2 Units", "Nut Vendors>Stock 1 Units"]);
-        expect(work.pack().ops[0].items.map((item) => [item.product, item.qty])).toEqual([[NUT, 1]]);
+        const nut = work.recent.at(-1).uid;
+        expect(work.pack().ops[0].of).toEqual([nut]);
         expect(work.pack().ok).toBe(false);
     });
 
     test("undo takes back the last scan, and what waited waits again", () => {
         const work = receipt([[NUT, 3]]);
-        scan(work, "NUT", "NUT");
-        expect(work.undo().ops[0].qty).toBe(-1);
+        const [last] = scan(work, "NUT", "NUT").ops;
+        expect(work.undo().ops[0]).toMatchObject({ kind: "undo", of: [last.uid] });
         expect([work.picked(NUT), waiting(work, NUT)]).toEqual([1, 2]);
         work.undo();
         expect(work.undo().ok).toBe(false);
@@ -74,10 +100,11 @@ describe("receiving", () => {
     test("typing a quantity: with what was there, to see a colleague's change", () => {
         const work = receipt([[NUT, 300]]);
         scan(work, "NUT");
-        expect(work.typed(NUT)).toEqual({ qty: 1, unit: "Units", asked: 300 });
-        expect(work.setQuantity(NUT, 250).ops[0]).toMatchObject({ kind: "set", qty: 250, base: 1 });
+        const target = work.target(NUT);
+        expect(target).toMatchObject({ qty: 1, unit: "Units", asked: 300, place: "" });
+        expect(work.setQuantity(target, 250).ops[0]).toMatchObject({ kind: "set", qty: 250, base: 1 });
         expect([work.picked(NUT), waiting(work, NUT)]).toEqual([250, 50]);
-        expect(work.setQuantity(NUT, 301).ask).toHaveLength(1);
+        expect(work.setQuantity(work.target(NUT), 301).ask).toHaveLength(1);
     });
 
     test("GS1: grams of a weight in kilos", () => {
@@ -112,7 +139,7 @@ describe("lots", () => {
         scan(work, "DRILL", "S7", "S8");
         expect(scan(work, "S7")).toEqual({ ok: false, message: "S7 was already scanned." });
         expect(work.picked(4)).toBe(2);
-        expect(work.setQuantity(4, 5).ok).toBe(false);
+        expect(work.setQuantity(work.target(4), 5).ok).toBe(false);
     });
 
     test("another lot than reserved is asked, or refused", () => {
@@ -125,6 +152,46 @@ describe("lots", () => {
         expect(scan(strict, "L2").ask).toBe(undefined);
         const known = delivery([[GLUE, 2]], { lines, stock, type: { create_lots: false } });
         expect(scan(known, "GLUE", "L9").message).toBe("L9 is not a lot of Glue.");
+    });
+});
+
+describe("undo and the lot in hand", () => {
+    const asked = [
+        [GLUE, 9],
+        [NUT, 3],
+    ];
+
+    test("the next scan does not get the lot of another product", () => {
+        const work = receipt([[5, 3], ...asked], { type: {} });
+        scan(work, "GLUE", "L1", "DRILL", "S9");
+        work.undo();
+        expect([work.current, work.lotName]).toEqual([4, ""]);
+        expect(scan(work, "DRILL").hold).toBe(true);
+    });
+
+    test("back to the lot before, of the same product", () => {
+        const work = receipt(asked);
+        scan(work, "GLUE", "L1", "L2");
+        work.undo();
+        expect(work.lotName).toBe("L1");
+        work.undo();
+        expect(work.lotName).toBe("");
+    });
+
+    test("a refused lot is not the lot in hand any more", () => {
+        const work = receipt(asked);
+        const [op] = scan(work, "GLUE", "NEW").ops;
+        refuse(work, op);
+        expect(scan(work, "GLUE").hold).toBe(true);
+    });
+
+    test("undo of a refused scan is not possible, of the one before it is", () => {
+        const work = receipt(asked);
+        const [first] = scan(work, "NUT").ops;
+        const [second] = scan(work, "NUT").ops;
+        refuse(work, second);
+        expect(work.undo().ops[0].of).toEqual([first.uid]);
+        expect(work.undo().ok).toBe(false);
     });
 });
 
@@ -142,6 +209,43 @@ describe("taking from stock", () => {
         const work = delivery([[NUT, 5]], { stock: [quant(NUT, A, 1)] });
         expect(scan(work, "LOC-A", "NUT").ok).toBe(true);
         expect(scan(work, "NUT").ask).toEqual(["Odoo has 1 of Nut in A."]);
+    });
+
+    test("asked per place, owner and package: not what lies next to it", () => {
+        const stock = [quant(NUT, A, 1), quant(NUT, A, 5, { package: 1 }), quant(NUT, A, 5, { owner: 9 })];
+        const work = delivery([[NUT, 20]], { stock, lines: [] });
+        scan(work, "LOC-A", "NUT");
+        for (let at = 0; at < 5; at++) {
+            expect(scan(work, "NUT").ok).toBe(true);
+        }
+        expect(work.lines.filter((item) => item.package).map((item) => item.qty)).toEqual([5]);
+        const last = scan(work, "NUT");
+        expect(last.ask).toEqual(["Nut in A is of Owner."]);
+        expect(last.answer().ops[0]).toMatchObject({ owner: 9, yes: ["owner"] });
+    });
+
+    test("typed: for the row that was tapped, or the location that was scanned", () => {
+        const stock = [quant(NUT, A, 9), quant(NUT, B, 9)];
+        const lines = [line({ id: 1, product: NUT, qty: 4, location: A, dest: 11 }), line({ id: 2, product: NUT, qty: 4, location: B, dest: 11 })];
+        const work = delivery([[NUT, 8]], { lines, stock });
+        const target = work.target(NUT, B);
+        expect(target).toMatchObject({ qty: 0, asked: 4, place: "From B" });
+        expect(work.setQuantity(target, 3).ops[0]).toMatchObject({ location: B, qty: 3, base: 0 });
+        expect(picked(work)).toEqual(["Nut B>Customers 3 Units"]);
+        scan(work, "LOC-A");
+        expect(work.target(NUT).place).toBe("From A");
+        expect(work.target(NUT, B).qty).toBe(3);
+        expect(buildRows(work).map((row) => [row.location, row.place, row.done])).toEqual([
+            ["A", A, 0],
+            ["B", B, 3],
+        ]);
+    });
+
+    test("typed on a receipt with the location scanned first", () => {
+        const work = receipt([[NUT, 8]]);
+        scan(work, "LOC-B");
+        expect(work.setQuantity(work.target(NUT), 8).ops[0]).toMatchObject({ dest: B, placed: true });
+        expect(picked(work)).toEqual(["Nut Vendors>B 8 Units"]);
     });
 
     test("location first, when the operation type wants it", () => {
@@ -170,6 +274,57 @@ describe("taking from stock", () => {
     });
 });
 
+describe("packages", () => {
+    const stock = [quant(NUT, A, 4, { package: 6 }), quant(BOLT, A, 1, { package: 7 }), quant(NUT, A, 50)];
+    const asked = [
+        [NUT, 4],
+        [BOLT, 1],
+    ];
+
+    test("a pallet: everything on it, once", () => {
+        const work = delivery(asked, { stock });
+        const [op] = scan(work, "PALLET").ops;
+        expect(op).toMatchObject({ kind: "take", package: 5, seen: { [NUT]: 4, [BOLT]: 1 }, yes: [] });
+        expect([work.picked(NUT), work.picked(BOLT)]).toEqual([4, 1]);
+        expect(scan(work, "PACK6").message).toBe("PACK6 was already scanned.");
+        work.undo();
+        expect([work.picked(NUT), work.picked(BOLT)]).toEqual([0, 0]);
+    });
+
+    test("a box of it first: the pallet is not taken a second time", () => {
+        const work = delivery(asked, { stock });
+        scan(work, "PACK6");
+        expect(scan(work, "PALLET").message).toBe("PALLET was already scanned.");
+        expect([work.picked(NUT), work.picked(BOLT)]).toEqual([4, 0]);
+    });
+
+    test("more in it than asked: only that yes goes along", () => {
+        const work = delivery([[NUT, 2], [BOLT, 1]], { stock });
+        const asks = scan(work, "PALLET");
+        expect(asks.ask).toEqual(["Nut: only 2 Units asked."]);
+        expect(asks.answer().ops[0].yes).toEqual(["over"]);
+    });
+
+    test("products in hand and a package with something in it: put in, or take", () => {
+        const work = move([], { stock });
+        const both = scan(work, "NUT", "PACK6");
+        expect(both.choices.map((choice) => choice.label)).toEqual(["Put in PACK6", "Take PACK6"]);
+        both.choices[0].answer();
+        expect(picked(work)).toEqual(["Nut A>A in PACK6 1 Units"]);
+        const other = move([], { stock });
+        scan(other, "NUT", "PACK6").choices[1].answer();
+        expect(other.picked(NUT)).toBe(5);
+    });
+
+    test("a package that stands somewhere: what goes in it goes there", () => {
+        const work = receipt([[NUT, 5]]);
+        scan(work, "NUT", "PACK6");
+        expect(picked(work)).toEqual(["Nut Vendors>A in PACK6 1 Units"]);
+        scan(work, "NUT", "LOC-B");
+        expect(scan(work, "PACK6").message).toBe("PACK6 is in A.");
+    });
+});
+
 describe("a batch", () => {
     const pickings = [
         { id: 1, name: "OUT/1" },
@@ -194,6 +349,33 @@ describe("a batch", () => {
         ]);
         expect(scan(work, "NUT")).toEqual({ ok: false, message: "Nut is not on this batch." });
     });
+
+    const boxed = (qty, one, two) => {
+        const stock = [quant(BOLT, STOCK, qty, { package: 1 })];
+        return delivery([[BOLT, one, 1], [BOLT, two, 2]], { pickings, model: "stock.picking.batch", stock });
+    };
+
+    test("a package that is for two transfers goes to neither", () => {
+        const work = boxed(10, 5, 5);
+        expect(scan(work, "PACK1")).toEqual({ ok: false, message: "PACK1 does not fit one transfer. Scan what is in it." });
+        expect(work.picked(BOLT)).toBe(0);
+    });
+
+    test("a package goes to the transfer it fits, and says which", () => {
+        const work = boxed(10, 5, 10);
+        const last = scan(work, "PACK1");
+        expect([last.message, last.ops[0].picking]).toEqual(["OUT/2 · PACK1: everything in it", 2]);
+    });
+
+    test("all of it, typed", () => {
+        const work = batch();
+        const target = work.target(BOLT);
+        expect(target.asked).toBe(22);
+        const { ok, ops } = work.setQuantity(target, 22);
+        expect([ok, ops.map((op) => [op.picking, op.qty, op.base])]).toEqual([true, [[1, 2, 0], [2, 20, 0]]]);
+        expect(work.setQuantity(work.target(BOLT), 5).ops.map((op) => [op.picking, op.qty, op.base])).toEqual([[2, 3, 20]]);
+        expect(work.picked(BOLT)).toBe(5);
+    });
 });
 
 describe("with the server", () => {
@@ -204,8 +386,36 @@ describe("with the server", () => {
         const mine = line({ id: 5, product: NUT, qty: 1, picked: true, location: VENDOR, dest: STOCK });
         const rest = line({ id: 1, product: NUT, qty: 8, location: VENDOR, dest: STOCK });
         const part = { ...payload("receipt", [[NUT, 9]], { lines: [mine, rest] }), only: [NUT], sig: "2" };
-        expect(work.confirm({ results: [{ uid: first.uid, ok: true }], part })).toEqual([]);
+        expect(work.confirm({ results: [{ uid: first.uid, ok: true, booked: [] }], part })).toEqual([]);
         expect([work.picked(NUT), waiting(work, NUT), work.pending.length, work.sig]).toEqual([2, 7, 1, "2"]);
+    });
+
+    test("what the server booked counts, not what the screen thought", () => {
+        const work = receipt([[NUT, 9]]);
+        const [op] = scan(work, "NUT").ops;
+        const real = { product: NUT, lot_name: "", package: false, owner: false, location: VENDOR, result: false, dest: A, picking: 7, uom: 1, qty: 1 };
+        confirm(work, { [op.uid]: [real] });
+        expect(work.piecesOf([op.uid])).toEqual([real]);
+        // A location that moved more than the scan it was for.
+        scan(work, "LOC-B");
+        const moved = { [op.uid]: [{ ...real, dest: B }] };
+        work.confirm({ results: [{ uid: work.pending[0].uid, ok: true, booked: [], moved }] });
+        expect(work.piecesOf([op.uid])[0].dest).toBe(B);
+    });
+
+    test("after a crash: go on where it was, without what was refused", () => {
+        const work = receipt([[NUT, 9]]);
+        const [first] = scan(work, "NUT").ops;
+        const [second] = scan(work, "NUT").ops;
+        const kept = JSON.parse(JSON.stringify(work.remember()));
+        const piece = { ...work.now.get(first.uid)[0] };
+        const again = receipt([[NUT, 9]], {});
+        again.load({ ...payload("receipt", [[NUT, 9]]), booked: { [first.uid]: [piece] } });
+        again.restore(kept);
+        expect(again.recent.map((entry) => entry.uid)).toEqual([first.uid]);
+        expect(again.undoable.flatMap((entry) => entry.uids)).toEqual([first.uid]);
+        expect(second.uid === first.uid).toBe(false);
+        expect(scan(again, "LOC-A").ops[0]).toMatchObject({ kind: "place", dest: A, of: [first.uid] });
     });
 
     test("a refused scan goes off the screen, and is told", () => {

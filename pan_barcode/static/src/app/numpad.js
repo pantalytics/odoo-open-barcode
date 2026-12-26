@@ -3,7 +3,7 @@ import { Component, useState } from "@odoo/owl";
 /** Typing a quantity with big keys. Not an input: a scan would end up in it. */
 export class Numpad extends Component {
     static template = "pan_barcode.Numpad";
-    static props = { name: String, unit: String, qty: Number, asked: Number, onDone: Function, close: Function };
+    static props = { name: String, place: String, unit: String, qty: Number, asked: Number, onDone: Function, close: Function };
     keys = ["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "⌫"];
 
     setup() {

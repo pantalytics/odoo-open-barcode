@@ -5,16 +5,24 @@ import { ConnectionAbortedError, rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { session } from "@web/session";
+import { Memory } from "../core/memory";
 import { ScanQueue } from "../core/queue";
 import { Sound } from "../core/sound";
 
 // A warehouse has dead spots where a request neither arrives nor fails.
 const PATIENCE = 20000;
 
+/** The user's context, in the company of a document: it can be another one than the screen is in now. */
+function contextOf(company) {
+    const { allowed_company_ids: allowed = [], ...context } = user.context;
+    const companies = company ? [company, ...allowed.filter((id) => id !== company)] : allowed;
+    return { ...context, allowed_company_ids: companies };
+}
+
 /** One call to the server, given up when no answer comes. */
-export function callServer(method, args, patience = PATIENCE) {
+export function callServer(method, args, patience = PATIENCE, company = false) {
     const url = `/web/dataset/call_kw/pan.barcode/${method}`;
-    const params = { model: "pan.barcode", method, args, kwargs: { context: user.context } };
+    const params = { model: "pan.barcode", method, args, kwargs: { context: contextOf(company) } };
     const request = rpc(url, params, { silent: true });
     let timer;
     const late = new Promise((resolve, reject) => {
@@ -36,10 +44,15 @@ export const panBarcodeService = {
         const bus = new EventBus();
         const queue = new ScanQueue({
             storage: browser.localStorage,
-            prefix: `pan_barcode.${session.db}.${user.userId}.`,
-            send: (model, id, scans, sig) => callServer("save", [model, id, scans, sig]),
+            prefix: `pan_barcode.scan|${session.db}|`,
+            user: user.userId,
+            userName: user.name,
+            send: ({ model, id, company }, scans, sig) => callServer("save", [model, id, scans, sig, user.userId], PATIENCE, company),
             onChange: () => bus.trigger("queue"),
         });
+        const memory = new Memory(browser.localStorage, `pan_barcode.screen|${session.db}|${user.userId}|`);
+        memory.clean();
+        browser.addEventListener("beforeunload", (ev) => queue.unsafe && ev.preventDefault());
         let handler = null;
         let opening = false;
         let early = [];
@@ -57,6 +70,7 @@ export const panBarcodeService = {
         return {
             bus,
             queue,
+            memory,
             sound: new Sound(browser.localStorage),
             /** The screen that takes scans now. Gives a function to stop. */
             take(callback) {
