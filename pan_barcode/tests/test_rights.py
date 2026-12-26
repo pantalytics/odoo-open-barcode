@@ -106,7 +106,9 @@ class TestRights(BarcodeCase):
             self.app.open_document(picking._name, picking.id)
         # Who may work there is told where to look; a transfer is not opened from the wrong company.
         self.user.company_ids |= company
-        found = self.app.with_context(allowed_company_ids=self.env.company.ids).scan([picking.name])
+        found = self.app.with_context(allowed_company_ids=self.env.company.ids).scan(
+            [picking.name]
+        )
         self.assertEqual(found["kind"], "company")
         self.assertIn("Second Company", found["message"])
 
