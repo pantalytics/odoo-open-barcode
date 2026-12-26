@@ -210,6 +210,14 @@ export class Work {
         return last;
     }
 
+    /** A scan that waits, of a product that is gone meanwhile: the server refuses it, the screen leaves it out. */
+    knows(op) {
+        const ids = [op.product, ...(op.show || []).map((piece) => piece.product)].filter(Boolean);
+        const known = ids.every((id) => this.product(id));
+        known || this.now.set(op.uid, []);
+        return known;
+    }
+
     // -- which product, which lot, how many ---------------------------------------------------
 
     /** The products a lot number can be for, when only the lot was scanned. */

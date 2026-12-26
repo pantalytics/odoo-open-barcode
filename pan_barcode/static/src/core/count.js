@@ -172,6 +172,9 @@ export class Count extends Work {
     }
 
     apply(op, only) {
+        if (!this.knows(op)) {
+            return;
+        }
         if (op.kind === "undo") {
             for (const piece of this.piecesOf(op.of)) {
                 this.applyCount(piece, -piece.qty, only);

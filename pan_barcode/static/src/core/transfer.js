@@ -459,7 +459,7 @@ export class Transfer extends Lines {
         const planned = this.lines.find((line) => !line.picked && contents.some((quant) => quant.package === line.package));
         const dest = this.there || planned?.dest || this.document.dest;
         const placed = Boolean(this.there);
-        const show = contents.map((quant) => this.quantPiece(quant, { dest, picking, placed }));
+        const show = contents.map((quant) => this.quantPiece(quant, { dest, picking, placed, outer: pack.id }));
         const op = { kind: "take", package: pack.id, products, dest, placed, picking, seen: Object.fromEntries(totals), yes: this.answered(once), show };
         const ops = this.commit([op]);
         this.scanned(ops, products[0], "", { placed, packed: true, name: pack.name });

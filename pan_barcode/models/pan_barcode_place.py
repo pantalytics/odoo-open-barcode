@@ -175,6 +175,10 @@ class PanBarcode(models.AbstractModel):
                     "These are for different transfers. Put each in a package of its own."
                 ),
             )
+        # A box that was taken off its pallet is not on it again when more is put in it.
+        taken = package and self._open_moves(document).move_line_ids.filtered(
+            lambda line: line.picked and line.result_package_id == package
+        )
         package_type = self._readable("stock.package.type", scan.get("type"))
         if not (package or package_type or name) and (
             self._picking_type(document).set_package_type
@@ -205,7 +209,7 @@ class PanBarcode(models.AbstractModel):
                 "dest": place.id,
                 **({"placed": True} if home else {}),
             }
-        if package:
+        if package and not taken:
             self._keep_containers(package)
         moved = self._follow(
             document,

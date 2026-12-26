@@ -7,6 +7,7 @@ from . import pan_barcode_save
 from . import pan_barcode_undo
 from . import pan_barcode_place
 from . import pan_barcode_validate
+from . import pan_barcode_waiting
 from . import pan_barcode_count
 from . import pan_barcode_home
 from . import stock_move_line

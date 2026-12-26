@@ -344,6 +344,21 @@ describe("packages", () => {
         expect([work.picked(NUT), work.picked(BOLT)]).toEqual([4, 0]);
     });
 
+    test("a box taken off a pallet: what is put on the pallet stays where the pallet is", () => {
+        const work = move([], { stock });
+        const putIn = (name) => {
+            const asks = scan(work, "4006381333931");
+            asks.ask && asks.answer();
+            const both = scan(work, name);
+            both.choices && both.choices[0].answer();
+        };
+        scan(work, "PACK6");
+        putIn("PALLET");
+        expect(work.pending.at(-1)).toMatchObject({ kind: "pack", package: 5, home: A });
+        putIn("PACK6");
+        expect(work.pending.at(-1)).toMatchObject({ kind: "pack", package: 6, home: STOCK });
+    });
+
     test("more in it than asked: only that yes goes along", () => {
         const work = delivery([[NUT, 2], [BOLT, 1]], { stock });
         const asks = scan(work, "PALLET");
@@ -448,6 +463,13 @@ describe("with the server", () => {
         const moved = { [op.uid]: [{ ...real, dest: B }] };
         work.confirm({ results: [{ uid: work.pending[0].uid, ok: true, booked: [], moved }] });
         expect(work.piecesOf([op.uid])[0].dest).toBe(B);
+    });
+
+    test("a waiting scan of a product that is gone does not stop the screen", () => {
+        const work = receipt([[NUT, 9]]);
+        work.pending = [{ kind: "add", uid: "x-1", product: 12345, uom: 1, qty: 1 }];
+        work.load(payload("receipt", [[NUT, 9]]));
+        expect([work.picked(NUT), work.piecesOf(["x-1"])]).toEqual([0, []]);
     });
 
     test("after a crash: go on where it was, without what was refused", () => {

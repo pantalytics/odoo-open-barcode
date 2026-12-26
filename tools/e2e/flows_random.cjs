@@ -432,7 +432,6 @@ module.exports = async ({w}) => {
         } catch (error) {
             const details = ann.page.getByText("See technical details");
             await details.click({timeout: 1000}).catch(() => {});
-            console.log(process.env.DEBUG_SHOWN ? await ann.page.locator(".modal").innerText().catch(() => "") : "");
             const shown = await ann.page.locator("body").innerText().catch(() => "");
             wrong.push(`stopped: ${String(error.message).split("\n")[0]}; on the screen: ${shown.slice(0, 200).replace(/\n+/g, " | ")}`);
         }

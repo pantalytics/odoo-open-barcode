@@ -239,12 +239,12 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         const later = (ms) => new Promise((done) => setTimeout(done, ms));
         await page.route(SAVE, async (route) => {
             await later(4500);
-            await route.continue();
+            await route.continue().catch(() => {});
         });
         await page.route("**/pan.barcode/open_document", async (route) => {
             const response = await route.fetch(); // what the server knew then
             await later(3500);
-            await route.fulfill({response});
+            await route.fulfill({response}).catch(() => {});
         });
         await page.reload();
         await page.waitForSelector(".o_pan_footer");
@@ -253,6 +253,25 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         await page.unroute(SAVE);
         await page.unroute("**/pan.barcode/open_document");
         return same([shown, text.startsWith("2 scans put in")], ["2", true]);
+    });
+    await check("T20", "without a network and reloaded, with products the transfer does not have: still there", async () => {
+        const [x, box] = [await w.product("Fig"), await pack("FIG")];
+        await w.put(x, 5, {at: w.shelves.A.id});
+        await w.put(await w.product("Date"), 5, {at: w.shelves.A.id, pack: box});
+        const id = await a.create("stock.picking", {picking_type_id: w.int, location_id: w.stock, location_dest_id: w.stock});
+        await open({path: `odoo/barcode?screen=stock.picking-${id}`});
+        await page.route(SAVE, cut);
+        await scanned(page, `FIG-${RUN}`);
+        await scan(page, x.barcode);
+        await scanned(page, x.barcode);
+        await scanned(page, w.shelves.B.barcode);
+        await page.reload();
+        await page.waitForSelector(".o_pan_footer");
+        const shown = (await page.locator(".o_pan_row .o_pan_qty").allInnerTexts()).sort();
+        const next = await scanned(page, x.barcode);
+        await page.unroute(SAVE);
+        const got = await booked({id}, {[x.id]: 3, [x.id + 1]: 5});
+        return same([shown, next.startsWith(`${x.name}: 3 Units`), got], [["2", "5"], true, true]);
     });
     await check("T16", "Start Again asks when a colleague counted there too", async () => {
         const place = await shelf("Trust 16");

@@ -16,12 +16,16 @@ class PanBarcode(models.AbstractModel):
     _inherit = "pan.barcode"
 
     @api.model
-    def open_document(self, model, res_id):
+    def open_document(self, model, res_id, scans=None):
+        """`scans`: what still waits on the device for this document."""
         try:
             document = self._document(model, res_id)
         except Refused as refused:
             return {"refused": refused.code, "message": refused.message}
-        return self._payload(document)
+        payload = self._payload(document)
+        if scans:
+            self._add_waiting(document, payload, scans)
+        return payload
 
     @api.model
     def check(self, model, res_id, sig):
@@ -62,12 +66,8 @@ class PanBarcode(models.AbstractModel):
             "only": products.ids if products is not None else False,
         }
         stock = self.env["stock.quant"]
-        if (
-            not counting
-            and found
-            and not self._source(document).should_bypass_reservation()
-        ):
-            stock = self._stock(document, found)
+        if not counting and not self._source(document).should_bypass_reservation():
+            stock = self._stock(document, found) if found else stock
             payload["stock"] = [self._stock_values(quant) for quant in stock]
         if products is None:
             payload["settings"] = self._settings(document)
@@ -273,6 +273,7 @@ class PanBarcode(models.AbstractModel):
             "location": line.location_id.id,
             "dest": line.location_dest_id.id,
             "owner": line.owner_id.id,
+            "outer": line.result_package_id.outermost_package_id.id,
             "placed": bool(line.pan_barcode_placed),
         }
 

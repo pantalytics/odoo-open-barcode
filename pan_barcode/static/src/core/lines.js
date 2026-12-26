@@ -33,21 +33,24 @@ export class Lines extends Work {
         return this.round(sum(this.linesOf(product, picking).filter((line) => line.picked), "base"));
     }
 
-    /** Whether a package is another one, or in it. */
-    isInside(id, outer) {
-        const [path, above] = [this.records.packages.get(id)?.path, this.records.packages.get(outer)?.path];
-        return id === outer || Boolean(path && above && path.startsWith(above));
+    /** A package, or what it is on, that goes with this transfer. A box that was taken off its pallet goes without it. */
+    goesWith(pack) {
+        const around = [pack.id, ...(pack.path || "").split("/").map(Number)];
+        return this.lines.find((line) => line.picked && line.outer && around.includes(line.outer));
     }
 
     /** Where a package goes with this transfer, or else where it stands: what is put in it goes there too. */
     homeOf(pack) {
-        const inside = this.lines.find((line) => line.picked && line.result && this.isInside(line.result, pack.id));
+        const inside = this.goesWith(pack);
         return inside ? inside.dest : this.isStock(pack.location) ? pack.location : false;
     }
 
     // -- the lines while the server has not answered -------------------------------------------
 
     apply(op, products) {
+        if (!this.knows(op)) {
+            return;
+        }
         const mine = (piece) => !products || products.has(piece.product);
         const move = (uids, change) => {
             for (const uid of uids) {
@@ -79,7 +82,9 @@ export class Lines extends Work {
             case "place":
                 return move(op.of, () => ({ dest: op.dest, placed: true }));
             case "pack": {
-                const change = { result: op.package || op.name || true, ...(op.home ? { dest: op.home, placed: true } : {}) };
+                const pack = this.records.packages.get(op.package);
+                const outer = pack && (this.goesWith(pack)?.outer || parseInt(pack.path) || pack.id);
+                const change = { result: op.package || op.name || true, outer, ...(op.home ? { dest: op.home, placed: true } : {}) };
                 if (op.of) {
                     return move(op.of, (piece) => (piece.result ? {} : change));
                 }
@@ -127,7 +132,7 @@ export class Lines extends Work {
             const changed = { ...line, qty: this.round(line.qty + qty), base: this.round(line.base + base) };
             this.lines = this.lines.flatMap((other) => (other !== line ? [other] : changed.qty > 0 ? [changed] : []));
         } else if (qty > 0) {
-            const fresh = { ...only(piece), lot_name: piece.lot_name || "", uom: piece.uom, placed: Boolean(piece.placed) };
+            const fresh = { ...only(piece), lot_name: piece.lot_name || "", uom: piece.uom, outer: piece.outer, placed: Boolean(piece.placed) };
             this.lines = [...this.lines, { ...fresh, id: `new-${this.version}-${this.lines.length}`, qty, base, picked: true }];
         }
     }

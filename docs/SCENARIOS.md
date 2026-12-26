@@ -120,7 +120,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | X05 | Hasty | Works with gloves on a phone of 390 pixels | Every button at least 48 pixels high, nothing off the screen | must | browser X05 |
 | X06 | Hasty | Uses the sheet: validate, cancel, next, print, put in pack | Does what the button does | must | browser X06 |
 | X07 | Hasty | Has no scanner | The camera reads the code; without https or a camera the screen says why | must | browser X07 X07b, with a film of a label as camera, not a real phone |
-| X08 C04 T13 T14 | Hasty | Reloads, or the browser is killed, half way; also in a count | Everything scanned is there, also a code that was still looked up; a location after it is for what was scanned before it; the count is kept, not applied | must | browser X08 C04 T13 T14 |
+| X08 C04 T13 T14 T15 T20 | Hasty | Reloads, or the browser is killed, half way; also in a count | Everything scanned is there, also a code that was still looked up; a location after it is for what was scanned before it; also without a network, with products the transfer did not have; the count is kept, not applied | must | browser X08 C04 T13 T14 T15 T20 |
 
 ## Bad network, two people, large
 

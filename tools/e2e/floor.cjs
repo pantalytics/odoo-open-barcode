@@ -44,8 +44,10 @@ class Floor {
     isNamed(pack) {
         return this.packs.has(pack) || pack.startsWith("PACK-N");
     }
-    outer(pack) {
-        return this.packs.get(pack)?.parent || pack;
+    // What a package goes with: the pallet it is on, or itself when it was taken off that. Nothing else is on it.
+    goesWith(now, pack) {
+        const around = [pack, this.packs.get(pack)?.parent].filter(Boolean);
+        return [...now.values()].find((at) => pack !== "new" && around.includes(at.outer));
     }
 
     // -- what the screen said ---------------------------------------------------------------------
@@ -234,7 +236,6 @@ class Floor {
     // Where every piece is after these scans: Map piece -> {qty, place, result, placed, packed}
     state(order) {
         const now = new Map();
-        const pallets = (result) => result && this.outer(result);
         const isIn = (piece, cell, picking) => {
             const at = now.get(piece);
             const from = ["place", "pack", "owner"].every((name) => (piece.from[name] || "") === (cell.from[name] || "") || (this.mode === "in" && name === "place"));
@@ -245,29 +246,31 @@ class Floor {
             const targets = new Set(op.targets);
             const mine = [...now.keys()].filter((piece) => targets.has(piece.uid));
             if (op.kind === "add") {
-                op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result)}));
+                op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result), outer: op.took}));
             } else if (op.kind === "undo") {
                 mine.forEach((piece) => now.delete(piece));
             } else if (op.kind === "place") {
-                const packs = new Set(mine.map((piece) => pallets(now.get(piece).result)).filter((pack) => pack && pack !== "new"));
+                const packs = new Set(mine.map((piece) => now.get(piece).outer).filter((pack) => pack && pack !== "new"));
                 for (const [piece, at] of now) {
-                    if (targets.has(piece.uid) || packs.has(pallets(at.result))) {
+                    if (targets.has(piece.uid) || packs.has(at.outer)) {
                         now.set(piece, {...at, place: op.place, placed: true});
                     }
                 }
             } else if (op.kind === "pack") {
-                const inside = [...now.values()].find((at) => op.name !== "new" && pallets(at.result) === pallets(op.name));
+                const inside = this.goesWith(now, op.name);
+                const outer = inside ? inside.outer : this.packs.get(op.name)?.parent || op.name;
                 const home = inside ? inside.place : this.packs.get(op.name)?.place;
                 const loose = targets.size ? mine : [...now.keys()];
                 for (const piece of loose.filter((other) => !now.get(other).result)) {
                     const at = now.get(piece);
-                    now.set(piece, {...at, result: op.name, packed: true, place: home ?? at.place, placed: at.placed || home !== undefined});
+                    now.set(piece, {...at, result: op.name, outer, packed: true, place: home ?? at.place, placed: at.placed || home !== undefined});
                 }
             } else if (op.kind === "set") {
                 [...now.keys()].filter((piece) => isIn(piece, op.cell, op.picking)).forEach((piece) => now.delete(piece));
                 const [piece] = op.pieces;
+                const outer = op.cell.result && (this.goesWith(now, op.cell.result)?.outer || op.cell.result);
                 if (piece.qty || this.mode === "count") {
-                    now.set(piece, {qty: piece.qty, place: op.cell.dest, result: op.cell.result, placed: Boolean(op.cell.dest), packed: Boolean(op.cell.result), typed: true});
+                    now.set(piece, {qty: piece.qty, place: op.cell.dest, result: op.cell.result, placed: Boolean(op.cell.dest), packed: Boolean(op.cell.result), typed: true, outer});
                 }
             }
         }

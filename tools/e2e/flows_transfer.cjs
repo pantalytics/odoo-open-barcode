@@ -193,7 +193,9 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         await open(t);
         await scan(page, box, box);
         const text = await scanned(page, x.barcode);
-        await u.settle(400);
+        for (let i = 0; i < 40 && (await w.booked(t))[x.id] !== 25; i++) {
+            await page.waitForTimeout(250);
+        }
         const lines = await w.admin.call("stock.move.line", "search_read", [[["picking_id", "=", t.id], ["picked", "=", true]], ["quantity", "product_uom_id"]]);
         return same([text, lines.map((line) => [line.quantity, line.product_uom_id[1]]).sort()], [`${x.name}: 25 / 30 Units`, [[1, "Units"], [2, "Dozens"]]]);
     });

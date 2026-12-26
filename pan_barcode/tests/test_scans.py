@@ -189,6 +189,31 @@ class TestScans(BarcodeCase):
             (boxes[1].location_id, boxes[1].parent_package_id), (self.shelf_a, pallet)
         )
 
+    def test_more_in_a_box_off_a_pallet(self):
+        """The box goes to another shelf, also with more in it; the pallet stays where it is."""
+        pallet, boxes = self._pallet()
+        picking = self._transfer("internal")
+        [box] = self._scan(picking, {"kind": "take", "package": boxes[0].id})
+        self._place(picking, self.shelf_b, box)
+        add = {"product": self.product.id, "location": self.stock.id, "yes": ["stock"]}
+        for package in (boxes[0], pallet):
+            [piece] = self._scan(picking, add)
+            pack = {"kind": "pack", "package": package.id, "of": [piece["uid"]]}
+            self.assertEqual(self._codes(self._scan(picking, pack)), ["ok"])
+        lines = self.app.open_document(picking._name, picking.id)["lines"]
+        outer = {line["result"]: (line["outer"], line["dest"]) for line in lines}
+        self.assertEqual(
+            outer,
+            {
+                boxes[0].id: (boxes[0].id, self.shelf_b.id),
+                pallet.id: (pallet.id, self.shelf_a.id),
+            },
+        )
+        self._done(picking)
+        self.assertEqual(boxes[0].location_id, self.shelf_b)
+        self.assertFalse(boxes[0].parent_package_id)
+        self.assertEqual(boxes[1].parent_package_id, pallet)
+
     def test_undo_of_a_package(self):
         """It waits again as a package, as Odoo reserved it."""
         pallet, boxes = self._pallet()
@@ -310,6 +335,21 @@ class TestScans(BarcodeCase):
             ),
             7,
         )
+
+    def test_opened_with_scans_waiting(self):
+        """The screen gets what the waiting scans name, not what this user may not see."""
+        company = self.env["res.company"].create({"name": "Far"})
+        far = self.env["product.product"].create(
+            {"name": "Far", "company_id": company.id}
+        )
+        picking = self._transfer("internal")
+        scans = [
+            {"kind": "add", "product": self.product.id, "dest": self.shelf_a.id},
+            {"kind": "add", "product": far.id, "result": True},
+        ]
+        opened = self.app.open_document(picking._name, picking.id, scans)
+        ids = {record["id"] for record in opened["records"]["products"]}
+        self.assertEqual(ids, {self.product.id})
 
     def test_typed_in_a_new_package(self):
         """Typed before the screen knows which package it is: the scan that is in it says so."""

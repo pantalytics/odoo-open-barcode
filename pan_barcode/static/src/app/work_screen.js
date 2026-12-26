@@ -83,7 +83,7 @@ export class WorkScreen extends Component {
             // An answer from before a scan was booked knows less than we do: ask again.
             do {
                 waiting = queue.of(model, id).length;
-                payload = await callServer("open_document", [model, id], LONG);
+                payload = await callServer("open_document", [model, id, queue.of(model, id).map((entry) => entry.op)], LONG);
             } while (queue.of(model, id).length < waiting);
         } catch (error) {
             this.state.failed = isLost(error) ? _t("Not connected.") : error.data?.message || error.message;

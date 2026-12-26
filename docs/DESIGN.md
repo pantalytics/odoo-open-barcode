@@ -58,6 +58,7 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
   order in dozens to its decimals: a backorder of 17 pieces is 1.42 dozen.
 - **A package goes as a whole or not at all**, with every package in it. In a batch it goes to the one transfer it fits; when it fits none it is refused.
   Products in hand and a package that is not empty: asked, put them in or take it. What goes in a package that stands somewhere goes there.
+- **A box that is scanned by itself is off its pallet**, for the rest of that transfer. What is put on the pallet after that stays where the pallet is.
 - **A typed quantity is for the tapped row**: that place, lot, package and transfer, as the keypad says. Everything scanned of it before is in that total, of
   nobody any more: undo starts again after it, also for a colleague.
 - **The app chooses where pieces come from** when nobody scanned that: what was reserved, then loose goods, then a package, then an owner's. It says
@@ -65,8 +66,10 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **A count remembers what Odoo had when it was scanned**, also without a network. When that changed it is counted again; keeping your own count is a choice.
 - **What is in hand** (scans without a place, a waiting lot, codes still looked up) is kept on the device per user and document for 14 days. The answers yes
   too, and only of that user. A code is written down before it is handled. When the storage is full the screen says so.
+- **A document is opened with the scans that still wait for it**: the server sends the products, packages and places they name, as far as the user may see them.
 - **Scans of another user on the same device** wait for that user and are named on the screen. Nobody sends them for somebody else.
-- **A serial number is in stock once**: checked again at Validate, and asked in a count when Odoo has it somewhere else.
+- **A serial number is in stock once**: checked again at Validate, and asked in a count when Odoo has it somewhere else. On the same
+  location it is counted where Odoo has it (its package, or loose), and the screen says that.
 - **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
 - Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.
 
