@@ -25,6 +25,7 @@ class PanBarcode(models.AbstractModel):
         (nothing scanned, take everything as asked) and `backorder` (True or False). Once it is
         done, asking again says so and books nothing."""
         answers = answers or {}
+        self._check_user()
         try:
             document = self._document(model, res_id, lock=True)
             if not self._is_open(document):
@@ -154,6 +155,7 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def cancel(self, model, res_id):
+        self._check_user()
         try:
             document = self._document(model, res_id, lock=True)
             if self._is_open(document):

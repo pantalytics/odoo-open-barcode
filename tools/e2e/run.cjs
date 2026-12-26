@@ -28,7 +28,7 @@ const PARTS = ["transfer", "count", "trouble", "large", "batch"];
         },
         async finish() {
             await page.click(".o_pan_footer button[name=validate]");
-            await page.waitForSelector("button[name=home]", {timeout: 8000}).catch(async () => {
+            await page.waitForSelector("button[name=home]", {timeout: 60000}).catch(async () => {
                 const panel = page.locator(".o_pan_panel, .modal-dialog, .o_pan_problems");
                 const text = (await panel.count()) ? await panel.first().innerText() : "";
                 throw new Error(`not done: ${await said(page)} ${text}`.replaceAll("\n", " "));

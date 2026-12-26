@@ -138,6 +138,7 @@ class PanBarcode(models.AbstractModel):
         should be there and were not counted; `moved`, "keep" or "again", for what somebody moved
         after it was counted."""
         answers = answers or {}
+        self._check_user()
         try:
             location = self._document("stock.location", res_id, lock=True)
             with self.env.cr.savepoint():
@@ -198,6 +199,7 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def clear_count(self, res_id):
         """Start over: forget what was counted here."""
+        self._check_user()
         try:
             location = self._document("stock.location", res_id, lock=True)
         except Refused as refused:

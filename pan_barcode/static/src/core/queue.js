@@ -1,7 +1,7 @@
 import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/rpc";
 
 const WAITS = [1000, 2000, 5000, 10000];
-const ATONCE = 50;
+const ATONCE = 25;
 
 /**
  * The scans that are not booked yet. Each is written on the device before anything else happens, is
