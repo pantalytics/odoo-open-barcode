@@ -85,9 +85,41 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
   Our own part of a scan is about 20 ms of that; the slowest scans are the browser that draws (the first one) or cleans its memory.
 - Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.
 
+## Manufacturing orders (`pan_barcode_mrp`)
+
+**Goal:** somebody at a workbench makes an order with a scanner only: takes the components, says what came out, puts it away and is done, without
+a component, lot or quantity in the books that was not scanned or answered.
+
+**Done:** everything under Manufacturing in SCENARIOS.md marked `must` works in a browser on 390 and 1280 px, on Community's `mrp` alone and
+next to Open Manufacturing; what the random run counted by itself is what Odoo has, components and finished lots included.
+
+1. **An order is one document with two sides.** Components go from stock to production, the finished product and by-products from production
+   to stock. Which side a scan is on follows from the product. What nobody asked for is a component, after a question. A product that is on both sides is refused.
+2. **Everything is a move line, picked when it was scanned**, as on a transfer. So numbers per scan, undo, typing, locations, packages and two people at a
+   time are the core's. The quantity produced and the lot on the order follow the finished lines, and the lines follow the order when a
+   tablet or the form changed it: one truth, seen by all.
+3. **Odoo counts a picked finished line as produced already.** For an order that is open it is not: `qty_produced` counts what is done. That is the one
+   compute that is overridden; without it Odoo's own form takes the components of a scanned order twice off.
+4. **A component that was scanned is by hand from then on** (Odoo's Manual Consumption): a later quantity produced does not overwrite it.
+5. **A location after finished goods is where they go; otherwise it is where components come from.** A package takes finished goods; a package with
+   components in it is used up, all of it. Components have no destination to scan.
+6. **The finished product needs its lot** like any other. One lot per order, as Odoo has it; a second one is refused. New Number gives the next one of
+   Odoo's sequence. The lot is made at once and not at Validate, because a quality check can be about it; undo takes a lot away that is used nowhere.
+7. **Validate asks, in this order:** nothing or no finished product scanned: take all? Components or by-products of which less was scanned than
+   goes with what was made: use as planned, or only what was scanned? More used than the bill of materials says, when it says Warning. Less made
+   than asked: backorder? The operation type can answer that last one. Blocked consumption is refused, at the scan already.
+   A component with a lot is never filled in unless Odoo reserved that lot.
+8. **Then Odoo's own Produce All closes the order**, with whatever other apps have to say to that. A quality check that is open comes as its own dialog;
+   a failed one refuses.
+9. **Next to a shop floor tablet the work orders are the tablet's:** while one is open or has steps to do, Validate is refused and names it. A component of
+   a work center with allowed operators is refused for anybody else, by the employee of the user. Without a shop floor Odoo finishes the work orders, as its own button does.
+10. **New order:** New on Manufacturing, or New Manufacturing Order under a scanned product, asks how many, confirms and reserves. Odoo picks the bill of materials.
+11. **Scrap** is for a component, says what and how many, and cannot be undone: so it asks. It is booked once, by number, like a scan.
+12. **Rights** are those of Manufacturing and Inventory together.
+
 ## Open
 
-- `pan_barcode_mrp` is not built.
+- Finished goods are scrapped in Manufacturing, after Validate. Unbuild is not in the app.
 - Migrate (done 4): barcodes, packagings and nomenclatures are Community's own fields and stay. The settings per operation type of an Enterprise
   backup are not carried over to the `pan_barcode_` fields yet: that mapping belongs in Migrate.
 - The camera was tried with a film of a label in Chromium, not on a real phone. No rugged scanner was tried either.

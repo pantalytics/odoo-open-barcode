@@ -88,6 +88,32 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | T03 | Picker | Taps the row of one location and types a quantity | Taken from that location; the keypad says from where and to where; of a package that went whole only 0 can be typed * | must | browser T03, unit, js |
 | M11 | Picker | Scans the return slip of a delivery and its return code | A return, ready to scan | | browser M11 |
 
+## Manufacturing
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| W01 | Maker | Opens Manufacturing on the first screen, or scans the number of an order | The orders that wait; that order opens, components and finished product apart | must | |
+| W02 | Maker | Scans a product and presses New Manufacturing Order; or New on Manufacturing and then the product | Asked how many; an order that is confirmed and reserved opens | must | |
+| W03 | Maker | Scans the components and the finished product, all as asked, Validate | Done; components are off the stock, the product is on it | must | |
+| W04 | Maker | Component with a lot or serial number: the reserved lot, another one, one nobody knows, one twice | As on a delivery: taken, asked, refused, refused | must | |
+| W05 | Maker | Scans a location and then a component; takes a component out of a package; scans the whole package | Taken from there; the rest stays in the package; all of it is used and the package is empty | must | |
+| W06 | Maker | Scans more of a component than planned; or a component that is not on the order | Asked once for that product; refused when the bill of materials blocks it | must | |
+| W07 | Maker | Scans the lot or serial numbers of the finished product, or presses New Number | They are on the order and on the stock; a second lot, a number twice or one that exists is refused | must | |
+| W08 | Maker | Types how many were made; makes less, Validate | Asked: backorder or not. The rest waits in the backorder, with its part of the components | must | |
+| W09 | Maker | By-product: scans it, with a lot; or forgets it | In stock with its lot; asked at Validate | must | |
+| W10 | Maker | Scans the finished product and then a location or a package; then a component | The product goes there, the component does not | must | |
+| W11 | Maker | Scans only the finished product, Validate | Asked with the names: use as planned, or not used. A lot that was not reserved has to be scanned | must | |
+| W12 | Maker | Validates with nothing scanned | Asked; or refused by the operation type | must | |
+| W13 | Maker | Undo after a component, after a finished lot | Off again and waits again; a new lot that is used nowhere is gone | must | |
+| W14 | Maker | Drops a component: Scrap, the component, how many | Asked, off the stock once, on the order as scrap; the reservation is made up again | must | |
+| W15 | Hasty | Presses Validate twice; two tabs; network lost while scanning | Made once, consumed once | must | |
+| W16 | Maker and office | The form or a tablet changes the quantity produced or the lot while the order is open on the scanner | Seen within seconds; one number everywhere | must | |
+| W17 | Employee of Inventory only | Opens an order | Refused; Manufacturing is not on the first screen | must | |
+| W18 | Maker | Open Manufacturing is there: a required quality check is open or failed | Not done: the check comes up, or it is refused. After the check it can be validated | must | |
+| W19 | Maker | Open Manufacturing is there: work orders are open; the work center has allowed operators | Validate names them and does nothing; a component there is refused for who is not allowed | must | |
+| W20 | Maker | Uses the scanner and the tablet on one order | Each sees what the other booked; the order closes from either one, consumed once | must | |
+| W21 | Maker | Kit as component; components in another unit; an order in dozens | Its parts are scanned; the stock is right | | |
+
 ## Counting
 
 | Id | Who | What | Expected | Must | How |
