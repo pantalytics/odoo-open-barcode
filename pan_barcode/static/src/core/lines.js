@@ -39,6 +39,12 @@ export class Lines extends Work {
         return this.lines.find((line) => line.picked && line.outer && around.includes(line.outer));
     }
 
+    /** Whether the location of a package was scanned, or it stands there already. */
+    isSettled(pack) {
+        const inside = this.goesWith(pack);
+        return inside ? inside.placed : this.isStock(pack.location);
+    }
+
     /** Where a package goes with this transfer, or else where it stands: what is put in it goes there too. */
     homeOf(pack) {
         const inside = this.goesWith(pack);
@@ -84,7 +90,7 @@ export class Lines extends Work {
             case "pack": {
                 const pack = this.records.packages.get(op.package);
                 const outer = pack && (this.goesWith(pack)?.outer || parseInt(pack.path) || pack.id);
-                const change = { result: op.package || op.name || true, outer, ...(op.home ? { dest: op.home, placed: true } : {}) };
+                const change = { result: op.package || op.name || true, outer, ...(op.home ? { dest: op.home } : {}), ...(op.settled ? { placed: true } : {}) };
                 if (op.of) {
                     return move(op.of, (piece) => (piece.result ? {} : change));
                 }

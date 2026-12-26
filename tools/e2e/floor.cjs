@@ -277,7 +277,7 @@ class Floor {
                 const loose = targets.size ? mine : [...now.keys()];
                 for (const piece of loose.filter((other) => !now.get(other).result)) {
                     const at = now.get(piece);
-                    now.set(piece, {...at, result: op.name, outer, packed: true, place: home ?? at.place, placed: at.placed || home !== undefined});
+                    now.set(piece, {...at, result: op.name, outer, packed: true, place: home ?? at.place, placed: at.placed || (inside ? inside.placed : home !== undefined)});
                 }
             } else if (op.kind === "set") {
                 [...now.keys()].filter((piece) => isIn(piece, op.cell, op.picking)).forEach((piece) => now.delete(piece));

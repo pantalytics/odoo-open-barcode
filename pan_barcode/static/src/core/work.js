@@ -33,6 +33,7 @@ export class Work {
         this.lotName = ""; // its lot
         this.waiting = null; // {product, qty, uom}: scanned, its lot is not yet
         this.undoable = []; // [{uids, product, lotName}]
+        this.refused = []; // numbers of refused scans that were taken off here
         this.booked = new Map();
         this.now = new Map();
         this.settings = {};
@@ -86,6 +87,7 @@ export class Work {
 
     /** A refused scan: nothing to undo or to put away, and its lot is not the one in hand. */
     forget(op) {
+        this.refused.push(op.uid);
         this.undoable = this.undoable.filter((entry) => !entry.uids.includes(op.uid));
         if (op.product === this.current && op.lot_name && op.lot_name === this.lotName) {
             this.lotName = "";
@@ -95,17 +97,21 @@ export class Work {
     /** What survives a reload, a crash of the browser included. What was booked comes from the server. */
     remember() {
         const { current, lotName, waiting } = this;
-        return { current, lotName, waiting, undoable: this.undoable.slice(-50), allowed: [...this.allowed] };
+        return { current, lotName, waiting, undoable: this.undoable.slice(-50), refused: this.refused.slice(-200), allowed: [...this.allowed] };
     }
 
-    /** After `pending` is back: a scan that was refused meanwhile is not there any more. */
-    restore({ allowed, ...values }) {
+    /**
+     * After `pending` is back: a scan that was refused meanwhile is not there any more. `problems` are the refused
+     * ones that wait to be read; one that this screen did not hear of is taken off now.
+     */
+    restore({ allowed, ...values }, problems = []) {
         const known = (id) => !id || this.product(id);
         if (!known(values.current) || !known(values.waiting?.product)) {
             return;
         }
         Object.assign(this, values);
         this.allowed = new Set(allowed);
+        problems.filter((op) => !this.refused.includes(op.uid)).forEach((op) => this.forget(op));
         const there = ({ uids, uid }) => (uids || [uid]).some((one) => this.now.has(one));
         this.undoable = this.undoable.filter(there);
         if (this.recent) {

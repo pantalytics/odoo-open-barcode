@@ -52,7 +52,13 @@ export const panBarcodeService = {
         });
         const memory = new Memory(browser.localStorage, `pan_barcode.screen|${session.db}|${user.userId}|`);
         memory.clean();
-        browser.addEventListener("beforeunload", (ev) => queue.unsafe && ev.preventDefault());
+        let leaving = null;
+        browser.addEventListener("beforeunload", (ev) => {
+            // A page that goes away sees its questions to the server fail. That is no answer: 3 seconds later
+            // it is gone, or somebody chose to stay.
+            leaving = new Promise((done) => browser.setTimeout(done, 3000)).then(() => (leaving = null));
+            queue.unsafe && ev.preventDefault();
+        });
         let handler = null;
         let opening = false;
         let early = [];
@@ -68,6 +74,8 @@ export const panBarcodeService = {
             queue.flush();
         }
         return {
+            /** Waits while the page goes away. */
+            stay: () => leaving,
             bus,
             queue,
             memory,

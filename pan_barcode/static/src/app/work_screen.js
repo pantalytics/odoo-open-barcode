@@ -128,7 +128,12 @@ export class WorkScreen extends Component {
     restoreScreen() {
         const kept = this.barcode.memory.read("work", this.props.model, this.props.id);
         if (kept && this.work.document.open) {
-            this.work.restore(kept);
+            const { model, id } = this.props;
+            const problems = this.barcode.queue.problems.filter((entry) => entry.model === model && entry.id === id);
+            this.work.restore(
+                kept,
+                problems.map((entry) => entry.op)
+            );
         }
     }
 
@@ -145,6 +150,7 @@ export class WorkScreen extends Component {
         const refused = this.work.confirm(answer);
         if (refused.length) {
             this.say("wrong", _t("Not booked: %s", refused[0].message));
+            this.saveScreen();
         }
         this.draw();
     }
@@ -279,7 +285,13 @@ export class WorkScreen extends Component {
     }
 
     async find(codes) {
-        const answer = await callServer("find", [this.props.model, this.props.id, codes], 8000);
+        let answer;
+        try {
+            answer = await callServer("find", [this.props.model, this.props.id, codes], 8000);
+        } catch (error) {
+            await this.barcode.stay();
+            throw error;
+        }
         if (answer.refused) {
             throw new Error(answer.message);
         }

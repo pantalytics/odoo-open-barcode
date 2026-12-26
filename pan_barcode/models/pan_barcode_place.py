@@ -184,12 +184,12 @@ class PanBarcode(models.AbstractModel):
             self._picking_type(document).set_package_type
         ):
             raise Refused("package_type", _("Choose a package type."))
-        home = self._home_of(document, package)
+        home, settled = self._home_of(document, package)
         if home and home != lines.location_dest_id:
             if any(lines.mapped("pan_barcode_placed")):
                 self._is_elsewhere(package, home)
             lines.location_dest_id = home
-        if home:
+        if settled:
             lines.pan_barcode_placed = True
         places = {}
         for picking in lines.picking_id:
@@ -207,7 +207,7 @@ class PanBarcode(models.AbstractModel):
             places[picking.id] = {
                 "result": own.result_package_id.id,
                 "dest": place.id,
-                **({"placed": True} if home else {}),
+                **({"placed": True} if settled else {}),
             }
         if package and not taken:
             self._keep_containers(package)
@@ -256,7 +256,8 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _home_of(self, document, package):
-        """Where a package goes or is already: what is added goes there too."""
+        """Where a package goes or is already: what is added goes there too. And whether that was
+        said, or still has to be scanned."""
         outer = package.outermost_package_id
         inside = self._open_moves(document).move_line_ids.filtered(
             lambda line: (
@@ -266,9 +267,10 @@ class PanBarcode(models.AbstractModel):
             )
         )
         if inside:
-            return inside[:1].location_dest_id
+            return inside[:1].location_dest_id, any(inside.mapped("pan_barcode_placed"))
         place = package.location_id
-        return place if place.usage in ("internal", "transit") else place.browse()
+        stands = place.usage in ("internal", "transit")
+        return place if stands else place.browse(), stands
 
     @api.model
     def _is_elsewhere(self, package, place):

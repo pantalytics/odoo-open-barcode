@@ -514,6 +514,27 @@ describe("with the server", () => {
         expect(scan(again, "LOC-A").ops[0]).toMatchObject({ kind: "place", dest: A, of: [first.uid] });
     });
 
+    test("refused just before a reload: what it was about still has to go somewhere", () => {
+        const work = move([], { stock: [quant(NUT, A, 9)] });
+        const [first] = scan(work, "NUT").ops;
+        const [typed] = work.setQuantity(work.target(NUT), 4).ops;
+        const kept = JSON.parse(JSON.stringify(work.remember()));
+        const again = move([], { stock: [quant(NUT, A, 9)] });
+        again.load({ ...payload("move", []), booked: { [first.uid]: [work.booked.get(first.uid)?.[0] || { ...first }] } });
+        again.restore(kept, [typed]);
+        expect(scan(again, "LOC-B").ops[0]).toMatchObject({ kind: "place", dest: B, of: [first.uid] });
+    });
+
+    test("in a package that has no location yet: the location that is scanned next is for all of it", () => {
+        const work = receipt([[NUT, 9]]);
+        work.records.add({ records: { packages: [{ id: 8, name: "PACK8", location: false, path: "8/" }] } });
+        const one = scan(work, "NUT", "PACK8").ops;
+        const two = scan(work, "NUT", "PACK8").ops;
+        expect(two[0]).toMatchObject({ kind: "pack", settled: false });
+        expect(one).toHaveLength(1);
+        expect(scan(work, "LOC-A").message).toBe("2 scans put in A");
+    });
+
     test("a refused scan goes off the screen, and is told", () => {
         const work = receipt([[NUT, 9]]);
         const [op] = scan(work, "NUT").ops;

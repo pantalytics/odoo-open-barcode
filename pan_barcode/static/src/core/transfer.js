@@ -509,6 +509,7 @@ export class Transfer extends Lines {
         const of = this.recent.filter((entry) => !entry.packed && (!uids || uids.includes(entry.uid)) && loose(entry.uid)).map((entry) => entry.uid);
         const pieces = of.length ? this.piecesOf(of).filter((piece) => !piece.result) : this.lines.filter((line) => line.picked && !line.result);
         const home = pack && this.homeOf(pack);
+        const settled = Boolean(pack && this.isSettled(pack));
         if (pack?.location && !(this.putsInStock && this.records.within(pack.location, this.document.dest))) {
             return this.isElsewhere(pack, pack.location);
         }
@@ -528,7 +529,7 @@ export class Transfer extends Lines {
         if (!name && !type && this.settings.package_types?.length) {
             return { ok: true, choose: this.settings.package_types, message: _t("Which package?") };
         }
-        const op = { kind: "pack", package: pack?.id || false, name, type, home };
+        const op = { kind: "pack", package: pack?.id || false, name, type, home, settled };
         if (of.length) {
             op.of = of;
             op.before = this.recent.filter((entry) => of.includes(entry.uid)).map((entry) => ({ ...entry }));
@@ -543,7 +544,7 @@ export class Transfer extends Lines {
         for (const entry of this.recent) {
             if (!of.length || of.includes(entry.uid)) {
                 entry.packed = true;
-                entry.placed ||= Boolean(home);
+                entry.placed ||= settled;
             }
         }
         this.recent = this.recent.filter((entry) => !entry.packed || !entry.placed);

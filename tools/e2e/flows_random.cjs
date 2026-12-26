@@ -170,7 +170,11 @@ module.exports = async ({w}) => {
             const said = window.told.filter((line) => !line.text.startsWith("wrong: Not booked: "));
             return document.querySelector('.o_pan_message[data-waiting="0"]') && said.at(-1);
         };
-        const {text} = await (await who.page.waitForFunction(own)).jsonValue();
+        const found = await who.page.waitForFunction(own).catch(async (error) => {
+            const told = await who.page.evaluate(() => JSON.stringify([window.told, document.querySelector(".o_pan_message")?.outerHTML]));
+            throw new Error(`${who.name} heard nothing: ${told} ${error.message}`);
+        });
+        const {text} = await found.jsonValue();
         return text;
     }
 
@@ -431,7 +435,7 @@ module.exports = async ({w}) => {
                 expect(`${name} is on`, same(pack.parent_package_id && pack.parent_package_id[1].split(" > ").at(-1), parent));
             }
             for (const {name, u} of who.map((worker) => people.find((one) => one === worker))) {
-                const errors = u.errors.splice(0).filter((line) => !/net::ERR_|Failed to load resource/.test(line));
+                const errors = u.errors.splice(0).filter((line) => !/net::ERR_|Failed to (load resource|fetch)|ConnectionLostError/.test(line));
                 expect(`${name}'s browser`, errors.join(" | ") || true);
             }
         } catch (error) {

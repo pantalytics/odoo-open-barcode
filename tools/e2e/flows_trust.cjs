@@ -180,7 +180,7 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         const t = [await w.transfer("in", [[x, 1]]), await w.transfer("in", [[x, 1]])];
         for (const one of t) {
             await open(one);
-            await scan(page, x.barcode);
+            await scanned(page, x.barcode);
             await scanned(page, `ME-${RUN}`);
             await booked(one, {[`${x.id} ME-${RUN}`]: 1});
         }
@@ -191,7 +191,7 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         const text = await said(page);
         const place = await shelf("Trust 11");
         await count(page, place);
-        await scan(page, x.barcode);
+        await scanned(page, x.barcode);
         const asked = await scanned(page, `ME-${RUN}`);
         return same([text.includes(`ME-${RUN}`), await w.total(x), /ME-.* is in .*Stock/.test(asked)], [true, 1, true]) === true || [text, asked].join(" | ");
     });
@@ -214,11 +214,16 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         const [x, y] = [await w.product("Sand"), await w.product("Clay")];
         const t = await w.transfer("in", [[x, 5]]);
         await open(t);
-        await page.route("**/pan.barcode/find", () => {}); // no answer
+        const asked = [];
+        await page.route("**/pan.barcode/find", (route) => void asked.push(route)); // no answer
         await scan(page, y.barcode, x.barcode);
         await page.waitForSelector('.o_pan_message[data-waiting="2"]');
         const text = await page.locator(".o_pan_message").innerText();
         const good = await page.locator(".o_pan_message.text-bg-success").count();
+        // What a reload does, but slower: the page is told, its requests are cut, and then it goes.
+        await page.evaluate(() => window.dispatchEvent(new Event("beforeunload")));
+        await Promise.all(asked.map((route) => route.abort()));
+        await page.waitForTimeout(300);
         await page.unroute("**/pan.barcode/find");
         await page.reload();
         await page.waitForSelector(".o_pan_panel");
