@@ -26,14 +26,14 @@ class PanBarcode(models.AbstractModel):
             piece["lot_id"],
             piece["product_uom_id"],
         )
-        base = self._to_base(uom, float(scan.get("qty") or 0), product)
+        base = self._to_base(uom, self._quantity(scan.get("qty")), product)
         quant = self._quant(location, piece)
         self._check_counted(piece, location, base, scan)
         now = quant.inventory_quantity if quant.inventory_quantity_set else 0
         # What the worker had on the screen when they counted: goods that came or went since then
         # are not in the count.
         expected = scan.get("expected")
-        expected = quant.quantity if expected is None else float(expected)
+        expected = quant.quantity if expected is None else self._quantity(expected)
         if kind == "set":
             self._check_before(product, now, scan)
             total = base
@@ -165,7 +165,9 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def _check_before(self, product, now, scan):
         digits = self.env["decimal.precision"].precision_get("Product Unit")
-        if float_compare(now, float(scan.get("base") or 0), precision_digits=digits):
+        if float_compare(
+            now, self._quantity(scan.get("base")), precision_digits=digits
+        ):
             raise Refused(
                 "changed",
                 _(
@@ -180,6 +182,10 @@ class PanBarcode(models.AbstractModel):
         """Take back what these scans counted. Nothing left is not a count of 0."""
         products, moved = self.env["product.product"], {}
         scans = self._scans(location, scan)
+        if not scans or len(scans) < len(set(scan["of"])):
+            raise Refused(
+                "gone", _("Nothing to undo. Change the quantity on the line.")
+            )
         self._check_there(scans)
         for earlier in scans:
             for values in earlier.booked or []:
@@ -252,17 +258,17 @@ class PanBarcode(models.AbstractModel):
     def apply_count(self, res_id, answers=None):
         """Make the stock what was counted. `answers`: `rest`, "zero" or "keep", for products that
         should be there and were not counted; `moved`, "keep" or "again", for what somebody moved
-        after it was counted."""
-        answers = answers or {}
+        after it was counted; `sig` as in `validate`."""
         self._check_user()
         try:
             location = self._document("stock.location", res_id, lock=True)
+            answers = self._answers(location, answers)
             with self.env.cr.savepoint():
                 return self._apply_stock(location, answers)
         except Refused as refused:
             return {"refused": refused.code, "message": refused.message}
         except Ask as ask:
-            return ask.data
+            return {**ask.data, "sig": self._signature(location)}
         except (UserError, ValidationError) as error:
             return {"refused": "error", "message": str(error)}
 

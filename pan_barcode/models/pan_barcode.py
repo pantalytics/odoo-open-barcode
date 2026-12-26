@@ -1,5 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import math
+
 from odoo import _, api, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import SQL
@@ -37,6 +39,8 @@ class PanBarcode(models.AbstractModel):
         """The document, or a refusal when it is gone or not for this user."""
         self._check_user()
         if model not in self._document_models():
+            raise UserError(_("This cannot be opened in the Barcode app."))
+        if type(res_id) is not int:
             raise UserError(_("This cannot be opened in the Barcode app."))
         document = self.env[model].browse(res_id).exists()
         if not document:
@@ -152,6 +156,17 @@ class PanBarcode(models.AbstractModel):
         if not record or not record.has_access("read"):
             raise Refused("gone", _("Something of this scan does not exist any more."))
         return record
+
+    @api.model
+    def _quantity(self, value):
+        """A quantity the device named: a number, and not one that nobody can scan."""
+        try:
+            number = float(value or 0)
+        except (TypeError, ValueError):
+            number = math.nan
+        if not abs(number) < 1e9:
+            raise Refused("quantity", _("%s is not a quantity.", value))
+        return number
 
     @api.model
     def _uom(self, product, uom_id):

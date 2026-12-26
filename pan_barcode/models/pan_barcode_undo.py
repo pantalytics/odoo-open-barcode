@@ -15,6 +15,10 @@ class PanBarcode(models.AbstractModel):
     def _undo(self, document, scan):
         products, moved = self.env["product.product"], {}
         scans = self._scans(document, scan)
+        if not scans or len(scans) < len(set(scan["of"])):
+            raise Refused(
+                "gone", _("Nothing to undo. Change the quantity on the line.")
+            )
         self._check_there(scans)
         for earlier in scans:
             for values in earlier.booked or []:

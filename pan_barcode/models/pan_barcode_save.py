@@ -51,15 +51,16 @@ class PanBarcode(models.AbstractModel):
         """One scan: what is told about it, and the products it touched. The answer says what was
         booked (`booked`), and which earlier scans are somewhere else now (`moved`)."""
         nothing = self.env["product.product"]
-        uid = str(scan.get("uid") or "")[:64]
-        if not uid:
+        # Not `uid`: Odoo's `_` takes a variable of that name for the user.
+        number = str(scan.get("uid") or "")[:64]
+        if not number:
             raise UserError(_("A scan without a number."))
-        taken = self.env["pan.barcode.scan"]._take(uid, model, res_id, scan)
+        taken = self.env["pan.barcode.scan"]._take(number, model, res_id, scan)
         if not taken:
-            earlier = self.env["pan.barcode.scan"]._earlier(uid)
+            earlier = self.env["pan.barcode.scan"]._earlier(number)
             return {
                 **(earlier.result or {"ok": True}),
-                "uid": uid,
+                "uid": number,
                 "again": True,
             }, nothing
         products = nothing
@@ -78,7 +79,7 @@ class PanBarcode(models.AbstractModel):
             # Somebody else was busy with the same lines: Odoo runs the whole call again.
             raise
         except Exception:
-            _logger.exception("Barcode: scan %s on %s,%s failed", uid, model, res_id)
+            _logger.exception("Barcode: scan %s on %s,%s failed", number, model, res_id)
             result = {
                 "ok": False,
                 "code": "error",
@@ -87,7 +88,7 @@ class PanBarcode(models.AbstractModel):
         taken.result = result
         if not result["ok"] and document:
             products = self._named_products(document, scan)
-        return {**result, "uid": uid}, products
+        return {**result, "uid": number}, products
 
     @api.model
     def _named_products(self, document, scan):
@@ -97,7 +98,7 @@ class PanBarcode(models.AbstractModel):
             ids += [piece["product"] for piece in earlier.booked or []]
         products = (
             self.env["product.product"]
-            .browse({int(product) for product in ids if product})
+            .browse({product for product in ids if type(product) is int})
             .exists()
         )
         return products._filtered_access("read")
@@ -269,7 +270,7 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _add(self, document, scan):
-        piece, qty = self._piece(document, scan), float(scan.get("qty") or 0)
+        piece, qty = self._piece(document, scan), self._quantity(scan.get("qty"))
         product = piece["product_id"]
         base = self._to_base(piece["product_uom_id"], qty, product)
         if product.uom_id.compare(base, 0) <= 0:
@@ -292,13 +293,15 @@ class PanBarcode(models.AbstractModel):
                 "typing", _("Quantities cannot be typed on this operation type.")
             )
         scan = {**scan, "uom": False, **self._package_of(document, scan)}
-        piece, qty = self._piece(document, scan), float(scan.get("qty") or 0)
+        piece, qty = self._piece(document, scan), self._quantity(scan.get("qty"))
         product = piece["product_id"]
         if qty < 0:
             raise Refused("zero", _("A quantity cannot be negative."))
         now = sum(self._matching(document, piece).mapped("quantity_product_uom"))
         digits = self.env["decimal.precision"].precision_get("Product Unit")
-        if float_compare(now, float(scan.get("base") or 0), precision_digits=digits):
+        if float_compare(
+            now, self._quantity(scan.get("base")), precision_digits=digits
+        ):
             raise Refused(
                 "changed",
                 _(

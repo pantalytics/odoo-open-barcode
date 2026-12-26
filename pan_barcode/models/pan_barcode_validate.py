@@ -22,20 +22,20 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def validate(self, model, res_id, answers=None):
         """Validate as Odoo does. `answers`: what the user said to an earlier question here, `all`
-        (nothing scanned, take everything as asked) and `backorder` (True or False). Once it is
-        done, asking again says so and books nothing."""
-        answers = answers or {}
+        (nothing scanned, take everything as asked) and `backorder` (True or False), with the
+        `sig` that came with the question. Once it is done, asking again says so and books nothing."""
         self._check_user()
         try:
             document = self._document(model, res_id, lock=True)
             if not self._is_open(document):
                 return {"done": self._is_done(document), "closed": True}
+            answers = self._answers(document, answers)
             with self.env.cr.savepoint():
                 action = self._validate(document, answers)
         except Refused as refused:
             return {"refused": refused.code, "message": refused.message, **refused.data}
         except Ask as ask:
-            return ask.data
+            return {**ask.data, "sig": self._signature(document)}
         except (UserError, ValidationError) as error:
             return {"refused": "error", "message": str(error)}
         done = self._is_done(document)
@@ -44,6 +44,14 @@ class PanBarcode(models.AbstractModel):
             "action": action if isinstance(action, dict) else False,
             "next": self._next(document) if done else [],
         }
+
+    @api.model
+    def _answers(self, document, answers):
+        """An answer is for what the question showed. When somebody changed the document since, it
+        is asked again: "Set to 0" is not for goods that came in while the question was open."""
+        answers = answers or {}
+        sig = answers.get("sig")
+        return {} if sig and sig != self._signature(document) else answers
 
     @api.model
     def _is_done(self, document):

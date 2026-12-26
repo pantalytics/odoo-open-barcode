@@ -4,7 +4,7 @@ import inspect
 from uuid import uuid4
 
 from odoo.addons.pan_barcode.models.pan_barcode import PanBarcode
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tools import mute_logger
 
@@ -111,6 +111,33 @@ class TestRights(BarcodeCase):
         )
         self.assertEqual(found["kind"], "company")
         self.assertIn("Second Company", found["message"])
+
+    def test_made_up_values(self):
+        """Refused one by one: the good scan between them is booked."""
+        picking = self._transfer("incoming", (self.product, 5))
+        good = {"product": self.product.id}
+        results = self._scan(
+            picking,
+            {**good, "qty": 1e300, "yes": ["over"]},
+            {**good, "qty": "inf", "yes": ["over"]},
+            {**good, "qty": "x"},
+            {**good, "kind": "set", "qty": [1]},
+            good,
+            {"kind": "undo"},
+            {"kind": "undo", "of": ["made up"]},
+        )
+        self.assertEqual(
+            self._codes(results), [*["quantity"] * 4, "ok", "gone", "gone"]
+        )
+        with mute_logger("odoo.addons.pan_barcode.models.pan_barcode_save"):
+            [strange, fine] = self._scan(picking, {"product": "x"}, good)
+        self.assertEqual((strange["ok"], fine["ok"]), (False, True))
+        self.assertEqual(self._picked(picking), 2)
+        [count] = self._scan(self.stock, {**good, "qty": 1e300})
+        self.assertEqual(count["code"], "quantity")
+        for res_id in ("x", [picking.id], True):
+            with self.subTest(res_id=res_id), self.assertRaises(UserError):
+                self.app.open_document("stock.picking", res_id)
 
     def test_other_models_are_not_documents(self):
         for model in ("res.users", "stock.move.line", "ir.config_parameter"):

@@ -56,6 +56,23 @@ class TestBooking(BarcodeCase):
             [transfer["id"] for transfer in answer["next"]], picking.backorder_ids.ids
         )
 
+    def test_no_backorder_is_for_what_was_shown(self):
+        """A colleague takes a scan back while the question is open: that is asked again."""
+        picking = self._transfer("incoming", (self.product, 5), (self.other, 2))
+        self._scan(picking, {"product": self.product.id, "qty": 5})
+        [theirs] = self._scan(
+            picking, {"product": self.other.id, "qty": 1}, user=self.mate
+        )
+        asked = self.app.validate(picking._name, picking.id)
+        self.assertEqual([item["qty"] for item in asked["missing"]], [1])
+        self._undo(picking, theirs, user=self.mate)
+        answer = {"backorder": False, "sig": asked["sig"]}
+        again = self.app.validate(picking._name, picking.id, answer)
+        self.assertEqual([item["qty"] for item in again["missing"]], [2])
+        self.assertEqual(picking.state, "assigned")
+        answer["sig"] = again["sig"]
+        self.assertTrue(self.app.validate(picking._name, picking.id, answer)["done"])
+
     def test_validate_twice(self):
         picking = self._transfer("incoming", (self.product, 1))
         self._scan(picking, {"product": self.product.id})

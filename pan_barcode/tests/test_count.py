@@ -47,6 +47,20 @@ class TestCount(BarcodeCase):
         self._apply(rest="zero")
         self.assertEqual(self._on_hand(self.other, self.shelf_a), 0)
 
+    def test_answer_is_for_what_was_shown(self):
+        """Goods that come in while the question is open are not set to 0 by its answer."""
+        self._put(self.product, 5, self.shelf_a)
+        self._put(self.other, 4, self.shelf_a)
+        self._scan(self.shelf_a, {"product": self.product.id})
+        asked = self._apply()
+        new = self._product("Came in")
+        self._put(new, 7, self.shelf_a)
+        again = self._apply(rest="zero", sig=asked["sig"])
+        self.assertEqual((again.get("ask"), len(again["names"])), ("rest", 2))
+        self.assertEqual(self._on_hand(new, self.shelf_a), 7)
+        self.assertTrue(self._apply(rest="zero", sig=again["sig"])["done"])
+        self.assertEqual(self._on_hand(new, self.shelf_a), 0)
+
     def test_moved_after_counting(self):
         self._put(self.product, 5, self.shelf_a)
         self._scan(self.shelf_a, {"product": self.product.id, "qty": 4})
