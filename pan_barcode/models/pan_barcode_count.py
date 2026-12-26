@@ -100,16 +100,37 @@ class PanBarcode(models.AbstractModel):
             raise Refused("zero", _("A quantity cannot be negative."))
         if product.uom_id.is_zero(base) and scan.get("kind") == "add":
             raise Refused("zero", _("A quantity of 0 was not booked."))
-        if base and "serial" not in (scan.get("yes") or []):
-            if place := self._elsewhere(lot, location).get(lot.id):
-                raise Refused(
-                    "serial",
-                    _(
-                        "%(serial)s is in %(location)s.",
-                        serial=lot.name,
-                        location=place,
-                    ),
-                )
+        place = base and self._beside(piece, location)
+        if base and not place and "serial" not in (scan.get("yes") or []):
+            place = self._elsewhere(lot, location).get(lot.id)
+        if place:
+            raise Refused(
+                "serial",
+                _("%(serial)s is in %(location)s.", serial=lot.name, location=place),
+            )
+
+    @api.model
+    def _beside(self, piece, location):
+        """Where on this location Odoo has this serial number, when that is not in this package or
+        of this owner. Odoo does not take it twice on one location: no yes helps."""
+        lot = piece["lot_id"]
+        if lot.product_id.tracking != "serial":
+            return False
+        quants = self.env["stock.quant"].search(
+            [("lot_id", "=", lot.id), ("location_id", "=", location.id)]
+        )
+        for quant in quants:
+            there = (
+                quant.inventory_quantity
+                if quant.inventory_quantity_set
+                else quant.quantity
+            )
+            is_it = all(
+                quant[name] == piece[name] for name in ("package_id", "owner_id")
+            )
+            if there > 0 and not is_it:
+                return (quant.package_id or location).display_name
+        return False
 
     @api.model
     def _elsewhere(self, lots, location):

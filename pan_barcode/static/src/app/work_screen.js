@@ -74,12 +74,17 @@ export class WorkScreen extends Component {
     async load() {
         const { model, id } = this.props;
         this.state.failed = "";
-        if (this.barcode.queue.of(model, id).length) {
-            await Promise.race([this.barcode.queue.sent(model, id), new Promise((done) => browser.setTimeout(done, 3000))]);
+        const { queue } = this.barcode;
+        if (queue.of(model, id).length) {
+            await Promise.race([queue.sent(model, id), new Promise((done) => browser.setTimeout(done, 3000))]);
         }
-        let payload;
+        let payload, waiting;
         try {
-            payload = await callServer("open_document", [model, id], LONG);
+            // An answer from before a scan was booked knows less than we do: ask again.
+            do {
+                waiting = queue.of(model, id).length;
+                payload = await callServer("open_document", [model, id], LONG);
+            } while (queue.of(model, id).length < waiting);
         } catch (error) {
             this.state.failed = isLost(error) ? _t("Not connected.") : error.data?.message || error.message;
             return;
@@ -90,7 +95,7 @@ export class WorkScreen extends Component {
         }
         this._work = this.counting ? new Count(payload) : new Transfer(payload);
         this.parser = new BarcodeParser({ nomenclature: payload.settings.nomenclature });
-        this.work.pending = this.barcode.queue.of(model, id).map((entry) => entry.op);
+        this.work.pending = queue.of(model, id).map((entry) => entry.op);
         this.work.load(payload);
         this.restoreScreen();
         this.state.ready = true;

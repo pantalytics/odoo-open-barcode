@@ -91,7 +91,7 @@ class Floor {
             return this.fail(`${p.name} has no lot "${lot}"`);
         }
         const from = this.where(parts[at + 1]);
-        from.pack ||= worker.pack;
+        from.pack = from.pack === "Not in a package" ? "" : from.pack || worker.pack;
         from.place ||= this.mode === "in" ? "" : this.mode === "count" ? "Shelf A" : worker.here || "Stock";
         const whom = at ? parts[0].split(", ") : [];
         // One scan for two transfers of a batch: how much for each is for the app to say, together it is this.

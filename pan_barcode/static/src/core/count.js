@@ -94,7 +94,8 @@ export class Count extends Work {
     /** What was counted; and in which package or of whom, when nobody scanned that. */
     tell(product, { lot_name, package: pack, owner }) {
         const name = [product.name, lot_name].filter(Boolean).join(" ");
-        const where = [pack !== this.inPackage && this.records.name("packages", pack), this.records.name("owners", owner)];
+        const other = pack ? this.records.name("packages", pack) : _t("Not in a package");
+        const where = [(pack || false) !== this.inPackage && other, this.records.name("owners", owner)];
         const text = `${name}: ${this.counted(product.id)} ${this.unit(product.uom)}`;
         return [text, where.filter(Boolean).join(", ")].filter(Boolean).join(" · ");
     }
@@ -108,6 +109,10 @@ export class Count extends Work {
 
     lineFor(item) {
         const lines = this.linesOf(item.product).filter((line) => (line.lot_name || "") === (item.lotName || ""));
+        if (this.product(item.product).tracking === "serial" && item.lotName && lines.length) {
+            // One piece: it is counted where Odoo has it on this location.
+            return lines.find((line) => line.picked && line.base) || lines[0];
+        }
         const here = lines.filter((line) => (line.package || false) === this.inPackage);
         return here.find((line) => !line.owner) || here[0] || (this.inPackage ? undefined : lines[0]);
     }

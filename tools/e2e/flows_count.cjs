@@ -113,14 +113,22 @@ module.exports = async ({w, u, shot, press, finish, yes, open}) => {
     });
     await check("C07", "blind: the expected quantity is not on the screen", async () => {
         const place = await shelf("Count 7");
-        const x = await w.product("Glove");
+        const [x, y] = [await w.product("Glove"), await w.product("Mitten")];
         await w.put(x, 41, {at: place.id});
+        await w.put(y, 43, {at: place.id});
         const company = await ours();
         await a.call("res.company", "write", [[company], {pan_barcode_blind: true}]);
         await count(place);
-        const text = await page.locator(".o_pan_row").innerText();
+        const rows = (await page.locator(".o_pan_row").allInnerTexts()).join(" ");
+        await page.locator(".o_pan_row", {hasText: "Glove"}).click();
+        const keypad = await page.locator(".o_pan_panel").innerText();
+        await page.click(".o_pan_panel [aria-label=Close]");
+        await scanned(page, x.barcode);
+        await press("validate");
+        await page.waitForSelector(".o_pan_panel");
+        const text = [rows, keypad.replaceAll(RUN, ""), await page.locator(".o_pan_panel").innerText()].join(" ").replaceAll(RUN, "");
         await a.call("res.company", "write", [[company], {pan_barcode_blind: false}]);
-        return !text.includes("41") || text;
+        return !/41|43/.test(text) || text;
     });
     await check("C08", "in a package, and undo", async () => {
         const place = await shelf("Count 8");

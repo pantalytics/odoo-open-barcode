@@ -1,0 +1,1335 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_barcode
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%(count)s scans put in %(name)s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%(location)s is not in %(parent)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/count.js:0
+msgid "%(lot)s is new for %(product)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0 code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%(lot)s is not a lot of %(product)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%(lot)s is not the lot that was reserved: %(reserved)s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%(name)s is in %(location)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "%(package)s has %(there)s %(unit)s of %(product)s now. Scan it again."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "%(package)s is in %(location)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%(product)s in %(place)s is of %(owner)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode.py:0 code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%(product)s is not counted in %(unit)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%(product)s: only %(asked)s %(unit)s asked."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_payload.py:0
+msgid "%(serial)s is in %(location)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s does not fit one transfer. Scan what is in it."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%s is a lot of several products. Scan the product first."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s is a package, not a lot number."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s is a serial number: it is one piece."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s is a transfer, not a lot number."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s is already done or cancelled."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s is already done or cancelled. This was not booked."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_payload.py:0
+msgid "%s is already in stock."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "%s is done"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "%s is empty."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode.py:0
+msgid "%s is not a location to count."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_validate.py:0
+msgid "%s is not done yet, so there is nothing to return."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s is not on this batch."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s is not on this transfer."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0
+msgid "%s is not the lot that was reserved."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s is the barcode of a location, not a lot number."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s is the barcode of a product, not a lot number."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s is the barcode of an operation type, not a lot number."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "%s was already done"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s was already scanned."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s: everything in it"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%s: no quantity in this barcode."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "A quantity cannot be negative."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "A quantity of 0 was not booked."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "A scan without a number."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "All"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Apply"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_extra__ask model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_lot__ask model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_over__ask
+msgid "Ask"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Back"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/barcode_service.js:0 code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0 model:ir.actions.client,name:pan_barcode.action_pan_barcode model:ir.model,name:pan_barcode.model_pan_barcode model:ir.ui.menu,name:pan_barcode.menu_pan_barcode
+msgid "Barcode"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.view_picking_type_form
+msgid "Barcode App"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.actions.report,name:pan_barcode.action_command_sheet model_terms:ir.ui.view,arch_db:pan_barcode.command_sheet model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+msgid "Barcode Commands"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_pan_barcode_scan
+msgid "Barcode Scan"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_res_company__pan_barcode_blind model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__pan_barcode_blind
+msgid "Blind Count"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__booked
+msgid "Booked"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Camera"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Cancel %s?"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Cancel the Transfer"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "Choose a package type."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Close"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/camera.xml:0
+msgid "Close Camera"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_res_company
+msgid "Companies"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Count Again"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/count.js:0
+msgid "Count in %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Count these again"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Count this Location"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Counts to Apply"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Create Backorder"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__pan_barcode_placed
+msgid "Destination Scanned"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__display_name model:ir.model.fields,field_description:pan_barcode.field_res_company__display_name model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+msgid "Do not show the expected quantity while counting"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_res_company__pan_barcode_blind model:ir.model.fields,help:pan_barcode.field_res_config_settings__pan_barcode_blind
+msgid "Do not show the expected quantity while counting in the Barcode app."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__res_id
+msgid "Document"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__res_model
+msgid "Document Model"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Edit Quantity"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.view_picking_type_form
+msgid "Exceptions"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "From %s"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__id model:ir.model.fields,field_description:pan_barcode.field_res_company__id model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__id model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__id
+msgid "ID"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/count.js:0
+msgid "In %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "In Progress"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "In Stock"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Inventory Count"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Keep my Count"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Leave as they are"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Less"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Menu"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "More"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_over
+msgid "More than Asked"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "New"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Next Scan"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Next Transfers"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "No Backorder"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "No answer. Press again: it is never done twice."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "Not booked"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not booked: %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not connected, and %s is not on this document. Scan it again later."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0 code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not connected."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "Not connected. Scan again."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0 code:addons/pan_barcode/static/src/app/transfers.js:0 code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not connected. Try again."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not connected. Your scans are safe; validate when there is a connection."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not counted. Answer the question first."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not counted. Finish the quantity first."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not counted. One moment."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not everything was scanned"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not for a count"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_validate.py:0
+msgid "Not in a package yet: %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0
+msgid "Not more than %(demand)s %(unit)s of %(product)s were asked."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Nothing changed"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Nothing here yet"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Nothing in stock"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Nothing to do"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Nothing to undo. Change the quantity on the line."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0
+msgid "Nothing was counted here."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "Nothing was scanned to put there."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_validate.py:0
+msgid "Nothing was scanned."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Nothing was scanned. Take everything as asked?"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Now scan the lot number"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Now scan the serial number"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__uid
+msgid "Number"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "OK"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Odoo has %(there)s of %(product)s in %(place)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "One moment"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "One moment, the last scan is still being looked up"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "Open a transfer first"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Open in Inventory"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__optional
+msgid "Optional"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_lot
+msgid "Other Lot than Reserved"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Others counted here too"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Package Type"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Packed in %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Packed, one package per transfer"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_stock_picking_type
+msgid "Picking Type"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0 model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+msgid "Print"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_stock_move_line
+msgid "Product Moves (Stock Move Line)"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "Products"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_extra
+msgid "Products Not on the Transfer"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Put in %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0 model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_pack
+msgid "Put in Pack"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Put the products in %s?"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Quantities cannot be typed here."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "Quantities cannot be typed on this operation type."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_extra__refuse model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_lot__refuse model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_over__refuse
+msgid "Refuse"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__required
+msgid "Required"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_source
+msgid "Required: a product only counts after its location was scanned."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_pack
+msgid "Required: validating waits until every product is in a package."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_destination
+msgid "Required: validating waits until every product was put on a scanned location."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__result
+msgid "Result"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Return"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.view_picking_form
+msgid "Scan"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_destination
+msgid "Scan Destination Location"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_source
+msgid "Scan Source Location"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Scan a product"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/transfers.js:0
+msgid "Scan a transfer"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "Scan a transfer, product, lot, package or location"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Scan the location first"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Scan the lot or serial number"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0 code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Scan the lot or serial number first"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Scan the lot or serial number of %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0
+msgid "Scan the lot or serial number of %s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Scan the products first, then the package."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_validate.py:0
+msgid "Scan where these go first: %s"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.view_picking_type_form
+msgid "Scanning"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Set to 0"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Some scans were not booked. Read them first."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "Somebody else changed %(product)s: it is %(now)s now. Your quantity was not booked."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "Somebody else changed %s. Look again before you pack."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "Somebody else changed %s. Scan it again."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "Somebody else changed this. Look again before you go on."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0
+msgid "Somebody else counted %(product)s: %(now)s. Your quantity was not saved."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Somebody else finished this: %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "Somebody else is logged in now. Log in again to send these scans."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0
+msgid "Somebody moved %s after you counted it. Count it again."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode.py:0
+msgid "Something of this scan does not exist any more."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "Something went wrong with this scan. It was not booked."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "Sound Off"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "Sound On"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Start Again"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Start counting"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Take %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Take Everything"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Take from %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Take it Anyway"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode.py:0
+msgid "The Barcode app is for users of Inventory."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/camera.js:0
+msgid "The camera needs a secure connection (https)."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_move_line__pan_barcode_placed
+msgid "The destination location was scanned in the Barcode app."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "The storage of this device is full. Keep this page open until the scans are sent."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_undo.py:0
+msgid "There is less of %s on the line than you take off."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "There is no question"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/static/src/core/count.js:0
+msgid "There is no stock kept of %s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "These are for different transfers. Put each in a package of its own."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "These go to different locations. Put them in packages per location."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "These moved after they were counted"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "These were not counted"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode.py:0
+msgid "This cannot be opened in the Barcode app."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/camera.js:0
+msgid "This device has no camera to scan with."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode.py:0
+msgid "This document does not exist any more."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_home.py:0
+msgid "This is a transfer of %s. Switch to that company first."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "This is done. Scan the next transfer."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "This product cannot be moved."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.constraint,message:pan_barcode.constraint_pan_barcode_scan_uid_uniq
+msgid "This scan was already taken."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "This transfer is not on the document."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "To %s"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_stock_picking
+msgid "Transfer"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Transfers"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0 code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Try Again"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_typing
+msgid "Type Quantities"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Undo"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Undone"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Undone: %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0 code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Unknown barcode: %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "Unknown scan."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_typing
+msgid "Untick to count by scanning only."
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__user_id
+msgid "User"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Validate"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_all
+msgid "Validate Without Scanning"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Validate the transfer first"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+msgid "Validate, put in pack, undo and more, by scanning a sheet"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Validating…"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__values
+msgid "Values"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Which package?"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_all
+msgid "With nothing scanned, take all quantities as asked, after a question."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "a new package"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "available"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "counted"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "late"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "scans kept on this device"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "scans wait on this device"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "scans waiting"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0
+msgid "this product"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "waiting"
+msgstr ""

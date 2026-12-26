@@ -54,8 +54,19 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
   of which nothing was scanned is named first and then leaves the batch, as Odoo does.
 - **A count is applied by the counter**, per location; what somebody moved since is counted again. Blind count is a setting of the company.
 - **A transfer of another company** is not named; who may work in that company is told which one to switch to.
-- **The scan counts in the unit of what was scanned** (a box, a piece). Odoo rounds units to their decimals: 17 pieces of an order in dozens leave a
-  rest of 0.58 dozen.
+- **The scan counts in the unit of what was scanned** (a box, a piece); the screen shows the product's own unit: 7 / 24. Odoo rounds the rest of an
+  order in dozens to its decimals: a backorder of 17 pieces is 1.42 dozen.
+- **A package goes as a whole or not at all**, with every package in it. In a batch it goes to the one transfer it fits; when it fits none it is refused.
+  Products in hand and a package that is not empty: asked, put them in or take it. What goes in a package that stands somewhere goes there.
+- **A typed quantity is for the tapped row**: that place, lot, package and transfer, as the keypad says. Everything scanned of it before is in that total, of
+  nobody any more: undo starts again after it, also for a colleague.
+- **The app chooses where pieces come from** when nobody scanned that: what was reserved, then loose goods, then a package, then an owner's. It says
+  which, and it asks for an owner's goods and for more than there is, each per place, lot, package and owner. Nothing comes out of an empty package.
+- **A count remembers what Odoo had when it was scanned**, also without a network. When that changed it is counted again; keeping your own count is a choice.
+- **What is in hand** (scans without a place, a waiting lot, codes still looked up) is kept on the device per user and document for 14 days. The answers yes
+  too, and only of that user. A code is written down before it is handled. When the storage is full the screen says so.
+- **Scans of another user on the same device** wait for that user and are named on the screen. Nobody sends them for somebody else.
+- **A serial number is in stock once**: checked again at Validate, and asked in a count when Odoo has it somewhere else.
 - **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
 - Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.
 

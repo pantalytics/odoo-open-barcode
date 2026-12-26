@@ -227,6 +227,33 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         const [now, later] = [await w.booked(t), await scanned(page, x.barcode)];
         return same([/2 scans waiting/.test(text), good, now, later.startsWith(x.name), await booked(t, {[x.id]: 1})], [true, 0, {}, true, true]);
     });
+    await check("T15", "opened while the scans before are still being booked: they are in hand, once", async () => {
+        const x = await w.product("Plum");
+        const t = await w.transfer("in", [[x, 9]]);
+        await open(t);
+        await page.route(SAVE, cut);
+        await scan(page, x.barcode);
+        await scanned(page, x.barcode);
+        await page.waitForSelector(".o_pan_offline");
+        await page.unroute(SAVE);
+        const later = (ms) => new Promise((done) => setTimeout(done, ms));
+        await page.route(SAVE, async (route) => {
+            await later(4500);
+            await route.continue();
+        });
+        await page.route("**/pan.barcode/open_document", async (route) => {
+            const response = await route.fetch(); // what the server knew then
+            await later(3500);
+            await route.fulfill({response});
+        });
+        await page.reload();
+        await page.waitForSelector(".o_pan_footer");
+        const shown = await page.locator(".o_pan_row .o_pan_qty").innerText();
+        const text = await scanned(page, w.shelves.A.barcode);
+        await page.unroute(SAVE);
+        await page.unroute("**/pan.barcode/open_document");
+        return same([shown, text.startsWith("2 scans put in")], ["2", true]);
+    });
     await check("T16", "Start Again asks when a colleague counted there too", async () => {
         const place = await shelf("Trust 16");
         const x = await w.product("Cable");

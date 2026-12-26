@@ -21,7 +21,7 @@ Manufacturing orders (`pan_barcode_mrp`) are not built yet. All modules are LGPL
 - Too many, a wrong product, lot or location: a red bar, a sound, and nothing is counted without a yes.
 - Counting a location, with a blind count as a setting.
 - GS1 codes with lot, date and quantity, and barcodes with a weight, as set in the nomenclature.
-- Without a network it scans on. The scans wait on the device and are booked once.
+- Without a network it scans on. The scans wait on the device and are booked once, for whoever made them.
 - Two people on one transfer see each other's scans.
 - A sheet with barcodes for Validate, Put in Pack, Undo and others.
 

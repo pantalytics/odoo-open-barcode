@@ -3,7 +3,7 @@
 // Random work on random documents, by one or two people, with the network going away and the page reloaded.
 // Counts by itself what was scanned: only from what a worker did and what the screen told them. In the end the
 // stock has to be exactly that. N=number of documents, SEED=which ones.
-const {RUN, check, open: browser, scan: raw, scanned, said} = require("./lib.cjs");
+const {BASE, RUN, check, open: browser, scan: raw, scanned, said} = require("./lib.cjs");
 const {same} = require("./data.cjs");
 const {Floor} = require("./floor.cjs");
 const SAVE = "**/pan.barcode/save";
@@ -79,10 +79,12 @@ module.exports = async ({w}) => {
     }
 
     async function fill(floor, products, n) {
+        const quants = [];
+        const lots = products.flatMap((p) => p.lots.map((name) => ({product_id: p.id, name})));
+        const ids = lots.length ? await a.call("stock.lot", "create", [lots]) : [];
+        const lotId = (p, name) => (name ? ids[lots.findIndex((lot) => lot.product_id === p.id && lot.name === name)] : false);
         const put = async (p, lot, qty, at, {pack = "", packId = false, own = false} = {}) => {
-            p.ids ||= {};
-            p.ids[lot] ||= lot ? await w.lot(p, lot) : false;
-            await w.put(p, qty, {at: shelves[at].id, lot: p.ids[lot], pack: packId, owner: own && ownerId});
+            quants.push({product_id: p.id, location_id: shelves[at].id, inventory_quantity: qty, lot_id: lotId(p, lot), package_id: packId, owner_id: own && ownerId});
             floor.put(p, lot, qty, `Shelf ${at}`, pack, own ? owner : "");
         };
         for (const p of products) {
@@ -117,6 +119,8 @@ module.exports = async ({w}) => {
                 floor.pack(pallet, `Shelf ${at}`);
             }
         }
+        const made = await a.call("stock.quant", "create", [quants], {context: {inventory_mode: true}});
+        await a.call("stock.quant", "action_apply_inventory", [made]);
     }
 
     async function makeDocument(mode, products) {
@@ -144,8 +148,8 @@ module.exports = async ({w}) => {
 
     async function openAt(who, path, cids = String(home)) {
         await who.page.goto("about:blank");
-        await who.u.context.addCookies([{name: "cids", value: cids, domain: new URL(process.env.BASE || "http://127.0.0.1").hostname, path: "/"}]);
-        await who.u.go(path);
+        await who.u.context.addCookies([{name: "cids", value: cids, domain: new URL(BASE).hostname, path: "/"}]);
+        await who.page.goto(`${BASE}/${path}`, {waitUntil: "commit"});
         await who.page.waitForSelector(".o_pan_footer");
     }
 
@@ -481,7 +485,7 @@ module.exports = async ({w}) => {
         let bad = 0;
         for (let n = 0; n < total; n++) {
             bad += await sequence(n);
-            if (n % 25 === 24) {
+            if (n % 25 === 24 || process.env.VERBOSE) {
                 console.log(`     ${n + 1} documents, ${Floor.scans} scans, ${Floor.refused} refused later, ${bad} wrong`);
             }
         }

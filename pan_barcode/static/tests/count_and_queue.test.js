@@ -36,6 +36,16 @@ describe("counting", () => {
         expect(work.setQuantity(target, 3).ops[0]).toMatchObject({ package: 1, qty: 3 });
     });
 
+    test("a serial number is counted where Odoo has it on this location, and says so", () => {
+        const work = count([expected(7, 1, { lot_name: "S1" })]);
+        work.product(7) || work.records.products.set(7, { ...work.product(NUT), id: 7, name: "Radio", tracking: "serial" });
+        work.inPackage = 1;
+        const last = work.item({ product: 7, lotName: "S1" });
+        expect(last.ops[0]).toMatchObject({ package: false, qty: 1 });
+        expect(last.message).toBe("Radio S1: 1 Units · Not in a package");
+        expect(work.item({ product: 7, lotName: "S1" }).ok).toBe(false);
+    });
+
     test("blind: expected quantities are not shown", () => {
         const work = count([expected(NUT, 5)], { blind: true });
         scan(work, "NUT");

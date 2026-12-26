@@ -121,6 +121,18 @@ class TestCount(BarcodeCase):
         self._scan(self.shelf_a, {**typed, "expected": 10})
         self.assertEqual(self._apply()["ask"], "moved")
 
+    def test_serial_beside_the_package(self):
+        """Odoo takes a serial number once per location: not in a package while it lies loose there."""
+        lot = self.env["stock.lot"].create({"name": "S1", "product_id": self.serial.id})
+        self._put(self.serial, 1, self.shelf_a, lot_id=lot)
+        pack = self.env["stock.package"].create({"name": "PACK1"})
+        scan = {"product": self.serial.id, "lot_name": "S1"}
+        [refused] = self._scan(
+            self.shelf_a, {**scan, "package": pack.id, "yes": ["serial"]}
+        )
+        self.assertEqual(refused["code"], "serial")
+        self.assertEqual(self._codes(self._scan(self.shelf_a, scan)), ["ok"])
+
     def test_serial_somewhere_else(self):
         """Counted here while Odoo has it on another shelf: asked first, with where it is."""
         lot = self.env["stock.lot"].create({"name": "S1", "product_id": self.serial.id})

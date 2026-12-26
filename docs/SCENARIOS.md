@@ -39,8 +39,8 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | R07 R08 | Receiver | Scans a location after a product; or a location first, then products | Those pieces go there; a next product does not; or they go there until another location is scanned * | must | browser R07 R08 |
 | R09 | Receiver | Scans a location that is not in this warehouse | Refused, wrong sound | must | browser R09 |
 | R10 | Receiver | Scans the barcode of a box of 6 | 6 pieces, one box | must | browser R10, unit, js |
-| R11 | Receiver | Order is in dozens, scans pieces | 12 pieces fill 1 dozen; stock is right with 7 pieces too | must | browser R11 |
-| R12 | Receiver | Scans one too many, presses Undo | One less, and the rest is asked again | must | browser R12, unit, js |
+| R11 T18 | Receiver | Order is in dozens, scans pieces | Counted in pieces, 7 / 24; stock is right with 7 pieces too | must | browser R11 T18 |
+| R12 T04 | Receiver | Scans one too many, presses Undo | One less, and the rest is asked again; the next scan does not get the lot of another product | must | browser R12 T04, unit, js |
 | R13 | Receiver | Validates with nothing scanned | Never booked in silence: asked whether everything is there, or refused by the operation type | must | browser R13, unit |
 
 ## Lots and serial numbers
@@ -50,6 +50,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | L01 L02 | Receiver | Scans a product with lots, then a new lot number, and a second one | The lot is made at validation, pieces are on it; a line for each lot | must | browser L01 |
 | L03 | Receiver | Scans 5 serial numbers after the product | 5 pieces, each its own number | must | browser L03 |
 | L04 | Receiver | Scans the same serial number twice | Refused, stays 1 | must | browser L04, unit, js |
+| T11 | Two people | Scan one serial number on two receipts; or count it where Odoo does not have it | Not in stock twice: the second is refused at Validate; the count asks, and says where it is | must | browser T11, unit |
 | L05 | Receiver | Validates while a lot number is missing | Not booked, says which product | must | browser L05, unit |
 | L06 | Receiver | Waits for a lot and scans a product by mistake | Seen as the product, never made into a lot number | must | browser L06 |
 | L08 L07 | Picker | Scans another lot than reserved, in stock; or the reserved one | A question; Yes takes that lot and frees the other; the reserved one needs no question and no product first | must | browser L08 L07 |
@@ -65,6 +66,8 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | P02 | Packer | Put in Pack without a package barcode | A new package with Odoo's own number | must | browser P02 |
 | P03 P04 | Picker | Scans a package with goods that were asked; scans it again | Everything in it is picked in one scan, the package stays whole; the second time refused | must | browser P03 |
 | P05 | Picker | Scans a package that is somewhere else | Refused, says where it is | must | browser P05 |
+| T05 | Picker | Scans a pallet with packages on it | Everything on it is picked, moved or refused as one; the packages stay on the pallet * | must | browser T05, unit, js |
+| T10 | Receiver | Scans products, a package and then a location | The package with the products goes there | must | browser T10, unit, js |
 | P06 | Picker | Takes 2 out of a package of 10 | 8 stay in the package | | browser P06 |
 | P08 P07 | Packer | Packing is required and something is not in a package, Validate; the type asks for a package type | Not booked, says so; the package types to choose from | | browser P08 |
 
@@ -77,10 +80,12 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | M03 | Picker | Takes from another location than reserved | Seen; taken from there, the reservation at the other one is free | must | browser M03, unit |
 | M04 | Picker | Product is not in stock at the location scanned | A question before it counts | must | browser M04 |
 | M05 | Mover | Scans location, products, location | Moved from the first to the second | must | browser M05, js |
-| M06 | Picker | Pick, pack, ship: validates the pick | The pack is ready with the lots and quantities picked | must | browser M06 |
+| M06 T19 | Picker | Pick, pack, ship: validates each step | The next one is ready with the lots and quantities scanned; at the end the stock is right | must | browser M06 T19 |
 | M07 | Picker | Opens a transfer that waits for another one | Says so | | browser M07 |
 | M08 | Picker | Owner's goods (consignment) and own goods of one product | The owner of what was reserved stays on the line; stock per owner is right | | browser M08 |
 | M09 M10 | Picker | Picks a batch of 3 deliveries; and a product none of them asks for | Each piece says for which transfer; Validate does them all; the other product is refused * | must | browser M09 M10 M12 M13, unit |
+| T02 T16 | Picker | Batch: scans a package that is for two deliveries; or presses All on the keypad | Refused, scan what is in it; or divided over the deliveries * | must | browser T02 T16b, unit, js |
+| T03 | Picker | Taps the row of one location and types a quantity | Taken from that location; the keypad says from where and to where * | must | browser T03, unit, js |
 | M11 | Picker | Scans the return slip of a delivery and its return code | A return, ready to scan | | browser M11 |
 
 ## Counting
@@ -90,7 +95,9 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | C01 C02 | Counter | Scans a location and counts 3 products, applies; one of them Odoo does not have there | Stock is what was counted | must | browser C01 |
 | C03 | Counter | Counts lots and serial numbers | Per lot; a serial number twice is refused | must | browser C03 C03b, unit |
 | C05 | Counter | Leaves out a product that should be there | Asked: 0, or not counted | must | browser C05, unit |
-| C06 | Counter | Somebody took goods between counting and applying | Told; nothing is overwritten in silence | must | browser C06, unit |
+| C06 T06 | Counter | Somebody took goods between counting and applying, also while the counter had no network | Told, and counted again; what left is never put back in silence | must | browser C06 T06, unit |
+| C07 | Counter | Blind count | The expected quantity is nowhere on the screen, also not in a question | must | browser C07, unit, js |
+| T16 | Counter | Start Again, while a colleague counted there too | Asked, with the names; No keeps their count * | must | browser T16, unit |
 
 ## GS1 and nomenclature
 
@@ -113,21 +120,24 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | X05 | Hasty | Works with gloves on a phone of 390 pixels | Every button at least 48 pixels high, nothing off the screen | must | browser X05 |
 | X06 | Hasty | Uses the sheet: validate, cancel, next, print, put in pack | Does what the button does | must | browser X06 |
 | X07 | Hasty | Has no scanner | The camera reads the code; without https or a camera the screen says why | must | browser X07 X07b, with a film of a label as camera, not a real phone |
-| X08 C04 | Hasty | Reloads or closes the browser half way, also in a count | Everything scanned is there; the count is kept, not applied | must | browser X08 C04 |
+| X08 C04 T13 T14 | Hasty | Reloads, or the browser is killed, half way; also in a count | Everything scanned is there, also a code that was still looked up; a location after it is for what was scanned before it; the count is kept, not applied | must | browser X08 C04 T13 T14 |
 
 ## Bad network, two people, large
 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
 | N01 | Receiver | Network drops in the middle of a receipt, scans on | Counted on the device, says how many wait; sent when it is back, nothing lost | must | browser N01 |
-| N02 | Receiver | Answer of the server is lost after it booked | Sent again, counted once | must | browser N02, unit |
+| N02 | Receiver | Answer of the server is lost after it booked | Sent again, counted once, whoever sends it | must | browser N02, unit |
 | N03 | Receiver | Closes the browser while offline, opens it later | What waited is still sent | must | browser N03 |
 | N04 | Receiver | Validates while offline | Not possible yet, says so; nothing half | must | browser N04 N04b |
 | N05 | Receiver | Session ended | Scans stay on the device until signed in again | must | browser N05 N05b |
 | N06 | Two people | Scan the same transfer at the same time | Both count; each sees the other's within seconds | must | browser N06 |
-| N07 | Two people | Both take the last piece asked | The second is asked: it is one too many | must | browser N07 |
-| N08 | Two people | One types a quantity on a line the other just changed | Told, not overwritten | must | browser N08, unit, js |
-| N09 | Receiver | Transfer was validated or cancelled by somebody else | Told; the scan is not booked and stays readable | must | browser N09 |
+| N07 T01 T07 | Two people | Both take the last piece asked | The second is told it is one too many and not booked; OK takes that away; Undo leaves the piece of the other | must | browser N07 T01, unit, js |
+| N08 | Two people | One types a quantity on a line the other just changed | Told, not overwritten; the scans before it stand as they were | must | browser N08, unit, js |
+| N09 | Receiver | Transfer was validated or cancelled by somebody else | Told; the scan is not booked and stays readable until OK | must | browser N09 |
+| T08 | Two people | Log in after each other on one device while scans wait | The next one sees whose scans wait; they are booked once, when their own user is back | must | browser T08, unit, js |
+| T09 | Receiver | Scans of one company wait, goes on in another | Each goes to its own company; one document that fails does not hold up another | must | browser T09, unit, js |
+| T17 | Receiver | The storage of the device is full | Said; the scans are still sent while the page is open | | browser T17, js |
 | N10 | Receiver | 300 lines, scans on | Under 100 ms from the last key to the screen * | must | browser N10: the middle of 60 scans 57 and 86 ms in two runs with the processor slowed 4 times, the slowest 387 ms |
 
 ## Rights and companies
@@ -149,3 +159,9 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | S04 | Warehouse manager | Comes from Enterprise with barcodes and nomenclatures | They are standard fields, and work | must | browser (all checks use the standard fields); no Enterprise backup tried |
 | S05 | Warehouse manager | Comes with settings per operation type | They do what they did | | ✗: not mapped yet, see DESIGN.md |
 | S06 | Administrator | Uninstalls | Transfers, lots and stock stay | | hand: transfers, quants and lines the same before and after |
+
+## All of it at once
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead network; on receipts, deliveries, moves, batches, counts and in two companies | Stock is what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; RANDOM_RUN |
