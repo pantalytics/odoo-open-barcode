@@ -1,6 +1,6 @@
 import { _t } from "@web/core/l10n/translation";
 import { Lines, only, SAME, same, sum } from "./lines";
-import { ok, wrong } from "./work";
+import { ok, works, wrong } from "./work";
 
 /** A receipt, delivery, internal transfer or batch while it is scanned. */
 export class Transfer extends Lines {
@@ -9,6 +9,26 @@ export class Transfer extends Lines {
         this.here = null; // the location scanned to take from
         this.there = null; // the location scanned to put in, before the products
         this.recent = []; // [{uid, placed, packed}]: scans not put in a location or package yet
+    }
+
+    /** The transfer that a piece is for, when the document is one. */
+    get picking() {
+        return this.document.model === "stock.picking" && this.document.id;
+    }
+
+    /** A question of the server that only this kind of document has: {title, lines, choices: [[label, answer]]}. */
+    question(answer) {
+        return null;
+    }
+
+    /** Whether a location or package that is scanned now is for what was scanned before it. */
+    get inHand() {
+        return true;
+    }
+
+    /** A package that is taken goes along as a package. */
+    get staysWhole() {
+        return true;
     }
 
     remember() {
@@ -56,13 +76,12 @@ export class Transfer extends Lines {
         if (scan.package || scan.packageName) {
             return this.scanPackage(scan.package, scan.packageName);
         }
-        const type = this.settings.type;
         const last = this.newLot(scan);
         if (last?.message) {
             return last;
         }
         if (last) {
-            if (!type.create_lots) {
+            if (!this.createsLots(last.id)) {
                 return wrong(_t("%(lot)s is not a lot of %(product)s.", { lot: scan.code, product: last.name }));
             }
             return this.item({ lotName: scan.code });
@@ -79,7 +98,8 @@ export class Transfer extends Lines {
             return item;
         }
         const product = this.product(item.product);
-        if (this.needsPlace()) {
+        const takes = this.takes(product.id);
+        if (this.needsPlace(product.id)) {
             return wrong(_t("Scan the location first"));
         }
         if (product.tracking === "serial" && item.lotName) {
@@ -87,11 +107,11 @@ export class Transfer extends Lines {
             if (this.linesOf(item.product).some((line) => line.picked && line.lot_name === item.lotName)) {
                 return wrong(_t("%s was already scanned.", item.lotName));
             }
-            const other = this.takesFromStock && lot && this.serialElsewhere(lot, item);
+            const other = takes && lot && this.serialElsewhere(lot, item);
             if (other) {
                 return other;
             }
-            if (!this.takesFromStock && lot && this.records.serials[lot.id]) {
+            if (!takes && lot && this.records.serials[lot.id]) {
                 return wrong(this.records.serials[lot.id]);
             }
         }
@@ -102,7 +122,7 @@ export class Transfer extends Lines {
         const parts = this.divide(item);
         // They come from one place, also when they are for two transfers.
         const piece = this.piece(item, parts[0].picking);
-        if (scan.dest) {
+        if (scan.dest && this.canPut(product.id)) {
             Object.assign(piece, { dest: scan.dest, placed: true });
         }
         const reasons = this.reasons(item, piece, product);
@@ -136,11 +156,11 @@ export class Transfer extends Lines {
     }
 
     /** Where it was taken, as far as nobody scanned that: the app chose it. */
-    fromWhere({ location, package: pack, owner }) {
-        if (!this.takesFromStock) {
+    fromWhere({ product, location, package: pack, owner }) {
+        if (!this.takes(product)) {
             return "";
         }
-        const chosen = location !== this.here && location !== this.document.location;
+        const chosen = location !== this.here && location !== this.startOf(product);
         const names = [chosen && ["locations", location], pack && ["packages", pack], owner && ["owners", owner]];
         return names.filter(Boolean).map(([kind, id]) => this.records.name(kind, id)).join(", ");
     }
@@ -152,13 +172,13 @@ export class Transfer extends Lines {
         this.current = product;
         this.lotName = lotName;
         this.undoable.push({ uids, product, lotName, name });
-        this.recent.push(...uids.map((uid) => ({ uid, placed: Boolean(placed), packed })));
+        this.canPut(product) && this.recent.push(...uids.map((uid) => ({ uid, placed: Boolean(placed), packed })));
     }
 
     /** Odoo has this serial number, but not where it is taken now: it cannot be in both. */
     serialElsewhere(lot, item) {
         const quants = (this.records.stock.get(item.product) || []).filter((quant) => quant.lot === lot.id && quant.qty > 0);
-        const { location, package: pack } = this.piece(item, this.document.pickings ? undefined : this.document.id);
+        const { location, package: pack } = this.piece(item, this.document.pickings ? undefined : this.picking);
         const isIt = (quant) => quant.location === location && (quant.package || false) === (pack || false);
         if (!quants.length || quants.some(isIt)) {
             return null;
@@ -168,8 +188,8 @@ export class Transfer extends Lines {
         return wrong(_t("%(name)s is in %(location)s.", { name: item.lotName, location: where }));
     }
 
-    needsPlace() {
-        return this.takesFromStock && this.settings.locations && this.settings.type.source === "required" && !this.here;
+    needsPlace(product) {
+        return (product ? this.takes(product) : this.takesFromStock) && this.settings.locations && this.settings.type.source === "required" && !this.here;
     }
 
     // -- which pieces ---------------------------------------------------------------------------
@@ -178,8 +198,9 @@ export class Transfer extends Lines {
     piece(item, picking, here = this.here) {
         const near = (line) => !here || this.records.within(line.location, here);
         const lines = this.linesOf(item.product, this.document.pickings && picking).filter(near);
+        const takes = this.takes(item.product);
         const before = lines.filter((line) => line.picked).at(-1);
-        let from = this.takesFromStock ? this.source(item, lines, near) || before : null;
+        let from = takes ? this.source(item, lines, near) || before : null;
         if (from?.package && this.room({ ...from, product: item.product, lot_name: item.lotName }) <= 0) {
             // Nothing is left in that package, or it goes as a whole: one more did not come out of it.
             from = { location: from.location };
@@ -188,16 +209,19 @@ export class Transfer extends Lines {
             product: item.product,
             uom: item.uom,
             lot_name: item.lotName,
-            location: this.takesFromStock ? from?.location || here || this.document.location : this.document.location,
+            location: takes ? from?.location || here || this.document.location : this.startOf(item.product),
             package: from?.package || false,
-            owner: (from || (this.takesFromStock ? null : lines.find((line) => !line.picked) || before))?.owner || false,
+            owner: (from || (takes ? null : lines.find((line) => !line.picked) || before))?.owner || false,
             result: false,
-            dest: this.there || this.destOf(item, picking, lines),
-            placed: Boolean(this.there),
+            dest: this.destOf(item, picking, lines),
+            placed: Boolean(this.there && this.canPut(item.product)),
         };
     }
 
     destOf(item, picking, lines = this.linesOf(item.product, this.document.pickings && picking)) {
+        if (!this.canPut(item.product)) {
+            return this.endOf(item.product);
+        }
         const waiting = lines.filter((line) => !line.picked);
         const planned = waiting.find((line) => line.lot_name === item.lotName) || waiting[0];
         const before = lines.filter((line) => line.picked).at(-1);
@@ -236,9 +260,13 @@ export class Transfer extends Lines {
 
     // -- what is refused or asked ---------------------------------------------------------------
 
+    /** What the operation type says about something that was not planned. */
+    rule(name, product) {
+        return this.settings.type[name];
+    }
+
     /** Refusals: more than asked or not asked, when the operation type does not want that. */
     checkAsked(item, product) {
-        const type = this.settings.type;
         if (!this.document.planned) {
             return null;
         }
@@ -246,13 +274,17 @@ export class Transfer extends Lines {
         if (!asked && this.document.pickings) {
             return wrong(_t("%s is not on this batch.", product.name));
         }
-        if (!asked && type.extra === "refuse") {
-            return wrong(_t("%s is not on this transfer.", product.name));
+        if (!asked && this.rule("extra", item.product) === "refuse") {
+            return wrong(this.extraText(product));
         }
-        if (asked && type.over === "refuse" && this.round(this.picked(item.product) + item.base) > asked) {
+        if (asked && this.rule("over", item.product) === "refuse" && this.round(this.picked(item.product) + item.base) > asked) {
             return wrong(this.overText(product, asked));
         }
         return null;
+    }
+
+    extraText(product) {
+        return _t("%s is not on this transfer.", product.name);
     }
 
     overText(product, asked) {
@@ -271,7 +303,7 @@ export class Transfer extends Lines {
 
     checkLot(item, product) {
         const reserved = this.reservedLots(product.id);
-        const refuse = this.document.planned && this.takesFromStock && this.settings.type.lot === "refuse";
+        const refuse = this.document.planned && this.takes(item.product) && this.rule("lot", item.product) === "refuse";
         if (refuse && item.lotName && reserved.length && !reserved.includes(item.lotName)) {
             return wrong(this.lotText(item.lotName, reserved));
         }
@@ -286,12 +318,12 @@ export class Transfer extends Lines {
         const reasons = [];
         const asked = this.demand(id);
         if (!asked) {
-            reasons.push({ kind: "extra", key: `extra-${id}`, text: _t("%s is not on this transfer.", product.name) });
+            reasons.push({ kind: "extra", key: `extra-${id}`, text: this.extraText(product) });
         } else if (this.round(this.picked(id) + item.base) > asked) {
             reasons.push({ kind: "over", key: `over-${id}`, text: this.overText(product, asked) });
         }
         const waiting = this.reservedLots(id, true);
-        if (this.takesFromStock && item.lotName && waiting.length && !this.reservedLots(id).includes(item.lotName)) {
+        if (this.takes(id) && item.lotName && waiting.length && !this.reservedLots(id).includes(item.lotName)) {
             reasons.push({ kind: "lot", key: `lot-${id}-${item.lotName}`, text: this.lotText(item.lotName, waiting) });
         }
         return reasons;
@@ -301,7 +333,7 @@ export class Transfer extends Lines {
     reasons(item, piece, product) {
         const reasons = this.askedReasons(item, product);
         const { location, owner } = piece;
-        if (!this.takesFromStock || !product.storable) {
+        if (!this.takes(item.product) || !product.storable) {
             return reasons;
         }
         const place = piece.package ? this.records.name("packages", piece.package) : this.records.name("locations", location);
@@ -333,7 +365,7 @@ export class Transfer extends Lines {
      */
     divide(item) {
         if (!this.document.pickings) {
-            return [{ qty: item.qty, uom: item.uom, picking: this.document.id }];
+            return [{ qty: item.qty, uom: item.uom, picking: this.picking }];
         }
         const own = this.transfersFor(item.product, item.lotName);
         const parts = [];
@@ -361,7 +393,7 @@ export class Transfer extends Lines {
         const location = this.records.locations.get(id);
         const canTake = this.takesFromStock && this.records.within(id, this.document.location);
         const canPut = this.putsInStock && this.records.within(id, this.document.dest);
-        const open = this.recent.some((entry) => !entry.placed && this.piecesOf([entry.uid]).length);
+        const open = this.inHand && this.recent.some((entry) => !entry.placed && this.piecesOf([entry.uid]).length);
         if (canPut && (open || !canTake)) {
             return this.scanDestination(id);
         }
@@ -401,7 +433,7 @@ export class Transfer extends Lines {
         const contents = pack ? this.records.contents(pack) : [];
         if (this.takesFromStock && contents.length) {
             const inside = contents.every((quant) => this.records.within(quant.location, this.document.location));
-            const loose = this.putsInStock && this.recent.some((entry) => !entry.packed);
+            const loose = this.inHand && this.putsInStock && this.recent.some((entry) => !entry.packed);
             if (inside && loose && !this.taken(contents)) {
                 return this.askWhich(pack, contents);
             }
@@ -434,7 +466,7 @@ export class Transfer extends Lines {
     /** The transfer that a whole package is for: in a batch one that still needs everything in it. */
     transferFor(totals) {
         if (!this.document.pickings) {
-            return this.document.id;
+            return this.picking;
         }
         const fits = ({ id }) => [...totals].every(([product, qty]) => qty <= this.round(this.demand(product, id) - this.picked(product, id)));
         return this.document.pickings.find(fits)?.id;
@@ -465,7 +497,7 @@ export class Transfer extends Lines {
             }
         }
         const picking = this.transferFor(totals);
-        if (!picking) {
+        if (picking === undefined) {
             return wrong(_t("%s does not fit one transfer. Scan what is in it.", pack.name));
         }
         const once = reasons.filter((reason, at) => reasons.findIndex((other) => other.key === reason.key) === at);
@@ -475,8 +507,8 @@ export class Transfer extends Lines {
         }
         const products = [...totals.keys()];
         const planned = this.lines.find((line) => !line.picked && contents.some((quant) => quant.package === line.package));
-        const dest = this.there || planned?.dest || this.document.dest;
-        const placed = Boolean(this.there);
+        const dest = this.staysWhole ? this.there || planned?.dest || this.document.dest : this.endOf(contents[0].product);
+        const placed = Boolean(this.staysWhole && this.there);
         const show = contents.map((quant) => this.quantPiece(quant, { dest, picking, placed, outer: pack.id }));
         const op = { kind: "take", package: pack.id, products, dest, placed, picking, seen: Object.fromEntries(totals), yes: this.answered(once), show };
         const ops = this.commit([op]);
@@ -494,7 +526,7 @@ export class Transfer extends Lines {
             location: quant.location,
             package: quant.package,
             owner: quant.owner || false,
-            result: quant.package,
+            result: this.staysWhole && quant.package,
             qty: quant.qty,
             ...more,
         };
@@ -508,7 +540,7 @@ export class Transfer extends Lines {
         name = pack ? pack.name : name;
         const loose = (uid) => this.piecesOf([uid]).some((piece) => !piece.result);
         const of = this.recent.filter((entry) => !entry.packed && (!uids || uids.includes(entry.uid)) && loose(entry.uid)).map((entry) => entry.uid);
-        const pieces = of.length ? this.piecesOf(of).filter((piece) => !piece.result) : this.lines.filter((line) => line.picked && !line.result);
+        const pieces = of.length ? this.piecesOf(of).filter((piece) => !piece.result) : this.lines.filter((line) => line.picked && !line.result && this.canPut(line.product));
         const home = pack && this.homeOf(pack);
         const settled = Boolean(pack && this.isSettled(pack));
         if (pack?.location && !(this.putsInStock && this.records.within(pack.location, this.document.dest))) {
@@ -573,22 +605,22 @@ export class Transfer extends Lines {
         const line = mine.filter((other) => !other.result).at(-1) || mine.at(-1);
         const waiting = lines.filter((other) => !other.picked);
         const lotName = lot || line?.lot_name || waiting[0]?.lot_name || "";
-        const picking = this.document.pickings ? this.transfersFor(id, lotName)[0]?.id : this.document.id;
+        const picking = this.document.pickings ? this.transfersFor(id, lotName)[0]?.id : this.picking;
         const item = { product: id, uom: product.uom, qty: 1, base: 1, lotName };
         const piece = line ? { ...only(line), placed: line.placed } : { ...this.piece(item, picking, location || this.here), picking };
         piece.lot_name = lotName;
         const qty = this.round(sum(this.alike(piece), "base"));
         const waits = sum(waiting.filter((other) => !lotName || !other.lot_name || other.lot_name === lotName), "base");
         const left = Math.max(this.round(this.demand(id) - this.picked(id)), 0);
-        const more = location && this.takesFromStock && waits ? Math.min(waits, left) : left;
+        const more = location && this.takes(id) && waits ? Math.min(waits, left) : left;
         const name = (kind, at) => this.records.name(kind, at);
         const from = [name("locations", piece.location), name("packages", piece.package), name("owners", piece.owner)];
         const isKnown = !piece.result || Number.isInteger(piece.result);
         const result = isKnown ? name("packages", piece.result) : piece.result === true ? _t("a new package") : piece.result;
         // The server made or found the package; until it answered, a scan that is in it says which.
         const like = isKnown ? undefined : [...this.now].find(([, pieces]) => pieces.some((other) => same(other, piece)))?.[0];
-        const to = [piece.dest !== this.document.dest && name("locations", piece.dest), result];
-        const route = [this.takesFromStock ? from : [], to].map((names) => names.filter(Boolean).join(", "));
+        const to = [piece.dest !== this.endOf(id) && name("locations", piece.dest), result];
+        const route = [this.takes(id) ? from : [], to].map((names) => names.filter(Boolean).join(", "));
         return {
             product: id,
             lotName,
@@ -621,7 +653,7 @@ export class Transfer extends Lines {
         if (product.tracking === "serial" && this.isTracked(product) && qty > 1) {
             return wrong(_t("%s is a serial number: it is one piece.", lotName));
         }
-        if (!target.qty && this.needsPlace()) {
+        if (!target.qty && this.needsPlace(id)) {
             return wrong(_t("Scan the location first"));
         }
         const more = this.round(qty - target.qty);
@@ -650,7 +682,7 @@ export class Transfer extends Lines {
         const left = new Set(this.recent.map((entry) => entry.uid));
         ops.forEach((op) => (op.before = before.filter((entry) => !left.has(entry.uid))));
         for (const op of ops.filter((other) => other.qty)) {
-            this.recent.push({ uid: op.uid, placed: Boolean(piece.placed), packed: Boolean(piece.result) });
+            this.canPut(id) && this.recent.push({ uid: op.uid, placed: Boolean(piece.placed), packed: Boolean(piece.result) });
         }
         const name = [product.name, lotName].filter(Boolean).join(" ");
         const text = `${name}: ${this.picked(id)} ${this.unit(product.uom)}`;
@@ -681,7 +713,7 @@ export class Transfer extends Lines {
     divideTyped(target, qty) {
         const { product, lotName, piece } = target;
         if (!this.document.pickings) {
-            return [{ picking: this.document.id, qty, base: target.qty }];
+            return [{ picking: this.picking, qty, base: target.qty }];
         }
         if (qty === target.qty) {
             return [];
@@ -698,3 +730,5 @@ export class Transfer extends Lines {
         });
     }
 }
+
+works.add("stock.picking", Transfer);

@@ -46,7 +46,21 @@ class PanBarcode(models.AbstractModel):
             found |= dict.fromkeys(refs, lines)
         if not chosen:
             raise Refused("empty", _("Nothing was scanned to put there."))
+        if used := chosen - self._to_put(document, chosen):
+            raise Refused(
+                "location",
+                _(
+                    "%(product)s goes to %(location)s.",
+                    product=used[:1].product_id.display_name,
+                    location=used[:1].location_dest_id.display_name,
+                ),
+            )
         return chosen, found
+
+    @api.model
+    def _to_put(self, document, lines):
+        """The lines that can get another location or a package."""
+        return lines
 
     @api.model
     def _split(self, line, qty):
@@ -121,7 +135,7 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def _place(self, document, scan):
         dest = self._readable("stock.location", scan.get("dest"))
-        self._check_destination(document, dest)
+        self._check_destination(dest, self._destination(document))
         lines, found = self._chosen(document, self._scans(document, scan))
         # A package goes to one place, with everything in it.
         packages = lines.result_package_id.outermost_package_id
@@ -192,8 +206,7 @@ class PanBarcode(models.AbstractModel):
         if settled:
             lines.pan_barcode_placed = True
         places = {}
-        for picking in lines.picking_id:
-            own = lines.filtered(lambda line: line.picking_id == picking)
+        for picking, own in lines.grouped("picking_id").items():
             place = own[:1].location_dest_id
             own.action_put_in_pack(
                 package_id=package.id,
@@ -215,7 +228,11 @@ class PanBarcode(models.AbstractModel):
             document,
             lambda scan, at, values: (
                 places.get(values["picking"])
-                if ((scan, at) in found if found else not values["result"])
+                if (
+                    (scan, at) in found
+                    if found
+                    else not values["result"] and values["product"] in products.ids
+                )
                 else None
             ),
         )
@@ -232,8 +249,13 @@ class PanBarcode(models.AbstractModel):
                 self._scans(document, scan),
                 skip=lambda values: values["result"],
             )
-        lines = self._open_moves(document).move_line_ids.filtered(
-            lambda line: line.picked and line.quantity and not line.result_package_id
+        lines = self._to_put(
+            document,
+            self._open_moves(document).move_line_ids.filtered(
+                lambda line: (
+                    line.picked and line.quantity and not line.result_package_id
+                )
+            ),
         )
         seen = {int(product): qty for product, qty in scan["loose"].items()}
         for product in lines.product_id | self.env["product.product"].browse(seen):
@@ -328,6 +350,7 @@ class PanBarcode(models.AbstractModel):
         ):
             raise Refused("package", _("%s was already scanned.", package.name))
         self._check_contents(document, package, quants, scan)
+        whole = self._stays_whole(document)
         booked = []
         for quant in quants:
             booked += self._add(
@@ -337,7 +360,7 @@ class PanBarcode(models.AbstractModel):
                     "qty": quant.quantity,
                     "lot": quant.lot_id.id,
                     "package": quant.package_id.id,
-                    "result": quant.package_id.id,
+                    "result": whole and quant.package_id.id,
                     "location": quant.location_id.id,
                     "dest": scan.get("dest"),
                     "placed": scan.get("placed"),
@@ -346,6 +369,8 @@ class PanBarcode(models.AbstractModel):
                     "yes": scan.get("yes"),
                 },
             )[1]
+        if not whole:
+            return quants.product_id, booked, {}
         # What is on a pallet stays on it. A box that is taken off a pallet goes without it, also when
         # Odoo reserved the pallet as a whole.
         package.package_dest_id = False
@@ -355,6 +380,11 @@ class PanBarcode(models.AbstractModel):
         ):
             inner.package_dest_id = inner.parent_package_id
         return quants.product_id, booked, {}
+
+    @api.model
+    def _stays_whole(self, document):
+        """Whether a package that is taken goes along as a package."""
+        return True
 
     @api.model
     def _check_contents(self, document, package, quants, scan):

@@ -1,5 +1,5 @@
 import { _t } from "@web/core/l10n/translation";
-import { ok, Work, wrong } from "./work";
+import { ok, Work, works, wrong } from "./work";
 
 const same = (one, two) =>
     one.product === two.product &&
@@ -207,3 +207,5 @@ export class Count extends Work {
         }
     }
 }
+
+works.add("stock.location", Count);

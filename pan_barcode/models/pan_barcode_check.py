@@ -44,16 +44,14 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _check_demand(self, document, piece, base, yes):
-        product, picking_type = piece["product_id"], self._picking_type(document)
+        product = piece["product_id"]
         moves = self._moves(document, piece)
         demand = sum(moves.mapped("product_qty"))
         if product.uom_id.is_zero(demand):
-            if "extra" not in yes or picking_type.pan_barcode_extra == "refuse":
-                raise Refused(
-                    "extra", _("%s is not on this transfer.", product.display_name)
-                )
+            if "extra" not in yes or self._rule(document, "extra", product) == "refuse":
+                raise Refused("extra", self._extra_text(document, product))
         elif product.uom_id.compare(self._picked(moves) + base, demand) > 0:
-            if "over" not in yes or picking_type.pan_barcode_over == "refuse":
+            if "over" not in yes or self._rule(document, "over", product) == "refuse":
                 raise Refused(
                     "over",
                     _(
@@ -65,15 +63,19 @@ class PanBarcode(models.AbstractModel):
                 )
 
     @api.model
+    def _extra_text(self, document, product):
+        return _("%s is not on this transfer.", product.display_name)
+
+    @api.model
     def _check_lot(self, document, piece, yes):
         """Another lot than the one Odoo reserved."""
         name = self._lot_name(piece)
-        if not name or self._source(document).usage not in STOCK:
+        if not name or piece["location_id"].usage not in STOCK:
             return
         lines = self._moves(document, piece).move_line_ids
         reserved = {self._lot_name(line) for line in lines} - {""}
         waiting = {self._lot_name(line) for line in lines if not line.picked} - {""}
-        refuse = self._picking_type(document).pan_barcode_lot == "refuse"
+        refuse = self._rule(document, "lot", piece["product_id"]) == "refuse"
         if refuse and reserved and name not in reserved:
             raise Refused("lot", _("%s is not the lot that was reserved.", name))
         if waiting and name not in reserved and "lot" not in yes:

@@ -55,7 +55,7 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _is_done(self, document):
-        return any(picking.state == "done" for picking in self._pickings(document))
+        return any(part.state == "done" for part in self._parts(document))
 
     @api.model
     def _next(self, document):
@@ -100,6 +100,7 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def _check_complete(self, document, picked, picking_type, answers):
         """What this operation type wants scanned before validating."""
+        picked = self._to_put(document, picked)
         unpacked = picked.filtered(lambda line: not line.result_package_id)
         if picking_type.pan_barcode_pack == "required" and unpacked:
             raise Refused(

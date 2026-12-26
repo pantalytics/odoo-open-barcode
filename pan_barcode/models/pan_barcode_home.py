@@ -14,10 +14,23 @@ class PanBarcode(models.AbstractModel):
     _inherit = "pan.barcode"
 
     @api.model
+    def _type_codes(self):
+        return ["incoming", "outgoing", "internal"]
+
+    @api.model
+    def _type_counts(self, picking_type):
+        """How many documents of an operation type are ready, wait and are late."""
+        return {
+            "ready": picking_type.count_picking_ready,
+            "waiting": picking_type.count_picking_waiting,
+            "late": picking_type.count_picking_late,
+        }
+
+    @api.model
     def home(self):
         self._check_user()
         types = self.env["stock.picking.type"].search(
-            [("code", "in", ("incoming", "outgoing", "internal"))]
+            [("code", "in", self._type_codes())]
         )
         return {
             "types": [
@@ -26,9 +39,7 @@ class PanBarcode(models.AbstractModel):
                     "name": picking_type.name,
                     "warehouse": picking_type.warehouse_id.name or "",
                     "code": picking_type.code,
-                    "ready": picking_type.count_picking_ready,
-                    "waiting": picking_type.count_picking_waiting,
-                    "late": picking_type.count_picking_late,
+                    **self._type_counts(picking_type),
                 }
                 for picking_type in types
             ],

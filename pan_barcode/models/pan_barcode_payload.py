@@ -47,7 +47,7 @@ class PanBarcode(models.AbstractModel):
         )
         moves = self.env["stock.move"]
         if not counting:
-            moves = self._pickings(document).move_ids.filtered(
+            moves = self._all_moves(document).filtered(
                 lambda move: move.state != "cancel"
             )
             if products is not None:
@@ -116,9 +116,7 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _lines(self, document, products):
-        lines = self._pickings(document).move_line_ids.filtered(
-            lambda line: line.state != "cancel"
-        )
+        lines = self._all_lines(document).filtered(lambda line: line.state != "cancel")
         return (
             lines
             if products is None

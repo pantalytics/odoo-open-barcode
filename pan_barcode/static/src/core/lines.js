@@ -16,6 +16,34 @@ export class Lines extends Work {
         return this.isStock(this.document.dest);
     }
 
+    // What an order for manufacturing has two of: goods that are used up, and goods that are made.
+
+    takes(product) {
+        return this.takesFromStock;
+    }
+
+    startOf(product) {
+        return this.document.location;
+    }
+
+    endOf(product) {
+        return this.document.dest;
+    }
+
+    /** The headings the rows are under, in their order; none on a transfer. */
+    get parts() {
+        return [];
+    }
+
+    partOf(product) {
+        return "";
+    }
+
+    /** Whether it can get another location or a package. */
+    canPut(product) {
+        return true;
+    }
+
     isStock(id) {
         return ["internal", "transit", "view"].includes(this.records.locations.get(id)?.usage);
     }
@@ -94,9 +122,9 @@ export class Lines extends Work {
                 if (op.of) {
                     return move(op.of, (piece) => (piece.result ? {} : change));
                 }
-                this.lines = this.lines.map((line) => (line.picked && !line.result && mine(line) ? { ...line, ...change } : line));
+                this.lines = this.lines.map((line) => (line.picked && !line.result && this.canPut(line.product) && mine(line) ? { ...line, ...change } : line));
                 for (const [uid, pieces] of this.now) {
-                    this.now.set(uid, pieces.map((piece) => (piece.result ? piece : { ...piece, ...change })));
+                    this.now.set(uid, pieces.map((piece) => (piece.result || !this.canPut(piece.product) ? piece : { ...piece, ...change })));
                 }
             }
         }

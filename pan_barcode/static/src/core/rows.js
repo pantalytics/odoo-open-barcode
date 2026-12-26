@@ -14,7 +14,7 @@ function detail(work, line, counting) {
         return { ...parts, user: line.user || "", expected: line.expected, asked: 0 };
     }
     const result = typeof line.result === "string" ? line.result : work.records.name("packages", line.result);
-    const dest = line.dest !== work.document.dest ? work.records.name("locations", line.dest) : "";
+    const dest = line.dest !== work.endOf(line.product) ? work.records.name("locations", line.dest) : "";
     const picking = work.document.pickings?.find((other) => other.id === line.picking)?.name || "";
     return { ...parts, picking, result: result || (line.result ? "…" : ""), dest };
 }
@@ -28,13 +28,14 @@ function addRow(rows, key, product, location) {
 
 function transferRows(work) {
     const rows = new Map();
-    const byLocation = work.takesFromStock && work.settings.locations;
+    const byLocation = (line) => work.takes(line.product) && work.settings.locations;
     // Per product in one go: asking the work for each row looks at every line again, three hundred times.
     const [demand, picked, total] = [new Map(), new Map(), new Map()];
     const count = (sums, product, qty) => sums.set(product, (sums.get(product) || 0) + qty);
     work.moves.forEach((move) => count(demand, move.product, move.demand));
     for (const line of work.lines) {
-        const row = addRow(rows, byLocation ? `${line.product}-${line.location}` : `${line.product}`, line.product, byLocation && line.location);
+        const apart = byLocation(line);
+        const row = addRow(rows, apart ? `${line.product}-${line.location}` : `${line.product}`, line.product, apart && line.location);
         row.lines.push(line);
         row.done += line.picked ? line.base : 0;
         row.asked += line.base;
@@ -116,12 +117,15 @@ export function buildRows(work, before = new Map()) {
             asked: work.round(row.asked),
             showAsked: counting ? !work.settings.blind : work.document.planned,
             status: status(row, work, counting),
+            part: counting ? "" : work.partOf(row.product),
             details: row.lines.map((line) => detail(work, line, counting)),
         };
         const stamp = JSON.stringify(values);
         const old = before.get(row.key);
         return old?.stamp === stamp ? old : { ...values, stamp };
     });
-    rows.sort((one, two) => ORDER[one.status] - ORDER[two.status] || one.location.localeCompare(two.location));
+    const parts = [...new Set(rows.map((row) => row.part))].sort((one, two) => work.parts.indexOf(one) - work.parts.indexOf(two));
+    const rank = (row) => parts.indexOf(row.part);
+    rows.sort((one, two) => rank(one) - rank(two) || ORDER[one.status] - ORDER[two.status] || one.location.localeCompare(two.location));
     return rows;
 }

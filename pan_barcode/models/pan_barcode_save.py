@@ -148,22 +148,19 @@ class PanBarcode(models.AbstractModel):
         if not product or product.type != "consu":
             raise Refused("unknown", _("This product cannot be moved."))
         picking_type = self._picking_type(document)
-        location = self._readable(
-            "stock.location", scan.get("location")
-        ) or self._source(document)
-        if not self._within(location, self._source(document)):
+        source, destination = self._ends(document, product)
+        location = self._readable("stock.location", scan.get("location")) or source
+        if not self._within(location, source):
             raise Refused(
                 "location",
                 _(
                     "%(location)s is not in %(parent)s.",
                     location=location.display_name,
-                    parent=self._source(document).display_name,
+                    parent=source.display_name,
                 ),
             )
-        dest = self._readable("stock.location", scan.get("dest")) or self._destination(
-            document
-        )
-        self._check_destination(document, dest)
+        dest = self._readable("stock.location", scan.get("dest")) or destination
+        self._check_destination(dest, destination)
         lot, lot_name = self._lot(document, product, scan, picking_type)
         picking = self._readable("stock.picking", scan.get("picking"))
         if picking and picking not in self._pickings(document):
@@ -186,16 +183,14 @@ class PanBarcode(models.AbstractModel):
         }
 
     @api.model
-    def _check_destination(self, document, dest):
-        if not self._within(dest, self._destination(document)) or (
-            dest.usage == "view" and dest != self._destination(document)
-        ):
+    def _check_destination(self, dest, parent):
+        if not self._within(dest, parent) or (dest.usage == "view" and dest != parent):
             raise Refused(
                 "location",
                 _(
                     "%(location)s is not in %(parent)s.",
                     location=dest.display_name,
-                    parent=self._destination(document).display_name,
+                    parent=parent.display_name,
                 ),
             )
 
@@ -226,7 +221,7 @@ class PanBarcode(models.AbstractModel):
         )[:1]
         if lot:
             return lot, False
-        if picking_type and not picking_type.use_create_lots:
+        if not self._creates_lots(document, product):
             raise Refused(
                 "lot",
                 _(
@@ -240,10 +235,14 @@ class PanBarcode(models.AbstractModel):
         return none, name
 
     @api.model
-    def _no_lots(self, names):
-        """Codes of something else, also of another company: not the number of a new lot. Somebody
-        scanned a shelf or a transfer while the screen waited for a lot. {code: what is told}"""
-        messages = {
+    def _creates_lots(self, document, product):
+        picking_type = self._picking_type(document)
+        return not picking_type or picking_type.use_create_lots
+
+    @api.model
+    def _other_codes(self):
+        """{(model, field): what is told when its code is scanned for a new lot}"""
+        return {
             ("product.product", "barcode"): _(
                 "%s is the barcode of a product, not a lot number."
             ),
@@ -259,8 +258,13 @@ class PanBarcode(models.AbstractModel):
             ("stock.package", "name"): _("%s is a package, not a lot number."),
             ("stock.picking", "name"): _("%s is a transfer, not a lot number."),
         }
+
+    @api.model
+    def _no_lots(self, names):
+        """Codes of something else, also of another company: not the number of a new lot. Somebody
+        scanned a shelf or a transfer while the screen waited for a lot. {code: what is told}"""
         known = {}
-        for (model, field), message in messages.items():
+        for (model, field), message in self._other_codes().items():
             found = self.env[model].sudo().search_fetch([(field, "in", names)], [field])
             for name in found.mapped(field):
                 known.setdefault(name, message % name)

@@ -22,8 +22,8 @@
         <div t-if="state.menu" class="o_pan_menu d-grid gap-2 p-2 border-bottom">
             <button type="button" class="btn btn-light border btn-lg" name="undo" t-on-click="() => this.press('undo')"><i class="fa fa-undo me-2"/>Undo</button>
             <button t-if="!counting" type="button" class="btn btn-light border btn-lg" name="print" t-on-click="print"><i class="fa fa-print me-2"/>Print</button>
-            <button t-if="!counting" type="button" class="btn btn-light border btn-lg" name="form" t-on-click="openForm"><i class="fa fa-external-link me-2"/>Open in Inventory</button>
-            <button t-if="!counting" type="button" class="btn btn-light border btn-lg text-danger" name="cancel" t-on-click="askCancel"><i class="fa fa-ban me-2"/>Cancel the Transfer</button>
+            <button t-if="!counting" type="button" class="btn btn-light border btn-lg" name="form" t-on-click="openForm"><i class="fa fa-external-link me-2"/><t t-out="work.labels.form"/></button>
+            <button t-if="!counting" type="button" class="btn btn-light border btn-lg text-danger" name="cancel" t-on-click="askCancel"><i class="fa fa-ban me-2"/><t t-out="work.labels.cancel"/></button>
             <button t-if="counting" type="button" class="btn btn-light border btn-lg text-danger" name="clear" t-on-click="() => this.clearCount()"><i class="fa fa-refresh me-2"/>Start Again</button>
         </div>
 
@@ -43,7 +43,7 @@
                     </t>
                 </div>
                 <t t-if="state.finished.next.length">
-                    <h2 class="fs-5">Next Transfers</h2>
+                    <h2 class="fs-5" t-out="work.labels.next"/>
                     <div class="o_pan_cards">
                         <TransferCard t-foreach="state.finished.next" t-as="transfer" t-key="transfer.id" transfer="transfer" onClick="() => this.openTransfer(transfer)"/>
                     </div>
@@ -73,7 +73,10 @@
             </section>
 
             <main class="o_pan_scroll flex-grow-1 overflow-auto">
-                <Row t-foreach="rows" t-as="row" t-key="row.key" row="row" current="row.product === work.current" onClick.bind="select"/>
+                <t t-foreach="rows" t-as="row" t-key="row.key">
+                    <h2 t-if="row.part and (row_first or rows[row_index - 1].part !== row.part)" class="o_pan_part fs-6 text-muted bg-light m-0 px-3 py-2 border-bottom" t-out="row.part"/>
+                    <Row row="row" current="row.product === work.current" onClick.bind="select"/>
+                </t>
                 <div t-if="!rows.length" class="text-muted text-center p-4">Nothing here yet</div>
             </main>
 

@@ -72,6 +72,19 @@ class PanBarcode(models.AbstractModel):
         )
 
     @api.model
+    def _parts(self, document):
+        """The records whose state is that of the document."""
+        return self._pickings(document)
+
+    @api.model
+    def _all_moves(self, document):
+        return self._pickings(document).move_ids
+
+    @api.model
+    def _all_lines(self, document):
+        return self._pickings(document).move_line_ids
+
+    @api.model
     def _picking_type(self, document):
         return self._pickings(document)[:1].picking_type_id
 
@@ -84,8 +97,18 @@ class PanBarcode(models.AbstractModel):
         return self._pickings(document)[:1].location_dest_id
 
     @api.model
+    def _ends(self, document, product):
+        """Where a product comes from and where it goes on this document."""
+        return self._source(document), self._destination(document)
+
+    @api.model
+    def _rule(self, document, name, product):
+        """What the operation type says about something that was not planned: "ask" or "refuse"."""
+        return self._picking_type(document)[f"pan_barcode_{name}"]
+
+    @api.model
     def _open_moves(self, document):
-        return self._pickings(document).move_ids.filtered(
+        return self._all_moves(document).filtered(
             lambda move: move.state not in ("done", "cancel")
         )
 
@@ -94,7 +117,7 @@ class PanBarcode(models.AbstractModel):
         """Whether somebody asked for something: without that nothing can be too many or extra."""
         return any(
             move.product_uom_qty
-            for move in self._pickings(document).move_ids
+            for move in self._all_moves(document)
             if move.state != "cancel"
         )
 
@@ -103,8 +126,7 @@ class PanBarcode(models.AbstractModel):
         if document._name == "stock.location":
             return True
         return any(
-            picking.state not in ("done", "cancel")
-            for picking in self._pickings(document)
+            part.state not in ("done", "cancel") for part in self._parts(document)
         )
 
     @api.model
@@ -118,13 +140,18 @@ class PanBarcode(models.AbstractModel):
             )
             self.env.cr.execute(query)
             return "|".join(str(value) for value in self.env.cr.fetchone())
-        ids = tuple(self._pickings(document).ids) or (0,)
+        moves = tuple(self._all_moves(document).ids) or (0,)
+        parts = self._parts(document)
         self.env.cr.execute(
-            """SELECT (SELECT concat_ws(',', count(*), max(write_date), sum(quantity), count(*) FILTER (WHERE picked))
-                         FROM stock_move_line WHERE picking_id IN %(ids)s),
-                      (SELECT concat_ws(',', count(*), max(write_date), sum(product_uom_qty)) FROM stock_move WHERE picking_id IN %(ids)s),
-                      (SELECT string_agg(id || state, ',' ORDER BY id) FROM stock_picking WHERE id IN %(ids)s)""",
-            {"ids": ids},
+            SQL(
+                """SELECT (SELECT concat_ws(',', count(*), max(write_date), sum(quantity), count(*) FILTER (WHERE picked))
+                             FROM stock_move_line WHERE move_id IN %(moves)s),
+                          (SELECT concat_ws(',', count(*), max(write_date), sum(product_uom_qty)) FROM stock_move WHERE id IN %(moves)s),
+                          (SELECT string_agg(id || state, ',' ORDER BY id) FROM %(table)s WHERE id IN %(parts)s)""",
+                moves=moves,
+                table=SQL.identifier(parts._table),
+                parts=tuple(parts.ids) or (0,),
+            )
         )
         return "|".join(str(value) for value in self.env.cr.fetchone())
 

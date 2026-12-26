@@ -5,9 +5,10 @@ import { _t } from "@web/core/l10n/translation";
 import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/rpc";
 import { useService } from "@web/core/utils/hooks";
 import { COMMANDS, lookUp } from "../core/meaning";
-import { Count } from "../core/count";
+import "../core/count";
 import { buildRows } from "../core/rows";
 import { Transfer } from "../core/transfer";
+import { works } from "../core/work";
 import { callServer } from "./barcode_service";
 import { Camera } from "./camera";
 import { Numpad } from "./numpad";
@@ -104,7 +105,7 @@ export class WorkScreen extends Component {
             this.state.failed = payload.message;
             return;
         }
-        this._work = this.counting ? new Count(payload) : new Transfer(payload);
+        this._work = new (works.get(model, Transfer))(payload);
         this.parser = new BarcodeParser({ nomenclature: payload.settings.nomenclature });
         this.work.open(payload, queue.of(model, id).map((entry) => entry.op));
         this.restoreScreen();
@@ -320,7 +321,7 @@ export class WorkScreen extends Component {
         }
         if (scan.offline) {
             // A lot number that nobody knows yet needs no server when the product waits for one.
-            const lot = this.work.waiting && !this.counting && this.work.settings.type.create_lots;
+            const lot = this.work.waiting && !this.counting && this.work.createsLots(this.work.waiting.product);
             if (!lot) {
                 return this.say("wrong", _t("Not connected, and %s is not on this document. Scan it again later.", code));
             }
@@ -441,7 +442,7 @@ export class WorkScreen extends Component {
             this.barcode.sound.play("ok");
             return this.barcode.open(`${found.model}-${found.id}`);
         }
-        return this.say("wrong", _t("This is done. Scan the next transfer."));
+        return this.say("wrong", this.work.labels.again);
     }
 
     // -- by hand -------------------------------------------------------------------------------
@@ -633,6 +634,10 @@ export class WorkScreen extends Component {
                     choice(_t("Count Again"), { moved: "again" }),
                     choice(_t("Keep my Count"), { moved: "keep" }),
                 ]);
+            default: {
+                const { title, lines, choices } = this.work.question(answer);
+                return ask(title, lines, choices.map(([label, more]) => choice(label, more)));
+            }
         }
     }
 
@@ -657,7 +662,7 @@ export class WorkScreen extends Component {
         this.state.question = {
             title: _t("Cancel %s?", this.work.document.name),
             lines: [],
-            choices: [{ label: _t("Cancel the Transfer"), pick: () => this.cancel() }],
+            choices: [{ label: this.work.labels.cancel, pick: () => this.cancel() }],
             yes: () => this.cancel(),
         };
         this.say("wrong", _t("Cancel %s?", this.work.document.name), "ask");

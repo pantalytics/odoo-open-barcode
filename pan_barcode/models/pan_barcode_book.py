@@ -171,9 +171,14 @@ class PanBarcode(models.AbstractModel):
         if not moves:
             picking = piece["picking"] or self._pickings(document)[:1]
             own = {**piece, "picking": picking}
-            self._book(picking, moves, own, qty, base)
+            self._book(picking, self._new_move(document, own), own, qty, base)
             booked.append(self._values_of(own, uom, qty))
         return booked
+
+    @api.model
+    def _new_move(self, document, piece):
+        """For a product that is not on the document yet. On a transfer Odoo makes it with the line."""
+        return self.env["stock.move"]
 
     @api.model
     def _book(self, picking, move, piece, qty, base):

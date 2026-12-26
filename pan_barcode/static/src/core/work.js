@@ -1,5 +1,9 @@
 import { _t } from "@web/core/l10n/translation";
+import { registry } from "@web/core/registry";
 import { Records } from "./records";
+
+/** The class that scans a kind of document, by its model. */
+export const works = registry.category("pan_barcode.works");
 
 let last = 0;
 /** A number for every scan, also where the browser has no crypto.randomUUID (no https). */
@@ -47,6 +51,11 @@ export class Work {
         this.version = 0;
         this.made = 0;
         this.load(payload);
+    }
+
+    /** What this document is called on the buttons. */
+    get labels() {
+        return { form: _t("Open in Inventory"), cancel: _t("Cancel the Transfer"), next: _t("Next Transfers"), again: _t("This is done. Scan the next transfer.") };
     }
 
     load(payload) {
@@ -180,6 +189,16 @@ export class Work {
         return product.tracking !== "none" && (type.create_lots || type.existing_lots);
     }
 
+    /** Whether a number that nobody knows can be a new lot of it. */
+    createsLots(product) {
+        return this.settings.type.create_lots;
+    }
+
+    /** The lot when there can be only one, without scanning it again. */
+    knownLot(product) {
+        return "";
+    }
+
     /** The questions that apply and that somebody said yes to: only those go to the server as answered. */
     answered(reasons) {
         return [...new Set(reasons.filter((reason) => this.allowed.has(reason.key)).map((reason) => reason.kind))];
@@ -286,7 +305,7 @@ export class Work {
             const now = waiting?.product || this.current;
             // Another product may use the same number: a new lot of the one in hand is more likely.
             const elsewhere = !candidates.some((product) => this.isOnDocument(product));
-            const isNew = now && elsewhere && this.settings.type.create_lots && this.isTracked(this.product(now));
+            const isNew = now && elsewhere && this.createsLots(now) && this.isTracked(this.product(now));
             if (waiting || candidates.includes(now) || (!candidates.length && now) || isNew) {
                 id = now;
             } else if (candidates.length === 1) {
@@ -321,6 +340,8 @@ export class Work {
         } else if (!lotName) {
             if (!isSerial && this.current === id && this.lotName && !waiting) {
                 lotName = this.lotName;
+            } else if (!waiting && this.knownLot(id)) {
+                lotName = this.knownLot(id);
             } else {
                 this.drop(id);
                 this.current = id;
@@ -332,7 +353,7 @@ export class Work {
             }
         } else {
             const exists = this.records.lotsNamed(lotName).some((lot) => lot.product === id);
-            if (!exists && !this.settings.type.create_lots) {
+            if (!exists && !this.createsLots(id)) {
                 return wrong(_t("%(lot)s is not a lot of %(product)s.", { lot: lotName, product: product.name }));
             }
         }
