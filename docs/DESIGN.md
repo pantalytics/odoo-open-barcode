@@ -74,6 +74,8 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
   still needs its lot is amber, and when another product is scanned instead, the line says under it which one was not counted.
 - **Who leaves a document while a code is looked up scanned it all the same**: the closed screen books it, and the document opens again after that. What
   needs an answer waits on the device for who opens the document next. A button that was pressed is too late.
+- **Opening a document says which of the waiting scans were booked already** (`taken`): the answer to those got lost. They are in the lines, so the
+  screen does not add them again.
 - **An answer at Validate or Apply is for what the question showed** (`sig`). When somebody changed the document meanwhile, it is asked again.
 - **A document is opened with the scans that still wait for it**: the server sends the products, packages and places they name, as far as the user may see them.
 - **Scans of another user on the same device** wait for that user and are named on the screen. Nobody sends them for somebody else.
