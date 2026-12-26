@@ -297,15 +297,16 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         await page.locator(".o_pan_problems button").click();
         return same([line, line === text, bar.includes("No more Lime.")], [`${y.name}: 1 / 5 Units`, true, true]);
     });
-    // From the list to a transfer, back, and to the same transfer again, without a reload.
-    const list = async (kind, id) => {
-        await page.goto("about:blank");
-        await page.goto(`${BASE}/odoo/barcode?screen=type-${w[kind]}`);
-        await enter(id);
-    };
+    // From the first screen to a transfer, back, and to the same transfer again, without a reload.
     const enter = async (id) => {
-        await page.locator(`[data-id="${id}"]`).click();
+        await page.getByText("Scan a transfer, product").waitFor();
+        await scan(page, await a.get("stock.picking", id, "name"));
         await page.waitForSelector(".o_pan_footer");
+    };
+    const begin = async (id) => {
+        await page.goto("about:blank");
+        await page.goto(`${BASE}/odoo/barcode`);
+        await enter(id);
     };
     const slowly = (url, ms) =>
         page.route(url, async (route) => {
@@ -316,7 +317,7 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
     await check("T22", "left and opened again before the server answered: the screen shows what was booked", async () => {
         const x = await w.product("Pear");
         const t = await w.transfer("in", [[x, 9]]);
-        await list("in", t.id);
+        await begin(t.id);
         await slowly(SAVE, 5000);
         await scanned(page, x.barcode);
         await page.goBack();
@@ -331,7 +332,7 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
     await check("T23", "left while a code is looked up and opened again: counted once", async () => {
         const x = await w.product("Date");
         const id = await a.create("stock.picking", {picking_type_id: w.in, location_id: w.vendors, location_dest_id: w.stock});
-        await list("in", id);
+        await begin(id);
         await slowly("**/pan.barcode/find", 2500);
         await scan(page, x.barcode);
         await page.waitForSelector('.o_pan_message[data-waiting="1"]');
