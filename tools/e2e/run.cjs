@@ -2,12 +2,12 @@
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 // The app in a real browser with a scanner that types. Makes a warehouse of its own; needs admin/admin on a
 // database that may be written to. Numbers are those of docs/SCENARIOS.md.
-//   BASE=http://127.0.0.1:8069 DB=barcode node tools/e2e/run.cjs [transfer] [count] [trouble] [large] [batch] [camera] [trust] [random]
+//   BASE=http://127.0.0.1:8069 DB=barcode node tools/e2e/run.cjs [transfer] [count] [trouble] [large] [batch] [mrp] [camera] [trust] [random]
 // random: N=25 documents, SEED=7: which ones.
 // SHOTS=folder: also screenshots, at 390 and 1280 wide.
 const {check, done, open: browser, quit, said} = require("./lib.cjs");
 const {Warehouse} = require("./data.cjs");
-const PARTS = ["transfer", "count", "trouble", "large", "batch", "camera", "trust", "random"];
+const PARTS = ["transfer", "count", "trouble", "large", "batch", "mrp", "camera", "trust", "random"];
 
 (async () => {
     const parts = process.argv.slice(2).length ? process.argv.slice(2) : PARTS;
@@ -35,7 +35,7 @@ const PARTS = ["transfer", "count", "trouble", "large", "batch", "camera", "trus
                 throw new Error(`not done: ${await said(page)} ${text}`.replaceAll("\n", " "));
             });
         },
-        async shot(name) {
+        async shot(name, page = u.page) {
             if (process.env.SHOTS) {
                 await page.screenshot({path: `${process.env.SHOTS}/${name}-390.png`});
                 await page.setViewportSize({width: 1280, height: 800});

@@ -156,6 +156,9 @@ class TestOrder(OrderCase):
             (sorted(order.lot_producing_ids.mapped("name")), order.qty_producing),
             (["S-1", "S-2"], 2),
         )
+        # The screen knows what is in stock, and has to refuse it without asking.
+        payload = self.app.open_document(order._name, order.id)
+        self.assertIn("already in stock", str(payload["serials"]))
 
     def test_next_number(self):
         made = self._product("Paint", tracking="lot")
@@ -270,3 +273,4 @@ class TestOrder(OrderCase):
         done = self._close(order, components=True, backorder=False)
         self.assertTrue(done.get("done"), done)
         self.assertEqual(self._on_hand(self.table), 7)
+        self.assertEqual(self._used(order, self.product), 28)

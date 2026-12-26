@@ -8,15 +8,14 @@ from odoo.tests import tagged
 from .common import OrderCase
 
 
-@tagged("post_install", "-at_install")
+@tagged("post_install", "-at_install", "-standard", "beside_shop_floor")
 class TestShopFloor(OrderCase):
-    """Next to the tablets of Open Manufacturing. Without that app there is nothing to prove here."""
+    """Next to the tablets of Open Manufacturing. Not in the ordinary run: that app is not a dependency. With it
+    installed: --test-tags beside_shop_floor -i pan_barcode_mrp,pan_quality_mrp,pan_shop_floor_quality"""
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        if "pan.shop.floor" not in cls.env or "pan.quality.point" not in cls.env:
-            cls.skipTest(cls, "Open Manufacturing is not installed")
         cls.center = cls.env["mrp.workcenter"].create({"name": "Bench"})
         cls.bom.operation_ids = [
             Command.create({"name": "Assemble", "workcenter_id": cls.center.id})

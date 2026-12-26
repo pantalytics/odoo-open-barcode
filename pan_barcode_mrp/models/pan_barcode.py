@@ -155,7 +155,16 @@ class PanBarcode(models.AbstractModel):
             # A tablet or the form registered something since: one number everywhere.
             self._lock(document)
             products = None
-        return super()._payload(document, products)
+        payload = super()._payload(document, products)
+        if document._name == ORDER:
+            made = self._made(document).filtered(
+                lambda product: product.tracking == "serial"
+            )
+            made = made if products is None else made & products
+            stock = self._stock(document, made) if made else self.env["stock.quant"]
+            # The screen knows these lots already, and does not ask.
+            payload["serials"] = self._serials(stock.lot_id, document)
+        return payload
 
     @api.model
     def _places(self, document, products):

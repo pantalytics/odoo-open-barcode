@@ -112,13 +112,15 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _expected(self, moves):
-        """What goes with the quantity that was made, in the unit of the product. As Odoo counts it."""
+        """What goes with the pieces that were made, in the unit of the product. Not by the quantity on the
+        order: 7 pieces of an order in dozens are 0.58 there."""
         total = 0
         for move in moves:
             order = move.raw_material_production_id or move.production_id
-            qty = move.product_uom.round(
-                (order.qty_producing - order.qty_produced) * move.unit_factor
+            made = order.product_id.uom_id._compute_quantity(
+                self._picked(self._main_moves(order)), order.product_uom_id, round=False
             )
+            qty = move.product_uom.round(made * move.unit_factor)
             total += move.product_uom._compute_quantity(
                 qty, move.product_id.uom_id, rounding_method="HALF-UP"
             )
