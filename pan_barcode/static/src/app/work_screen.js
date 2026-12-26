@@ -17,6 +17,8 @@ import { Row } from "./row";
 const LOOK = 5000; // how often to look what others did
 const LONG = 120000; // validating three hundred lines takes a while
 
+const LEFT = "left"; // a code that this screen did not handle, because it was closed
+
 const isLost = (error) => error instanceof ConnectionLostError || error instanceof ConnectionAbortedError;
 
 /** One document: a transfer, a batch or a location that is counted. */
@@ -47,6 +49,7 @@ export class WorkScreen extends Component {
         this.chain = Promise.resolve();
         this.last = { uids: [], at: 0 }; // what the big line is about
         this.codes = []; // scanned and not handled yet
+        this.closed = false; // somebody went to another screen: nothing is done here any more
         onWillStart(() => this.load());
         onMounted(() => {
             this.stop = [
@@ -54,8 +57,10 @@ export class WorkScreen extends Component {
                 this.barcode.queue.listen(this.props.model, this.props.id, (answer) => this.onAnswer(answer), () => this.work?.sig),
             ];
             this.poll = browser.setInterval(() => this.lookAround(), LOOK);
+            this.catchUp();
         });
         onWillUnmount(() => {
+            this.closed = true;
             this.stop.forEach((stop) => stop());
             browser.clearInterval(this.poll);
             this.saveScreen();
@@ -144,11 +149,28 @@ export class WorkScreen extends Component {
         this.state.version++;
     }
 
+    /** Scans that were answered between opening the document and showing it: nobody heard that answer. */
+    catchUp() {
+        const { queue } = this.barcode;
+        const { model, id } = this.props;
+        const waits = new Set(queue.of(model, id).map((entry) => entry.op.uid));
+        const heard = this.work?.pending.filter((op) => !waits.has(op.uid));
+        if (heard?.length) {
+            const refused = new Map(queue.problems.map(({ op, problem }) => [op.uid, problem]));
+            this.onAnswer({ results: heard.map(({ uid }) => ({ uid, ok: !refused.has(uid), ...refused.get(uid) })) });
+        }
+    }
+
     onAnswer(answer) {
         if (!this.work) {
             return;
         }
         const refused = this.work.confirm(answer);
+        if (!answer.part) {
+            // What it booked is known, not what is on the document now.
+            this.work.sig = null;
+            this.lookAround();
+        }
         if (refused.length) {
             // It is in a red bar of its own. The big line is for the scan that was made a moment ago, if that is another.
             const { uids, at } = this.last;
@@ -210,7 +232,9 @@ export class WorkScreen extends Component {
         this.state.waiting++;
         this.chain = this.chain.then(async () => {
             try {
-                await todo();
+                if (!this.closed) {
+                    await todo();
+                }
             } catch (error) {
                 this.say("wrong", error.message);
                 throw error;
@@ -224,17 +248,23 @@ export class WorkScreen extends Component {
         return done;
     }
 
-    /** On the device before anything else: handling it can take a question to the server. */
+    /**
+     * On the device before anything else: handling it can take a question to the server. When somebody leaves
+     * before it is answered, the code stays there for the screen that opens this document next.
+     */
     onScan(code) {
         const scan = { code };
         this.codes.push(scan);
         this.saveCodes();
         return this.enqueue(async () => {
+            let left = false;
             try {
-                await this.handle(code);
+                left = (await this.handle(code)) === LEFT;
             } finally {
-                this.codes = this.codes.filter((other) => other !== scan);
-                this.saveCodes();
+                if (!left) {
+                    this.codes = this.codes.filter((other) => other !== scan);
+                    this.closed || this.saveCodes();
+                }
             }
         });
     }
@@ -262,6 +292,9 @@ export class WorkScreen extends Component {
             return this.scanAfter(code);
         }
         const scan = await lookUp(code, this.work.records, this.parser, this.work.waiting?.product, (codes) => this.find(codes));
+        if (this.closed) {
+            return LEFT;
+        }
         if (state.question || state.choose) {
             if (scan.command === "yes" && state.question) {
                 return state.question.yes();
@@ -556,7 +589,7 @@ export class WorkScreen extends Component {
             label,
             pick: () => {
                 this.state.question = null;
-                return this.validate({ ...answers, ...more });
+                return this.validate({ ...answers, ...more, sig: answer.sig });
             },
         });
         switch (answer.ask) {

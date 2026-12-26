@@ -297,6 +297,51 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         await page.locator(".o_pan_problems button").click();
         return same([line, line === text, bar.includes("No more Lime.")], [`${y.name}: 1 / 5 Units`, true, true]);
     });
+    // From the list to a transfer, back, and to the same transfer again, without a reload.
+    const list = async (kind, id) => {
+        await page.goto("about:blank");
+        await page.goto(`${BASE}/odoo/barcode?screen=type-${w[kind]}`);
+        await enter(id);
+    };
+    const enter = async (id) => {
+        await page.locator(`[data-id="${id}"]`).click();
+        await page.waitForSelector(".o_pan_footer");
+    };
+    const slowly = (url, ms) =>
+        page.route(url, async (route) => {
+            const response = await route.fetch();
+            await new Promise((done) => setTimeout(done, ms));
+            await route.fulfill({response}).catch(() => {});
+        });
+    await check("T22", "left and opened again before the server answered: the screen shows what was booked", async () => {
+        const x = await w.product("Pear");
+        const t = await w.transfer("in", [[x, 9]]);
+        await list("in", t.id);
+        await slowly(SAVE, 5000);
+        await scanned(page, x.barcode);
+        await page.goBack();
+        await enter(t.id);
+        await page.waitForTimeout(3000);
+        await page.unroute(SAVE);
+        const shown = () => page.locator(".o_pan_row .o_pan_qty").innerText();
+        const one = await until(shown, "1");
+        await scanned(page, x.barcode);
+        return same([one, await shown(), await booked(t, {[x.id]: 2})], [true, "2", true]);
+    });
+    await check("T23", "left while a code is looked up and opened again: counted once", async () => {
+        const x = await w.product("Date");
+        const id = await a.create("stock.picking", {picking_type_id: w.in, location_id: w.vendors, location_dest_id: w.stock});
+        await list("in", id);
+        await slowly("**/pan.barcode/find", 2500);
+        await scan(page, x.barcode);
+        await page.waitForSelector('.o_pan_message[data-waiting="1"]');
+        await page.goBack();
+        await enter(id);
+        const got = await booked({id}, {[x.id]: 1});
+        await page.waitForTimeout(3500);
+        await page.unroute("**/pan.barcode/find");
+        return same([got, await w.booked({id})], [true, {[x.id]: 1}]);
+    });
     await check("T16", "Start Again asks when a colleague counted there too", async () => {
         const place = await shelf("Trust 16");
         const x = await w.product("Cable");

@@ -77,7 +77,10 @@ export class ScanQueue {
         this.storage.removeItem(this.prefix + entry.op.uid);
     }
 
-    /** The open screen of a document: `answer` gets what the server says, `sig` tells what it shows. */
+    /**
+     * The open screen of a document: `answer` gets what the server says, `sig` tells what it shows. It gets no
+     * more than the `results` when the question was sent by another screen: the rest is not about what it shows.
+     */
     listen(model, id, answer, sig = () => null) {
         const [key, listener] = [keyOf({ model, id }), { answer, sig }];
         this.listeners.set(key, listener);
@@ -194,7 +197,8 @@ export class ScanQueue {
         }
         // There can be room again.
         this.entries.filter((entry) => entry.unsafe).forEach((entry) => this.keep(entry));
-        listener?.answer(answer);
+        const now = this.listeners.get(keyOf(batch[0]));
+        now?.answer(now === listener ? answer : { results: answer.results });
     }
 
     retry() {
