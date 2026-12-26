@@ -234,6 +234,15 @@ describe("taking from stock", () => {
         expect(last.answer().ops[0]).toMatchObject({ owner: 9, yes: ["owner"] });
     });
 
+    test("one more than there is in a package did not come out of that package", () => {
+        const stock = [quant(NUT, A, 1), quant(NUT, A, 5, { package: 1 })];
+        const work = delivery([[NUT, 20]], { stock, lines: [] });
+        scan(work, "PACK1", "NUT");
+        const last = scan(work, "NUT");
+        expect(last.ask).toEqual(["Odoo has 1 of Nut in A."]);
+        expect(last.answer().ops[0]).toMatchObject({ package: false, location: A, yes: ["stock"] });
+    });
+
     test("typed: for the row that was tapped, or the location that was scanned", () => {
         const stock = [quant(NUT, A, 9), quant(NUT, B, 9)];
         const lines = [line({ id: 1, product: NUT, qty: 4, location: A, dest: 11 }), line({ id: 2, product: NUT, qty: 4, location: B, dest: 11 })];

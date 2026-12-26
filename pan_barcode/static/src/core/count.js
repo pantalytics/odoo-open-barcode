@@ -129,15 +129,17 @@ export class Count extends Work {
         const lot = id === this.current ? this.lotName : "";
         const line = lot ? this.lineFor({ product: id, lotName: lot }) : lines.find((other) => other.picked) || lines[0];
         const lotName = lot || line?.lot_name || "";
+        const piece = this.piece({ product: id, uom: product.uom, lotName }, line);
+        const place = [piece.package && _t("In %s", this.records.name("packages", piece.package)), this.records.name("owners", piece.owner)];
         return {
             product: id,
             lotName,
-            piece: this.piece({ product: id, uom: product.uom, lotName }, line),
+            piece,
             qty: line?.picked ? line.base : 0,
             expected: line?.expected || 0,
             unit: this.unit(product.uom),
             asked: this.settings.blind || !line ? 0 : line.expected,
-            place: [line?.package && _t("In %s", this.records.name("packages", line.package)), this.records.name("owners", line?.owner)].filter(Boolean).join(" · "),
+            place: place.filter(Boolean).join(" · "),
         };
     }
 

@@ -28,6 +28,14 @@ describe("counting", () => {
         expect(work.counted(GLUE)).toBe(2);
     });
 
+    test("the keypad names the package that is counted, also when Odoo has nothing in it", () => {
+        const work = count([expected(NUT, 5)]);
+        work.inPackage = 1;
+        const target = work.target(NUT);
+        expect(target).toMatchObject({ qty: 0, expected: 0, place: `In ${work.records.name("packages", 1)}` });
+        expect(work.setQuantity(target, 3).ops[0]).toMatchObject({ package: 1, qty: 3 });
+    });
+
     test("blind: expected quantities are not shown", () => {
         const work = count([expected(NUT, 5)], { blind: true });
         scan(work, "NUT");

@@ -161,7 +161,11 @@ export class Transfer extends Lines {
         const near = (line) => !here || this.records.within(line.location, here);
         const lines = this.linesOf(item.product, this.document.pickings && picking).filter(near);
         const before = lines.filter((line) => line.picked).at(-1);
-        const from = this.takesFromStock ? this.source(item, lines, near) || before : null;
+        let from = this.takesFromStock ? this.source(item, lines, near) || before : null;
+        if (from?.package && this.room({ ...from, product: item.product, lot_name: item.lotName }) <= 0) {
+            // Nothing is left in that package, or it goes as a whole: one more did not come out of it.
+            from = { location: from.location };
+        }
         return {
             product: item.product,
             uom: item.uom,
