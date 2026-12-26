@@ -139,7 +139,7 @@ export class Lines extends Work {
             this.lines = this.lines.flatMap((other) => (other !== line ? [other] : changed.qty > 0 ? [changed] : []));
         } else if (qty > 0) {
             const fresh = { ...only(piece), lot_name: piece.lot_name || "", uom: piece.uom, outer: piece.outer, placed: Boolean(piece.placed) };
-            this.lines = [...this.lines, { ...fresh, id: `new-${this.version}-${this.lines.length}`, qty, base, picked: true }];
+            this.lines = [...this.lines, { ...fresh, id: this.newId(), qty, base, picked: true }];
         }
     }
 

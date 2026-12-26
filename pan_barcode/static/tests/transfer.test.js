@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { allowTranslations } from "@web/../tests/web_test_helpers";
 import { buildRows } from "@pan_barcode/core/rows";
-import { A, B, BOLT, confirm, delivery, DRILL, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
+import { A, B, BOLT, confirm, CUSTOMER, delivery, DRILL, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
 
 describe.current.tags("headless");
 beforeEach(allowTranslations);
@@ -543,6 +543,19 @@ describe("with the server", () => {
         expect(two[0]).toMatchObject({ kind: "pack", settled: false });
         expect(one).toHaveLength(1);
         expect(scan(work, "LOC-A").message).toBe("2 scans put in A");
+    });
+
+    test("scans that wait, on lines that come and go: every line has its own number", () => {
+        const work = delivery([[DRILL, 3]], {
+            lines: ["S1", "S2", "S3"].map((lot_name, at) => line({ id: at + 1, product: DRILL, qty: 1, location: A, dest: CUSTOMER, lot_name })),
+            stock: [quant(DRILL, A, 1, { lot: 3 })],
+        });
+        const add = (uid, lot_name) => ({ kind: "add", uid, product: DRILL, uom: 1, qty: 1, lot_name, location: A, dest: CUSTOMER, picking: 7 });
+        work.pending = [add("x-1", "S1"), add("x-2", "S2"), add("x-3", "S3")];
+        work.load({ ...payload("delivery", [[DRILL, 3]]), lines: work.lines.filter((one) => !one.picked) });
+        const ids = work.lines.map((one) => one.id);
+        expect(ids).toHaveLength(3);
+        expect(new Set(ids).size).toBe(3);
     });
 
     test("a refused scan goes off the screen, and is told", () => {

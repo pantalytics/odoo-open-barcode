@@ -38,6 +38,7 @@ export class Work {
         this.now = new Map();
         this.settings = {};
         this.version = 0;
+        this.made = 0;
         this.load(payload);
     }
 
@@ -122,6 +123,11 @@ export class Work {
     /** The pieces of scans, where they are now. */
     piecesOf(uids) {
         return uids.flatMap((uid) => this.now.get(uid) || []);
+    }
+
+    /** For a line that the server does not have yet: the screen cannot draw two with the same one. */
+    newId() {
+        return `new-${++this.made}`;
     }
 
     touch() {

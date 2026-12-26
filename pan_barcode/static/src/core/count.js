@@ -201,7 +201,7 @@ export class Count extends Work {
             this.lines = this.lines.flatMap((other) => (other !== line ? [other] : picked || line.expected ? [changed] : []));
         } else if (picked) {
             const { package: pack, owner, lot_name } = piece;
-            const fresh = { id: `new-${this.version}-${this.lines.length}`, product: piece.product, uom: this.product(piece.product).uom, lot_name, package: pack, owner };
+            const fresh = { id: this.newId(), product: piece.product, uom: this.product(piece.product).uom, lot_name, package: pack, owner };
             this.lines = [...this.lines, { ...fresh, location: this.document.id, expected: 0, base, picked: true }];
         }
     }

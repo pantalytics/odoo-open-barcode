@@ -442,7 +442,8 @@ module.exports = async ({w}) => {
             const details = ann.page.getByText("See technical details");
             await details.click({timeout: 1000}).catch(() => {});
             const shown = await ann.page.locator("body").innerText().catch(() => "");
-            wrong.push(`stopped: ${String(error.message).split("\n")[0]}; on the screen: ${shown.slice(0, 200).replace(/\n+/g, " | ")}`);
+            const errors = people.flatMap(({u}) => u.errors.splice(0));
+            wrong.push(`errors: ${errors.join(" | ")}`, `stopped: ${String(error.message).split("\n")[0]}; on the screen: ${shown.slice(0, 200).replace(/\n+/g, " | ")}`);
         }
         if (wrong.length) {
             console.log(`     document ${n} (SEED ${process.env.SEED || 7})\n       ${[...wrong, "--", ...floor.notes].join("\n       ")}`);
