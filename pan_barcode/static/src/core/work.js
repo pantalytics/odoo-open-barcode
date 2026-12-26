@@ -9,6 +9,12 @@ export function newUid() {
     return [last, ...random].map((part) => part.toString(36)).join("-");
 }
 
+/** Numbers go up, also when the clock of the device was set back while scans waited. */
+export function goOnFrom(uid) {
+    last = Math.max(last, timeOf(uid));
+}
+export const timeOf = (uid) => parseInt(uid.split("-")[0], 36);
+
 export const ok = (message, more = {}) => ({ ok: true, message, ...more });
 export const wrong = (message, more = {}) => ({ ok: false, message, ...more });
 

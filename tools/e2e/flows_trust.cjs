@@ -339,8 +339,13 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         await enter(id);
         const got = await booked({id}, {[x.id]: 1});
         await page.waitForTimeout(3500);
+        const twice = await w.booked({id});
+        // And without coming back.
+        await scan(page, (await w.product("Sloe")).barcode);
+        await page.goBack();
+        const all = await until(async () => Object.values(await w.booked({id})), [1, 1]);
         await page.unroute("**/pan.barcode/find");
-        return same([got, await w.booked({id})], [true, {[x.id]: 1}]);
+        return same([got, twice, all], [true, {[x.id]: 1}, true]);
     });
     await check("T16", "Start Again asks when a colleague counted there too", async () => {
         const place = await shelf("Trust 16");

@@ -1,10 +1,11 @@
 import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/rpc";
+import { goOnFrom, timeOf } from "./work";
 
 const WAITS = [1000, 2000, 5000, 10000];
 const ATONCE = 25;
 
 const keyOf = ({ model, id }) => `${model},${id}`;
-const time = (entry) => parseInt(entry.op.uid.split("-")[0], 36);
+const time = (entry) => timeOf(entry.op.uid);
 
 /**
  * The scans that are not booked yet. Each is written on the device before anything else happens and
@@ -54,6 +55,7 @@ export class ScanQueue {
             }
         }
         this.entries.sort((one, two) => time(one) - time(two));
+        this.entries.slice(-1).forEach((entry) => goOnFrom(entry.op.uid));
         this.problems.sort((one, two) => time(one) - time(two));
         this.others = [...others].map(([name, count]) => ({ name, count })).filter((other) => other.count);
     }

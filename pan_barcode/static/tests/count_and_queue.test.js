@@ -128,6 +128,19 @@ describe("the queue", () => {
         expect(new ScanQueue({ storage, prefix: "other.", user: 5, send: lost }).entries).toEqual([]);
     });
 
+    test("after a reload the numbers go on, also when the clock was set back", async () => {
+        const storage = new Memory();
+        const lost = () => Promise.reject(new ConnectionLostError("/"));
+        const later = `${(Date.now() + 3600000).toString(36)}-a-b-c`;
+        const entry = { ...doc(1, "one"), user: 5, op: { uid: later, name: "add" } };
+        storage.setItem(`q.${later}`, JSON.stringify(entry));
+        const queue = new ScanQueue({ storage, prefix: "q.", user: 5, send: lost });
+        await queue.push(doc(1, "one"), ops("undo"));
+        clearTimeout(queue.timer);
+        const again = new ScanQueue({ storage, prefix: "q.", user: 5, send: lost });
+        expect(again.entries.map(({ op }) => op.name)).toEqual(["add", "undo"]);
+    });
+
     test("a refused scan stays until somebody read it", async () => {
         const storage = new Memory();
         const send = async ({ id }, scans) => ({ results: scans.map((op) => ({ uid: op.uid, ok: false, message: "No" })) });

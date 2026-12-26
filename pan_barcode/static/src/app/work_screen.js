@@ -16,8 +16,7 @@ import { Row } from "./row";
 
 const LOOK = 5000; // how often to look what others did
 const LONG = 120000; // validating three hundred lines takes a while
-
-const LEFT = "left"; // a code that this screen did not handle, because it was closed
+const LEFT = "left"; // a code that needs somebody, while nobody looks at its screen any more
 
 const isLost = (error) => error instanceof ConnectionLostError || error instanceof ConnectionAbortedError;
 
@@ -49,7 +48,8 @@ export class WorkScreen extends Component {
         this.chain = Promise.resolve();
         this.last = { uids: [], at: 0 }; // what the big line is about
         this.codes = []; // scanned and not handled yet
-        this.closed = false; // somebody went to another screen: nothing is done here any more
+        this.left = []; // those that wait for the next screen
+        this.closed = false; // somebody went to another screen
         onWillStart(() => this.load());
         onMounted(() => {
             this.stop = [
@@ -64,6 +64,10 @@ export class WorkScreen extends Component {
             this.stop.forEach((stop) => stop());
             browser.clearInterval(this.poll);
             this.saveScreen();
+            const { closing } = this.barcode;
+            const [key, chain] = [`${this.props.model},${this.props.id}`, this.chain];
+            closing.set(key, chain);
+            chain.then(() => closing.get(key) === chain && closing.delete(key));
         });
     }
 
@@ -80,7 +84,8 @@ export class WorkScreen extends Component {
     async load() {
         const { model, id } = this.props;
         this.state.failed = "";
-        const { queue } = this.barcode;
+        const { queue, closing } = this.barcode;
+        await closing.get(`${model},${id}`);
         if (queue.of(model, id).length) {
             await Promise.race([queue.sent(model, id), new Promise((done) => browser.setTimeout(done, 3000))]);
         }
@@ -232,9 +237,7 @@ export class WorkScreen extends Component {
         this.state.waiting++;
         this.chain = this.chain.then(async () => {
             try {
-                if (!this.closed) {
-                    await todo();
-                }
+                await todo();
             } catch (error) {
                 this.say("wrong", error.message);
                 throw error;
@@ -249,8 +252,8 @@ export class WorkScreen extends Component {
     }
 
     /**
-     * On the device before anything else: handling it can take a question to the server. When somebody leaves
-     * before it is answered, the code stays there for the screen that opens this document next.
+     * On the device before anything else: handling it can take a question to the server. Somebody who leaves in
+     * the meantime scanned it all the same; when it needs an answer, it waits for who opens this document next.
      */
     onScan(code) {
         const scan = { code };
@@ -261,18 +264,20 @@ export class WorkScreen extends Component {
             try {
                 left = (await this.handle(code)) === LEFT;
             } finally {
-                if (!left) {
-                    this.codes = this.codes.filter((other) => other !== scan);
-                    this.closed || this.saveCodes();
+                this.codes = this.codes.filter((other) => other !== scan);
+                if (left) {
+                    this.left.push(scan);
                 }
+                this.saveCodes();
             }
         });
     }
 
     saveCodes() {
         const { model, id } = this.props;
-        if (this.codes.length) {
-            this.barcode.memory.write("codes", model, id, this.codes.map((scan) => scan.code));
+        const codes = [...this.left, ...this.codes].map((scan) => scan.code);
+        if (codes.length) {
+            this.barcode.memory.write("codes", model, id, codes);
         } else {
             this.barcode.memory.forget("codes", model, id);
         }
@@ -280,7 +285,7 @@ export class WorkScreen extends Component {
 
     press(name) {
         this.state.menu = false;
-        return this.enqueue(() => this.command(name));
+        return this.enqueue(() => this.closed || this.command(name));
     }
 
     async handle(code) {
@@ -293,7 +298,7 @@ export class WorkScreen extends Component {
         }
         const scan = await lookUp(code, this.work.records, this.parser, this.work.waiting?.product, (codes) => this.find(codes));
         if (this.closed) {
-            return LEFT;
+            return this.handleClosed(scan);
         }
         if (state.question || state.choose) {
             if (scan.command === "yes" && state.question) {
@@ -322,6 +327,21 @@ export class WorkScreen extends Component {
             }
         }
         return this.show(this.work.scan(scan));
+    }
+
+    /** Nobody sees this screen any more: a scan that is fine is booked, a button is too late. */
+    handleClosed(scan) {
+        if (scan.command) {
+            return;
+        }
+        if (this.left.length || scan.offline || this.state.question || this.state.choose || this.state.keypad || this.state.busy) {
+            return LEFT;
+        }
+        const result = this.work.scan(scan);
+        if (!result.ok || result.ask || result.choices || result.choose || result.open) {
+            return LEFT;
+        }
+        this.show(result);
     }
 
     async find(codes) {

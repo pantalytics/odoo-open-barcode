@@ -73,7 +73,9 @@ export const panBarcodeService = {
         if (queue.entries.length) {
             queue.flush();
         }
+        const closing = new Map(); // per document: what a closed screen still has to handle
         return {
+            closing,
             /** Waits while the page goes away. */
             stay: () => leaving,
             bus,
