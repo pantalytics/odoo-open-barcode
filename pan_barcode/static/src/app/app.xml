@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pan_barcode.App">
+        <div class="o_pan_barcode d-flex flex-column h-100 bg-view">
+            <Home t-if="screen.screen === 'home'"/>
+            <Transfers t-elif="screen.screen === 'type'" typeId="screen.id"/>
+            <WorkScreen t-else="" model="screen.model" id="screen.id"/>
+        </div>
+    </t>
+
+    <t t-name="pan_barcode.TransferCard">
+        <button type="button" class="o_pan_card btn btn-light border text-start w-100" t-att-data-id="props.transfer.id" t-on-click="props.onClick">
+            <span class="d-flex justify-content-between align-items-center gap-2">
+                <strong class="fs-4 text-truncate" t-out="props.transfer.name"/>
+                <span class="badge flex-shrink-0" t-att-class="props.transfer.state === 'assigned' ? 'text-bg-success' : 'text-bg-secondary'" t-out="props.transfer.state_name"/>
+            </span>
+            <span class="d-block text-truncate" t-if="props.transfer.partner or props.transfer.origin">
+                <t t-out="props.transfer.partner"/>
+                <span class="text-muted ms-2" t-out="props.transfer.origin"/>
+            </span>
+            <span class="d-flex justify-content-between text-muted">
+                <span><t t-out="props.transfer.date"/><t t-if="props.transfer.user">, <t t-out="props.transfer.user"/></t></span>
+                <span>
+                    <span t-if="props.transfer.started" class="badge text-bg-warning me-2">In Progress</span>
+                    <t t-out="props.transfer.lines"/> <i class="fa fa-cubes" title="Products"/>
+                </span>
+            </span>
+        </button>
+    </t>
+
+    <!-- What did not get through, on every screen: nobody may miss it. -->
+    <t t-name="pan_barcode.QueueStatus">
+        <div t-if="state.offline or state.error" class="o_pan_offline text-bg-warning px-3 py-2 d-flex justify-content-between align-items-center gap-2">
+            <span>
+                <i class="fa fa-chain-broken me-2"/>
+                <t t-if="state.offline">Not connected.</t>
+                <t t-else="" t-out="state.error"/>
+                <strong class="ms-1" t-if="state.waiting"><t t-out="state.waiting"/> scans kept on this device</strong>
+            </span>
+            <button type="button" class="btn btn-light" t-on-click="() => this.barcode.queue.flush()">Try Again</button>
+        </div>
+        <div t-if="state.problems.length" class="o_pan_problems text-bg-danger px-3 py-2" t-foreach="state.problems" t-as="problem" t-key="problem.op.uid">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <span>
+                    <strong>Not booked</strong> <span class="ms-1" t-out="problem.name"/>
+                    <span class="d-block" t-out="problem.problem.message"/>
+                </span>
+                <button type="button" class="btn btn-light flex-shrink-0" t-on-click="() => this.barcode.queue.dismiss(problem)">OK</button>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="pan_barcode.Message">
+        <div class="o_pan_message px-3 py-2 fs-4 fw-bold" role="status" aria-live="assertive" t-att-class="{
+            'text-bg-success': props.message.type === 'ok',
+            'text-bg-danger': props.message.type === 'wrong',
+            'text-bg-light': !props.message.type,
+        }" t-att-data-count="props.message.count" t-att-data-waiting="props.waiting or 0">
+            <i t-if="props.message.type" class="fa me-2" t-att-class="props.message.type === 'ok' ? 'fa-check' : 'fa-exclamation-triangle'"/>
+            <t t-out="props.message.text"/>
+        </div>
+    </t>
+</templates>

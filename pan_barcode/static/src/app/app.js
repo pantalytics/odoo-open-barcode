@@ -1,0 +1,44 @@
+import { Component, onMounted, onWillUnmount } from "@odoo/owl";
+import { registry } from "@web/core/registry";
+import { standardActionServiceProps } from "@web/webclient/actions/action_service";
+import { useService } from "@web/core/utils/hooks";
+import { Home } from "./home";
+import { Transfers } from "./transfers";
+import { WorkScreen } from "./work_screen";
+
+/** Which screen, from its name in the address: a reload and the back button of a phone keep working. */
+export function readScreen(name) {
+    const [, model, id] = /^([a-z._]+)-(\d+)$/.exec(name || "") || [];
+    if (model === "type") {
+        return { screen: "type", id: Number(id) };
+    }
+    return model ? { screen: "work", model, id: Number(id) } : { screen: "home" };
+}
+
+export class BarcodeApp extends Component {
+    static template = "pan_barcode.App";
+    static components = { Home, Transfers, WorkScreen };
+    static props = { ...standardActionServiceProps };
+    static path = "barcode";
+    static target = "fullscreen";
+
+    setup() {
+        const barcode = useService("pan_barcode");
+        const name = this.props.action.params?.screen;
+        this.screen = readScreen(name);
+        barcode.wait();
+        // The barcode service writes a scanner's keys into a button that has the focus: a space in a
+        // code, or Enter, would press it.
+        const letGo = (ev) => ev.target.closest?.(".o_pan_barcode button") && document.activeElement?.blur?.();
+        onMounted(() => {
+            document.addEventListener("click", letGo);
+            this.timer = setTimeout(() => name && this.props.updateActionState?.({ screen: name }));
+        });
+        onWillUnmount(() => {
+            clearTimeout(this.timer);
+            document.removeEventListener("click", letGo);
+        });
+    }
+}
+
+registry.category("actions").add("pan_barcode.app", BarcodeApp);

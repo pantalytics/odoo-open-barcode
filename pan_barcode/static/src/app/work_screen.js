@@ -1,0 +1,613 @@
+import { Component, onMounted, onWillStart, onWillUnmount, useState } from "@odoo/owl";
+import { BarcodeParser } from "@barcodes/js/barcode_parser";
+import { browser } from "@web/core/browser/browser";
+import { _t } from "@web/core/l10n/translation";
+import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/rpc";
+import { useService } from "@web/core/utils/hooks";
+import { lookUp } from "../core/meaning";
+import { Count } from "../core/count";
+import { buildRows } from "../core/rows";
+import { Transfer } from "../core/transfer";
+import { callServer } from "./barcode_service";
+import { Camera } from "./camera";
+import { Numpad } from "./numpad";
+import { Message, QueueStatus, TransferCard } from "./parts";
+import { Row } from "./row";
+
+const LOOK = 5000; // how often to look what others did
+const LONG = 120000; // validating three hundred lines takes a while
+
+const isLost = (error) => error instanceof ConnectionLostError || error instanceof ConnectionAbortedError;
+
+/** One document: a transfer, a batch or a location that is counted. */
+export class WorkScreen extends Component {
+    static template = "pan_barcode.WorkScreen";
+    static components = { Camera, Message, Numpad, QueueStatus, Row, TransferCard };
+    static props = { model: String, id: Number };
+
+    setup() {
+        this.barcode = useService("pan_barcode");
+        this.action = useService("action");
+        this.state = useState({
+            ready: false,
+            failed: "",
+            message: { type: "", text: _t("Scan a product"), count: 0 },
+            question: null,
+            keypad: null,
+            menu: false,
+            camera: false,
+            busy: "",
+            waiting: 0,
+            finished: null,
+            choose: null,
+            version: 0,
+        });
+        this.rows = [];
+        this.byKey = new Map();
+        this.chain = Promise.resolve();
+        this.memory = `pan_barcode.screen.${this.props.model}.${this.props.id}`;
+        this.remember = () => this.saveScreen();
+        onWillStart(() => this.load());
+        onMounted(() => {
+            this.stop = [
+                this.barcode.take((code) => this.onScan(code)),
+                this.barcode.queue.listen(this.props.model, this.props.id, (answer) => this.onAnswer(answer)),
+            ];
+            this.poll = browser.setInterval(() => this.lookAround(), LOOK);
+            window.addEventListener("pagehide", this.remember);
+            document.addEventListener("visibilitychange", this.remember);
+        });
+        onWillUnmount(() => {
+            this.stop.forEach((stop) => stop());
+            browser.clearInterval(this.poll);
+            window.removeEventListener("pagehide", this.remember);
+            document.removeEventListener("visibilitychange", this.remember);
+            this.saveScreen();
+        });
+    }
+
+    get counting() {
+        return this.props.model === "stock.location";
+    }
+
+    get work() {
+        return this._work;
+    }
+
+    // -- the document --------------------------------------------------------------------------
+
+    async load() {
+        const { model, id } = this.props;
+        this.state.failed = "";
+        if (this.barcode.queue.of(model, id).length) {
+            await Promise.race([this.barcode.queue.flush(), new Promise((done) => browser.setTimeout(done, 3000))]);
+        }
+        let payload;
+        try {
+            payload = await callServer("open_document", [model, id], LONG);
+        } catch (error) {
+            this.state.failed = isLost(error) ? _t("Not connected.") : error.data?.message || error.message;
+            return;
+        }
+        if (payload.refused) {
+            this.state.failed = payload.message;
+            return;
+        }
+        this._work = this.counting ? new Count(payload) : new Transfer(payload);
+        this.parser = new BarcodeParser({ nomenclature: payload.settings.nomenclature });
+        this.restoreScreen();
+        this.work.pending = this.barcode.queue.of(model, id).map((entry) => entry.op);
+        this.work.load(payload);
+        this.state.ready = true;
+        if (!payload.document.open) {
+            this.say("", payload.document.state_name);
+        }
+        this.draw();
+    }
+
+    /** What was scanned but has no place yet survives a reload of the page. */
+    saveScreen() {
+        if (!this.work || this.state.finished) {
+            return browser.sessionStorage.removeItem(this.memory);
+        }
+        const { recent, here, there, current, lotName, waiting, inPackage, undoable } = this.work;
+        const kept = { recent, here, there, current, lotName, waiting, inPackage, undoable, allowed: [...this.work.allowed] };
+        try {
+            browser.sessionStorage.setItem(this.memory, JSON.stringify(kept));
+        } catch {
+            // No room: the document itself is safe, only the last place is forgotten.
+        }
+    }
+
+    restoreScreen() {
+        const kept = JSON.parse(browser.sessionStorage.getItem(this.memory) || "null");
+        if (kept && this.work.document.open && (!kept.current || this.work.product(kept.current))) {
+            const { allowed, ...values } = kept;
+            Object.assign(this.work, Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)));
+            this.work.allowed = new Set(allowed);
+        }
+    }
+
+    draw() {
+        this.rows = buildRows(this.work, this.byKey);
+        this.byKey = new Map(this.rows.map((row) => [row.key, row]));
+        this.state.version++;
+    }
+
+    onAnswer(answer) {
+        if (!this.work) {
+            return;
+        }
+        const refused = this.work.confirm(answer);
+        if (refused.length) {
+            this.say("wrong", refused[0].message);
+        }
+        this.draw();
+    }
+
+    async lookAround() {
+        const { queue } = this.barcode;
+        if (!this.state.ready || this.state.busy || queue.entries.length || document.hidden || this.looking || !this.work.document.open) {
+            return;
+        }
+        this.looking = true;
+        const saves = queue.saves;
+        try {
+            const payload = await callServer("check", [this.props.model, this.props.id, this.work.sig]);
+            // An answer from before our own scan says less than we know.
+            if (!payload || saves !== queue.saves || queue.entries.length || this.state.busy) {
+                return;
+            }
+            if (payload.refused) {
+                this.state.failed = payload.message;
+                this.state.ready = false;
+                return;
+            }
+            const wasOpen = this.work.document.open;
+            this.work.load(payload);
+            if (wasOpen && !payload.document.open) {
+                this.say("wrong", _t("Somebody else finished this: %s", payload.document.state_name));
+            }
+            this.draw();
+        } catch {
+            // The next scan tells when there is no connection.
+        } finally {
+            this.looking = false;
+        }
+    }
+
+    // -- scans ---------------------------------------------------------------------------------
+
+    say(type, text, sound = type) {
+        this.state.message = { type, text, count: this.state.message.count + 1 };
+        if (sound) {
+            this.barcode.sound.play(sound);
+        }
+    }
+
+    /**
+     * Scans and buttons are handled one after the other, in the order they were made: Validate, pressed
+     * while a lot number is still looked up, comes after that lot.
+     */
+    enqueue(todo) {
+        this.state.waiting++;
+        this.chain = this.chain.then(async () => {
+            try {
+                await todo();
+            } catch (error) {
+                this.say("wrong", error.message);
+                throw error;
+            } finally {
+                this.state.waiting--;
+            }
+        });
+        const done = this.chain;
+        // One that fails is reported, and does not hold up the next.
+        this.chain = this.chain.catch(() => {});
+        return done;
+    }
+
+    onScan(code) {
+        return this.enqueue(() => this.handle(code));
+    }
+
+    press(name) {
+        this.state.menu = false;
+        return this.enqueue(() => this.command(name));
+    }
+
+    async handle(code) {
+        const { state } = this;
+        if (!state.ready) {
+            return this.say("wrong", state.failed || _t("One moment"));
+        }
+        if (state.finished) {
+            return this.scanAfter(code);
+        }
+        const scan = await lookUp(code, this.work.records, this.parser, this.work.waiting?.product, (codes) => this.find(codes));
+        if (state.question || state.choose) {
+            if (scan.command === "yes" && state.question) {
+                return state.question.yes();
+            }
+            if (scan.command === "no") {
+                return this.closeQuestion();
+            }
+            return this.say("wrong", _t("Not counted. Answer the question first."));
+        }
+        if (state.busy) {
+            return this.say("wrong", _t("Not counted. One moment."));
+        }
+        if (state.keypad) {
+            return this.say("wrong", _t("Not counted. Finish the quantity first."));
+        }
+        state.menu = false;
+        if (scan.command) {
+            return this.command(scan.command);
+        }
+        if (scan.offline) {
+            // A lot number that nobody knows yet needs no server when the product waits for one.
+            const lot = this.work.waiting && !this.counting && this.work.settings.type.create_lots;
+            if (!lot) {
+                return this.say("wrong", _t("Not connected, and %s is not on this document. Scan it again later.", code));
+            }
+        }
+        return this.show(this.work.scan(scan));
+    }
+
+    async find(codes) {
+        const answer = await callServer("find", [this.props.model, this.props.id, codes], 8000);
+        if (answer.refused) {
+            throw new Error(answer.message);
+        }
+        this.work.records.add(answer);
+    }
+
+    /** Tell what a scan did, send it, or ask. */
+    show(result) {
+        if (result.ask) {
+            this.state.question = {
+                lines: result.ask,
+                yes: () => {
+                    this.state.question = null;
+                    this.show(result.answer());
+                },
+            };
+            this.say("wrong", result.message, "ask");
+        } else if (result.choose) {
+            this.state.choose = result.choose;
+            this.say("ok", result.message, "ask");
+        } else if (!result.ok) {
+            this.say("wrong", result.message);
+        } else {
+            this.say("ok", result.message, result.complete ? "done" : result.hold ? "ask" : "ok");
+        }
+        if (result.ops?.length) {
+            const { model, id } = this.props;
+            this.barcode.queue.push(model, id, this.work.document.name, result.ops, () => this.work.sig);
+        }
+        if (result.open) {
+            this.barcode.open(`${result.open.model}-${result.open.id}`, { stackPosition: "replaceCurrentAction" });
+        }
+        this.draw();
+    }
+
+    closeQuestion() {
+        this.state.question = null;
+        this.state.choose = null;
+        this.say("", _t("Nothing changed"));
+    }
+
+    command(name) {
+        switch (name) {
+            case "validate":
+                return this.validate();
+            case "pack":
+                return this.counting ? this.say("wrong", _t("Not for a count")) : this.show(this.work.pack());
+            case "undo":
+                return this.show(this.work.undo());
+            case "print":
+                return this.print();
+            case "cancel":
+                return this.counting ? this.say("wrong", _t("Not for a count")) : this.askCancel();
+            case "next":
+            case "previous":
+                return this.move(name === "next" ? 1 : -1);
+            case "close":
+            case "home":
+                return this.back();
+            case "yes":
+            case "no":
+                return this.say("wrong", _t("There is no question"));
+            case "return":
+                return this.say("wrong", _t("Validate the transfer first"));
+        }
+    }
+
+    async scanAfter(code) {
+        const actions = { OBTPRIN: () => this.print(), OBTRETU: () => this.makeReturn(), OBTHOME: () => this.back(), OCDDISC: () => this.back() };
+        if (actions[code]) {
+            return actions[code]();
+        }
+        const found = await callServer("scan", [[code]]).catch(() => null);
+        if (found?.kind === "document") {
+            this.barcode.sound.play("ok");
+            return this.barcode.open(`${found.model}-${found.id}`);
+        }
+        return this.say("wrong", _t("This is done. Scan the next transfer."));
+    }
+
+    // -- by hand -------------------------------------------------------------------------------
+
+    get current() {
+        const { work } = this;
+        const row = this.rows.find((other) => other.product === work.current);
+        if (!row) {
+            return null;
+        }
+        const rows = this.rows.filter((other) => other.product === work.current);
+        const sum = (name) => work.round(rows.reduce((total, other) => total + other[name], 0));
+        return {
+            ...row,
+            done: sum("done"),
+            asked: sum("asked"),
+            waiting: work.waiting?.product === work.current ? work.waiting : null,
+            lot: work.lotName,
+            image: work.product(work.current).image ? `/web/image/product.product/${work.current}/image_128` : "",
+        };
+    }
+
+    get place() {
+        const { work } = this;
+        const name = (id) => work.records.name("locations", id);
+        if (this.counting) {
+            return work.inPackage ? _t("In %s", work.records.name("packages", work.inPackage)) : "";
+        }
+        return [work.here && _t("From %s", name(work.here)), work.there && _t("To %s", name(work.there))].filter(Boolean).join(" · ");
+    }
+
+    get progress() {
+        const planned = this.rows.filter((row) => row.asked);
+        return { done: planned.filter((row) => row.done >= row.asked).length, all: planned.length };
+    }
+
+    move(by) {
+        const products = [...new Set(this.rows.map((row) => row.product))];
+        const at = products.indexOf(this.work.current);
+        const next = products[(at + by + products.length) % products.length];
+        if (next) {
+            this.select(next, false);
+        }
+    }
+
+    select(product, keypad = true) {
+        if (!this.work.document.open || this.state.busy || this.state.question) {
+            return;
+        }
+        if (this.work.current !== product) {
+            this.work.current = product;
+            this.work.lotName = "";
+            this.work.waiting = null;
+        }
+        this.draw();
+        if (keypad) {
+            this.openKeypad(product);
+        }
+    }
+
+    openKeypad(product) {
+        const { settings } = this.work;
+        if (settings.type.typing === false) {
+            return this.say("", this.work.product(product).name);
+        }
+        const target = this.work.target(product);
+        if (this.work.isTracked(this.work.product(product)) && !target?.lot_name && !this.work.lotName) {
+            this.work.waiting = { product, qty: 1, uom: this.work.product(product).uom };
+            this.draw();
+            return this.say("", _t("Scan the lot or serial number of %s", this.work.product(product).name));
+        }
+        const lot = target?.lot_name ? ` ${target.lot_name}` : "";
+        this.state.keypad = { product, name: this.work.product(product).name + lot, ...this.work.typed(product) };
+    }
+
+    typed(qty) {
+        const { product } = this.state.keypad;
+        this.state.keypad = null;
+        this.show(this.work.setQuantity(product, qty));
+    }
+
+    choosePackage(type) {
+        this.state.choose = null;
+        this.show(this.work.pack({ type }));
+    }
+
+    back() {
+        return this.barcode.open("home", { clearBreadcrumbs: true });
+    }
+
+    // -- the end -------------------------------------------------------------------------------
+
+    /** Everything scanned is booked first; without a connection nothing is validated. */
+    async booked() {
+        const { queue } = this.barcode;
+        await queue.flush();
+        const { model, id } = this.props;
+        if (queue.of(model, id).length) {
+            this.say("wrong", _t("Not connected. Your scans are safe; validate when there is a connection."));
+            return false;
+        }
+        if (queue.problems.some((entry) => entry.model === model && entry.id === id)) {
+            this.say("wrong", _t("Some scans were not booked. Read them first."));
+            return false;
+        }
+        return true;
+    }
+
+    async validate(answers = {}) {
+        if (this.state.busy || !this.state.ready || this.state.finished) {
+            return;
+        }
+        if (!this.work.document.open) {
+            return this.say("wrong", _t("%s is already done or cancelled.", this.work.document.name));
+        }
+        if (this.work.waiting) {
+            return this.say("wrong", _t("Scan the lot or serial number first"));
+        }
+        this.state.busy = _t("Validating…");
+        let answer;
+        try {
+            if (!(await this.booked())) {
+                return;
+            }
+            const { model, id } = this.props;
+            const call = this.counting ? ["apply_count", [id, answers]] : ["validate", [model, id, answers]];
+            answer = await callServer(...call, LONG);
+        } catch (error) {
+            const text = isLost(error) ? _t("No answer. Press again: it is never done twice.") : error.data?.message || error.message;
+            return this.say("wrong", text);
+        } finally {
+            this.state.busy = "";
+        }
+        if (answer.ask) {
+            return this.askAnswer(answer, answers);
+        }
+        if (answer.refused) {
+            return this.say("wrong", answer.message);
+        }
+        if (answer.again) {
+            this.say("", _t("Count these again"));
+            return this.reload();
+        }
+        if (answer.action) {
+            // Another question of Odoo itself, or its labels to print.
+            await this.action.doAction(answer.action, { onClose: () => this.reload() });
+        }
+        if (answer.done) {
+            this.finish(answer);
+        } else if (!answer.action) {
+            await this.reload();
+        }
+    }
+
+    finish(answer) {
+        this.state.finished = { next: answer.next || [], count: answer.count };
+        this.say("ok", answer.closed ? _t("%s was already done", this.work.document.name) : _t("%s is done", this.work.document.name), "done");
+        browser.sessionStorage.removeItem(this.memory);
+    }
+
+    askAnswer(answer, answers) {
+        const ask = (title, lines, choices) => {
+            this.state.question = { title, lines, choices, yes: () => choices[0].pick() };
+            this.say("wrong", title, "ask");
+        };
+        const choice = (label, more) => ({
+            label,
+            pick: () => {
+                this.state.question = null;
+                return this.validate({ ...answers, ...more });
+            },
+        });
+        switch (answer.ask) {
+            case "all":
+                return ask(_t("Nothing was scanned. Take everything as asked?"), [], [choice(_t("Take Everything"), { all: true })]);
+            case "backorder":
+                return ask(
+                    _t("Not everything was scanned"),
+                    answer.missing.map((item) => `${item.name}: ${item.qty} ${item.uom}`),
+                    [choice(_t("Create Backorder"), { backorder: true }), choice(_t("No Backorder"), { backorder: false })]
+                );
+            case "rest":
+                return ask(_t("These were not counted"), answer.names, [
+                    choice(_t("Leave as they are"), { rest: "keep" }),
+                    choice(_t("Set to 0"), { rest: "zero" }),
+                ]);
+            case "moved":
+                return ask(_t("These moved after they were counted"), answer.names, [
+                    choice(_t("Count Again"), { moved: "again" }),
+                    choice(_t("Keep my Count"), { moved: "keep" }),
+                ]);
+        }
+    }
+
+    async reload() {
+        try {
+            const payload = await callServer("open_document", [this.props.model, this.props.id], LONG);
+            if (payload.refused) {
+                return this.say("wrong", payload.message);
+            }
+            this.work.load(payload);
+            this.draw();
+            if (!payload.document.open && !this.state.finished) {
+                this.finish({});
+            }
+        } catch {
+            this.say("wrong", _t("Not connected. Try again."));
+        }
+    }
+
+    askCancel() {
+        this.state.menu = false;
+        this.state.question = {
+            title: _t("Cancel %s?", this.work.document.name),
+            lines: [],
+            choices: [{ label: _t("Cancel the Transfer"), pick: () => this.cancel() }],
+            yes: () => this.cancel(),
+        };
+        this.say("wrong", _t("Cancel %s?", this.work.document.name), "ask");
+    }
+
+    async cancel() {
+        this.state.question = null;
+        await this.call("cancel", [this.props.model, this.props.id], () => this.back());
+    }
+
+    async clearCount() {
+        this.state.menu = false;
+        await this.call("clear_count", [this.props.id], (payload) => {
+            Object.assign(this.work, { undoable: [], current: null, lotName: "", waiting: null });
+            this.work.load(payload);
+            this.draw();
+            this.say("ok", _t("Start counting"));
+        });
+    }
+
+    async print() {
+        this.state.menu = false;
+        if (this.counting) {
+            return this.say("wrong", _t("Not for a count"));
+        }
+        if (this.state.finished || (await this.booked())) {
+            await this.call("print_document", [this.props.model, this.props.id], (action) => this.action.doAction(action));
+        }
+    }
+
+    async makeReturn() {
+        this.state.menu = false;
+        await this.call("make_return", [this.props.id], ({ model, id }) => this.barcode.open(`${model}-${id}`));
+    }
+
+    async call(method, args, then) {
+        if (this.state.busy) {
+            return;
+        }
+        this.state.busy = _t("One moment");
+        try {
+            const answer = await callServer(method, args, LONG);
+            this.state.busy = "";
+            return answer?.refused ? this.say("wrong", answer.message) : await then(answer);
+        } catch (error) {
+            this.say("wrong", isLost(error) ? _t("Not connected. Try again.") : error.data?.message || error.message);
+        } finally {
+            this.state.busy = "";
+        }
+    }
+
+    openTransfer({ model, id }) {
+        return this.barcode.open(`${model}-${id}`);
+    }
+
+    openForm() {
+        const { model, id } = this.props;
+        this.barcode.stopWaiting();
+        return this.action.doAction({ type: "ir.actions.act_window", res_model: model, res_id: id, views: [[false, "form"]] });
+    }
+}

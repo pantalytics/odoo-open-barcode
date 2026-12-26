@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="command_sheet">
+        <t t-call="web.html_container">
+            <t t-call="web.basic_layout">
+                <div class="page">
+                    <h2 class="text-center mb-4">Barcode Commands</h2>
+                    <t t-set="commands" t-value="[
+                        ('OBTVALI', env._('Validate')), ('OBTPACK', env._('Put in Pack')),
+                        ('OBTUNDO', env._('Undo')), ('OBTPRIN', env._('Print')),
+                        ('OCDNEXT', env._('Next Product')), ('OCDPREV', env._('Previous Product')),
+                        ('OBTYESS', env._('Yes')), ('OBTNOOO', env._('No')),
+                        ('OCDDISC', env._('Close the Transfer')), ('OBTCANC', env._('Cancel the Transfer')),
+                        ('OBTRETU', env._('Return')), ('OBTHOME', env._('Barcode Home'))]"/>
+                    <table class="table table-bordered text-center">
+                        <tr t-foreach="range(0, len(commands), 2)" t-as="row" style="page-break-inside: avoid;">
+                            <td t-foreach="commands[row:row + 2]" t-as="command" class="w-50 py-4">
+                                <h4 t-out="command[1]"/>
+                                <div t-out="command[0]" t-options="{'widget': 'barcode', 'width': 600, 'height': 100, 'img_style': 'width:280px;height:60px'}"/>
+                                <small t-out="command[0]"/>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <record id="action_command_sheet" model="ir.actions.report">
+        <field name="name">Barcode Commands</field>
+        <field name="model">res.company</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">pan_barcode.command_sheet</field>
+    </record>
+</odoo>

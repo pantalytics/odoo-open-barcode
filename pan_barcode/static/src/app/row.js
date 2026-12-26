@@ -1,0 +1,17 @@
+import { Component } from "@odoo/owl";
+
+/** One product in the list. Drawn again only when its row changed. */
+export class Row extends Component {
+    static template = "pan_barcode.Row";
+    static props = { row: Object, current: Boolean, onClick: Function };
+
+    onClick() {
+        this.props.onClick(this.props.row.product);
+    }
+
+    get details() {
+        return this.props.row.details.filter(
+            (line) => line.lot || line.result || line.dest || line.package || line.owner || line.user
+        );
+    }
+}

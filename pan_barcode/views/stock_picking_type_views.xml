@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_type_form" model="ir.ui.view">
+        <field name="name">stock.picking.type.form.pan.barcode</field>
+        <field name="model">stock.picking.type</field>
+        <field name="inherit_id" ref="stock.view_picking_type_form"/>
+        <field name="arch" type="xml">
+            <page name="hardware" position="before">
+                <page name="pan_barcode" string="Barcode App" invisible="code not in ['incoming', 'outgoing', 'internal']">
+                    <group>
+                        <group string="Scanning">
+                            <field name="pan_barcode_source" widget="radio" options="{'horizontal': true}" groups="stock.group_stock_multi_locations" invisible="code == 'incoming'"/>
+                            <field name="pan_barcode_destination" widget="radio" options="{'horizontal': true}" groups="stock.group_stock_multi_locations" invisible="code == 'outgoing'"/>
+                            <field name="pan_barcode_pack" widget="radio" options="{'horizontal': true}" groups="stock.group_tracking_lot"/>
+                            <field name="pan_barcode_typing"/>
+                            <field name="pan_barcode_all"/>
+                        </group>
+                        <group string="Exceptions">
+                            <field name="pan_barcode_over" widget="radio" options="{'horizontal': true}"/>
+                            <field name="pan_barcode_extra" widget="radio" options="{'horizontal': true}"/>
+                            <field name="pan_barcode_lot" widget="radio" options="{'horizontal': true}" groups="stock.group_production_lot" invisible="code == 'incoming'"/>
+                        </group>
+                    </group>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

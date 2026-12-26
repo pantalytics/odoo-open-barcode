@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pan_barcode.Camera">
+        <div t-if="supported" class="o_pan_camera position-relative bg-black">
+            <BarcodeVideoScanner facingMode="'environment'" onResult.bind="onResult" onError="(error) => props.onError(error.message)" delayBetweenScan="300"/>
+            <button type="button" class="btn btn-light position-absolute top-0 end-0 m-2" t-on-click="props.close" aria-label="Close Camera"><i class="fa fa-times"/></button>
+        </div>
+    </t>
+</templates>
