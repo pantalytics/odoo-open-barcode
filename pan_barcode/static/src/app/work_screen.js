@@ -45,6 +45,7 @@ export class WorkScreen extends Component {
         this.rows = [];
         this.byKey = new Map();
         this.chain = Promise.resolve();
+        this.last = { uids: [], at: 0 }; // what the big line is about
         this.codes = []; // scanned and not handled yet
         onWillStart(() => this.load());
         onMounted(() => {
@@ -149,7 +150,13 @@ export class WorkScreen extends Component {
         }
         const refused = this.work.confirm(answer);
         if (refused.length) {
-            this.say("wrong", _t("Not booked: %s", refused[0].message));
+            // It is in a red bar of its own. The big line is for the scan that was made a moment ago, if that is another.
+            const { uids, at } = this.last;
+            if (Date.now() - at > 1000 || refused.some(({ op }) => uids.includes(op.uid))) {
+                this.say("wrong", _t("Not booked: %s", refused[0].message));
+            } else {
+                this.barcode.sound.play("wrong");
+            }
             this.saveScreen();
         }
         this.draw();
@@ -325,6 +332,7 @@ export class WorkScreen extends Component {
         } else {
             this.say("ok", result.message, result.complete ? "done" : result.hold ? "ask" : "ok");
         }
+        this.last = { uids: (result.ops || []).map((op) => op.uid), at: Date.now() };
         if (result.ops?.length) {
             const { name, company } = this.work.document;
             this.barcode.queue.push({ ...this.props, name, company }, result.ops);

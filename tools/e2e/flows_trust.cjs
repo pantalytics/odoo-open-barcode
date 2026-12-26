@@ -278,6 +278,25 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         const got = await booked({id}, {[x.id]: 3, [x.id + 1]: 5});
         return same([shown, next.startsWith(`${x.name}: 3 Units`), got], [["2", "5"], true, true]);
     });
+    await check("T21", "a scan is refused a moment after the next one: both are on the screen", async () => {
+        const [x, y] = [await w.product("Lime"), await w.product("Kiwi")];
+        await open(await w.transfer("in", [[x, 5], [y, 5]]));
+        let refuse;
+        const first = new Promise((done) => (refuse = done));
+        await page.route(SAVE, async (route) => {
+            const {id: call, params} = route.request().postDataJSON();
+            const results = params.args[2].map(({uid}) => ({uid, ok: false, code: "gone", message: "No more Lime."}));
+            refuse(() => route.fulfill({json: {jsonrpc: "2.0", id: call, result: {results}}}));
+        }, {times: 1});
+        await scanned(page, x.barcode);
+        const answer = await first;
+        const text = await scanned(page, y.barcode);
+        await answer();
+        await page.waitForSelector(".o_pan_problems");
+        const [line, bar] = [await said(page), await page.locator(".o_pan_problems").innerText()];
+        await page.locator(".o_pan_problems button").click();
+        return same([line, line === text, bar.includes("No more Lime.")], [`${y.name}: 1 / 5 Units`, true, true]);
+    });
     await check("T16", "Start Again asks when a colleague counted there too", async () => {
         const place = await shelf("Trust 16");
         const x = await w.product("Cable");
