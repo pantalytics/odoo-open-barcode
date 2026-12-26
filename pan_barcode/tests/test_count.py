@@ -70,9 +70,11 @@ class TestCount(BarcodeCase):
             {"product": self.product.id, "qty": 3},
             {"kind": "set", "product": self.product.id, "qty": 9, "base": 1},
             {"product": self.product.id, "qty": -4},
+            {"kind": "set", "product": self.product.id, "qty": -4, "base": 3},
         )
         self.assertEqual(
-            self._codes(results), ["ok", "serial", "lot", "ok", "changed", "zero"]
+            self._codes(results),
+            ["ok", "serial", "lot", "ok", "changed", "zero", "zero"],
         )
 
     def test_start_again(self):
@@ -81,3 +83,75 @@ class TestCount(BarcodeCase):
         self.app.clear_count(self.shelf_a.id)
         self.assertEqual(self._apply()["refused"], "nothing")
         self.assertEqual(self._on_hand(self.product, self.shelf_a), 5)
+
+    def test_undo_a_count(self):
+        """The first scan taken back is not a count of 0, and a colleague's count stays."""
+        self._put(self.product, 5, self.shelf_a)
+        mine = self._scan(self.shelf_a, {"product": self.product.id})
+        self._undo(self.shelf_a, *mine)
+        self.assertEqual(self._apply()["refused"], "nothing")
+        self._scan(self.shelf_a, {"product": self.product.id, "qty": 4}, user=self.mate)
+        refused = self._scan(self.shelf_a, {"product": self.lotted.id})
+        self._undo(self.shelf_a, *refused)
+        mine = self._scan(self.shelf_a, {"product": self.product.id})
+        self._undo(self.shelf_a, *mine)
+        self._undo(self.shelf_a, *mine)
+        self.assertTrue(self._apply()["done"])
+        self.assertEqual(self._on_hand(self.product, self.shelf_a), 4)
+
+    def test_moved_while_offline(self):
+        """Ten counted without a connection, four of them delivered before the count came in:
+        applying it would silently put those four back."""
+        self._put(self.product, 10, self.shelf_a)
+        self._put(self.product, -4, self.shelf_a)
+        counted = {"product": self.product.id, "expected": 10}
+        self.assertEqual(
+            self._codes(self._scan(self.shelf_a, {**counted, "qty": 9}, counted)),
+            ["ok", "ok"],
+        )
+        self.assertEqual(self._apply()["ask"], "moved")
+        self.assertEqual(self._on_hand(self.product, self.shelf_a), 6)
+        self._apply(moved="keep")
+        self.assertEqual(self._on_hand(self.product, self.shelf_a), 10)
+
+    def test_typed_while_offline(self):
+        self._put(self.product, 10, self.shelf_a)
+        self._put(self.product, -4, self.shelf_a)
+        typed = {"kind": "set", "product": self.product.id, "qty": 10, "base": 0}
+        self._scan(self.shelf_a, {**typed, "expected": 10})
+        self.assertEqual(self._apply()["ask"], "moved")
+
+    def test_serial_somewhere_else(self):
+        """Counted here while Odoo has it on another shelf: asked first, with where it is."""
+        lot = self.env["stock.lot"].create({"name": "S1", "product_id": self.serial.id})
+        self._put(self.serial, 1, self.shelf_b, lot_id=lot)
+        scan = {"product": self.serial.id, "lot_name": "S1"}
+        [refused] = self._scan(self.shelf_a, scan)
+        self.assertEqual(refused["code"], "serial")
+        self.assertIn(self.shelf_b.name, refused["message"])
+        found = self.app.find("stock.location", self.shelf_a.id, ["S1"])
+        self.assertIn(self.shelf_b.name, found["serials"][lot.id])
+        self.assertEqual(
+            self._codes(self._scan(self.shelf_a, {**scan, "yes": ["serial"]})), ["ok"]
+        )
+
+    def test_blind_count_tells_no_quantity(self):
+        self._put(self.product, 5, self.shelf_a)
+        self._put(self.other, 47, self.shelf_a)
+        self._scan(self.shelf_a, {"product": self.product.id})
+        self.assertIn("47", self._apply()["names"][0])
+        self.env.company.pan_barcode_blind = True
+        [name] = self._apply()["names"]
+        self.assertIn(self.other.name, name)
+        self.assertNotIn("47", name)
+
+    def test_start_again_asks_for_a_colleague(self):
+        self._scan(self.shelf_a, {"product": self.product.id}, user=self.mate)
+        self._scan(self.shelf_a, {"product": self.other.id})
+        asked = self.app.clear_count(self.shelf_a.id)
+        self.assertEqual((asked["ask"], len(asked["names"])), ("others", 1))
+        self.assertIn(self.mate.name, asked["names"][0])
+        self.assertEqual(self._apply()["done"], True)
+        self._scan(self.shelf_a, {"product": self.product.id}, user=self.mate)
+        self.app.clear_count(self.shelf_a.id, True)
+        self.assertEqual(self._apply()["refused"], "nothing")

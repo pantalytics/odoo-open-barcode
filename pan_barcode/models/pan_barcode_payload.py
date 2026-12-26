@@ -71,6 +71,8 @@ class PanBarcode(models.AbstractModel):
             payload["stock"] = [self._stock_values(quant) for quant in stock]
         if products is None:
             payload["settings"] = self._settings(document)
+        if counting:
+            payload["serials"] = self._serials(lines.lot_id, document)
         payload["records"] = self._records(
             document,
             products=found,
@@ -150,6 +152,7 @@ class PanBarcode(models.AbstractModel):
                 "planned": False,
                 "code": "count",
                 "location": document.id,
+                "company": document.company_id.id or self.env.company.id,
             }
         picking = document
         states = dict(picking._fields["state"]._description_selection(self.env))
@@ -166,6 +169,7 @@ class PanBarcode(models.AbstractModel):
             "origin": picking.origin or "",
             "location": picking.location_id.id,
             "dest": picking.location_dest_id.id,
+            "company": picking.company_id.id,
         }
 
     @api.model
@@ -308,6 +312,7 @@ class PanBarcode(models.AbstractModel):
         owners=None,
     ):
         products = products if products is not None else self.env["product.product"]
+        packages = self._with_containers(packages)
         with_image = {
             product.id
             for product in products.with_context(bin_size=True)
@@ -340,6 +345,7 @@ class PanBarcode(models.AbstractModel):
                     "id": package.id,
                     "name": package.name,
                     "location": package.location_id.id,
+                    "path": package.parent_path,
                 }
                 for package in packages or []
             ],
@@ -357,6 +363,18 @@ class PanBarcode(models.AbstractModel):
                 {"id": owner.id, "name": owner.display_name} for owner in owners or []
             ],
         }
+
+    @api.model
+    def _with_containers(self, packages):
+        """Also the packages these are in: any label on a pallet can be the one that is scanned."""
+        packages = packages if packages is not None else self.env["stock.package"]
+        paths = {
+            int(package_id)
+            for path in packages.mapped("parent_path")
+            for package_id in (path or "").split("/")
+            if package_id
+        }
+        return packages | self.env["stock.package"].browse(sorted(paths))
 
     @api.model
     def _location_name(self, location, document):
@@ -451,16 +469,18 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _serials(self, lots, document):
-        """Where a serial number is now: it cannot come in a second time."""
-        serials = lots.filtered(lambda lot: lot.product_id.tracking == "serial")
-        quants = self.env["stock.quant"].search(
-            [
-                ("lot_id", "in", serials.ids),
-                ("quantity", ">", 0),
-                ("location_id.usage", "in", ("internal", "transit")),
-            ]
-        )
+        """What is known against a serial number: when counting that Odoo has it somewhere else, on a
+        transfer that it is in stock, so it cannot come in a second time."""
+        if document._name == "stock.location":
+            return {
+                lot: _(
+                    "%(serial)s is in %(location)s.",
+                    serial=self.env["stock.lot"].browse(lot).name,
+                    location=place,
+                )
+                for lot, place in self._elsewhere(lots, document).items()
+            }
         return {
-            quant.lot_id.id: _("%s is already in stock.", quant.lot_id.name)
-            for quant in quants
+            lot: _("%s is already in stock.", self.env["stock.lot"].browse(lot).name)
+            for lot in self._elsewhere(lots, self.env["stock.location"])
         }

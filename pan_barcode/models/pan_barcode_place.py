@@ -1,10 +1,9 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo import _, api, models
-from odoo.tools import float_compare
 
 from .pan_barcode import Refused
-from .pan_barcode_save import SAME
+from .pan_barcode_book import SAME
 
 
 class PanBarcode(models.AbstractModel):
@@ -13,20 +12,25 @@ class PanBarcode(models.AbstractModel):
     _inherit = "pan.barcode"
 
     @api.model
-    def _chosen(self, document, scan):
-        """The scanned pieces a location or package is for: exactly those the device names, split
-        off when a line has more, because the rest can be a colleague's."""
-        chosen = self.env["stock.move.line"]
-        digits = self.env["decimal.precision"].precision_get("Product Unit")
-        for item in scan.get("items") or []:
-            piece, left = self._piece(document, item), float(item.get("qty") or 0)
-            for line in self._matching(document, piece) - chosen:
-                if float_compare(left, 0, precision_digits=digits) <= 0:
-                    break
-                part = min(left, line.quantity)
-                chosen |= self._split(line, part, digits)
-                left -= part
-            if float_compare(left, 0, precision_digits=digits) > 0:
+    def _chosen(self, document, scans, skip=lambda values: False):
+        """The lines that are exactly what these scans booked, split off when a line has more,
+        because the rest can be a colleague's. By scan and place in its `booked`: the lines."""
+        groups, chosen = {}, self.env["stock.move.line"]
+        for scan in scans:
+            for at, values in enumerate(scan.booked or []):
+                if skip(values):
+                    continue
+                piece = self._from_values(values)
+                group = groups.setdefault(
+                    (self._key(piece), values["uom"]), [piece, 0, []]
+                )
+                group[1] += values["qty"]
+                group[2].append((scan, at))
+        found = {}
+        for piece, qty, refs in groups.values():
+            uom = piece["product_uom_id"]
+            portions, missing = self._portions(document, piece, uom, qty, chosen)
+            if missing:
                 raise Refused(
                     "changed",
                     _(
@@ -34,26 +38,29 @@ class PanBarcode(models.AbstractModel):
                         piece["product_id"].display_name,
                     ),
                 )
+            lines = self.env["stock.move.line"]
+            for line, part in portions:
+                lines |= self._split(line, part)
+            chosen |= lines
+            found |= dict.fromkeys(refs, lines)
         if not chosen:
             raise Refused("empty", _("Nothing was scanned to put there."))
-        return chosen
+        return chosen, found
 
     @api.model
-    def _split(self, line, qty, digits):
-        if float_compare(qty, line.quantity, precision_digits=digits) >= 0:
+    def _split(self, line, qty):
+        if line.product_uom_id.compare(qty, line.quantity) >= 0:
             return line
-        vals = {
-            name: line[name].id
-            if isinstance(line[name], models.BaseModel)
-            else line[name]
-            for name in SAME
-        }
+        vals = {name: line[name].id for name in (*SAME, "product_id", "product_uom_id")}
         line.quantity -= qty
         return self.env["stock.move.line"].create(
             {
                 **vals,
+                "lot_id": line.lot_id.id,
+                "lot_name": line.lot_name,
                 "quantity": qty,
                 "picked": True,
+                "pan_barcode_placed": line.pan_barcode_placed,
                 "move_id": line.move_id.id,
                 "picking_id": line.picking_id.id,
             }
@@ -63,34 +70,87 @@ class PanBarcode(models.AbstractModel):
     def _join(self, lines):
         """Two lines that became the same are one again."""
         for line in lines:
-            piece = {name: line[name] for name in SAME}
+            piece = {
+                name: line[name] for name in (*SAME, "product_id", "lot_id", "lot_name")
+            }
             twin = (line.move_id.move_line_ids - line).filtered(
-                lambda other: other.picked and self._same(other, piece)
+                lambda other: (
+                    other.picked
+                    and other.product_uom_id == line.product_uom_id
+                    and other.pan_barcode_placed == line.pan_barcode_placed
+                    and self._same(other, piece)
+                )
             )[:1]
-            if twin and twin.exists():
+            if twin:
                 qty = line.quantity
                 line.unlink()
                 twin.quantity += qty
 
     @api.model
+    def _follow(self, document, change, scans=None):
+        """Keep with every scan where its pieces are now. `change` gives the new values of a piece,
+        or nothing. Returns the new pieces of this user's scans, by number."""
+        if scans is None:
+            scans = (
+                self.env["pan.barcode.scan"]
+                .sudo()
+                .search(
+                    [("res_model", "=", document._name), ("res_id", "=", document.id)]
+                )
+            )
+        moved = {}
+        for scan in scans:
+            booked = [
+                {**values, **(change(scan, at, values) or {})}
+                for at, values in enumerate(scan.booked or [])
+            ]
+            if booked != (scan.booked or []):
+                scan.booked = booked
+                if scan.user_id == self.env.user:
+                    moved[scan.uid] = booked
+        return moved
+
+    @api.model
     def _place(self, document, scan):
         dest = self._readable("stock.location", scan.get("dest"))
         self._check_destination(document, dest)
-        lines = self._chosen(document, scan)
+        lines, found = self._chosen(document, self._scans(document, scan))
         # A package goes to one place, with everything in it.
-        if packages := lines.result_package_id:
-            lines |= self._open_moves(document).move_line_ids.filtered(
-                lambda line: line.picked and line.result_package_id in packages
+        packages = lines.result_package_id.outermost_package_id
+        taken = self._open_moves(document).move_line_ids.filtered("picked")
+        inside = self.env["stock.package"]
+        if packages:
+            for package in packages - taken.package_id.outermost_package_id:
+                self._check_place(package, dest)
+            whole = taken.filtered(
+                lambda line: line.result_package_id.outermost_package_id in packages
             )
+            inside = whole.result_package_id
+            lines |= whole
         products = lines.product_id
         lines.write({"location_dest_id": dest.id, "pan_barcode_placed": True})
+        moved = self._follow(
+            document,
+            lambda scan, at, values: (
+                {"dest": dest.id}
+                if (scan, at) in found or values["result"] in inside.ids
+                else None
+            ),
+        )
         self._join(lines)
-        return products
+        return products, [], moved
+
+    @api.model
+    def _check_place(self, package, dest):
+        """A package that stands somewhere stays there: nothing of it goes to another place."""
+        place = package.location_id
+        if place.usage in ("internal", "transit") and place != dest:
+            self._is_elsewhere(package, place)
 
     @api.model
     def _pack(self, document, scan):
         """Put scanned pieces in a package, with Odoo's own Put in Pack: one package per transfer."""
-        lines = self._chosen(document, scan)
+        lines, found = self._to_pack(document, scan)
         if len(lines.location_dest_id) > 1:
             raise Refused(
                 "location",
@@ -100,33 +160,115 @@ class PanBarcode(models.AbstractModel):
             )
         products, name = lines.product_id, (scan.get("name") or "").strip()
         package = self._package(document, scan, name)
+        if (package or name) and len(lines.picking_id) > 1:
+            raise Refused(
+                "package",
+                _(
+                    "These are for different transfers. Put each in a package of its own."
+                ),
+            )
         package_type = self._readable("stock.package.type", scan.get("type"))
-        picking_type = self._picking_type(document)
-        if (
-            not package
-            and not package_type
-            and not name
-            and picking_type.set_package_type
+        if not (package or package_type or name) and (
+            self._picking_type(document).set_package_type
         ):
             raise Refused("package_type", _("Choose a package type."))
+        home = self._home_of(document, package)
+        if home and home != lines.location_dest_id:
+            if any(lines.mapped("pan_barcode_placed")):
+                self._is_elsewhere(package, home)
+            lines.location_dest_id = home
+        places = {}
         for picking in lines.picking_id:
             own = lines.filtered(lambda line: line.picking_id == picking)
-            places = {
-                line.id: line.location_dest_id
-                for line in own
-                if line.pan_barcode_placed
-            }
+            place = own[:1].location_dest_id
             own.action_put_in_pack(
                 package_id=package.id,
                 package_type_id=package_type.id,
                 package_name=name if not package else False,
             )
-            # Odoo's put away may choose another place for the package than the one that was scanned.
-            for line in own:
-                if line.id in places and line.location_dest_id != places[line.id]:
-                    line.location_dest_id = places[line.id]
+            # Odoo's put away may choose another place than the one that was scanned.
+            if not home and not any(own.mapped("pan_barcode_placed")):
+                place = own[:1].location_dest_id
+            own.location_dest_id = place
+            places[picking.id] = {"result": own.result_package_id.id, "dest": place.id}
+        if package:
+            self._keep_containers(package)
+        moved = self._follow(
+            document,
+            lambda scan, at, values: (
+                places.get(values["picking"])
+                if ((scan, at) in found if found else not values["result"])
+                else None
+            ),
+        )
         self._join(lines)
-        return products
+        return products, [], moved
+
+    @api.model
+    def _to_pack(self, document, scan):
+        """The pieces of the scans it names. Or everything that is loose (`loose`: per product what
+        the screen showed), when nothing new was scanned."""
+        if scan.get("loose") is None:
+            return self._chosen(
+                document,
+                self._scans(document, scan),
+                skip=lambda values: values["result"],
+            )
+        lines = self._open_moves(document).move_line_ids.filtered(
+            lambda line: line.picked and line.quantity and not line.result_package_id
+        )
+        seen = {int(product): qty for product, qty in scan["loose"].items()}
+        for product in lines.product_id | self.env["product.product"].browse(seen):
+            now = sum(
+                lines.filtered(lambda line: line.product_id == product).mapped(
+                    "quantity_product_uom"
+                )
+            )
+            if product.uom_id.compare(now, seen.get(product.id, 0)):
+                raise Refused(
+                    "changed",
+                    _(
+                        "Somebody else changed %s. Look again before you pack.",
+                        product.display_name,
+                    ),
+                )
+        if not lines:
+            raise Refused("empty", _("Nothing was scanned to put there."))
+        return lines, {}
+
+    @api.model
+    def _home_of(self, document, package):
+        """Where a package goes or is already: what is added goes there too."""
+        outer = package.outermost_package_id
+        inside = self._open_moves(document).move_line_ids.filtered(
+            lambda line: (
+                line.picked
+                and package
+                and line.result_package_id.outermost_package_id == outer
+            )
+        )
+        if inside:
+            return inside[:1].location_dest_id
+        place = package.location_id
+        return place if place.usage in ("internal", "transit") else place.browse()
+
+    @api.model
+    def _is_elsewhere(self, package, place):
+        raise Refused(
+            "package",
+            _(
+                "%(package)s is in %(location)s.",
+                package=package.name,
+                location=place.display_name,
+            ),
+        )
+
+    @api.model
+    def _keep_containers(self, package):
+        """A package in another one stays in it: Odoo takes it out when it is on a transfer."""
+        while package.parent_package_id and not package.package_dest_id:
+            package.package_dest_id = package.parent_package_id
+            package = package.parent_package_id
 
     @api.model
     def _package(self, document, scan, name):
@@ -143,19 +285,14 @@ class PanBarcode(models.AbstractModel):
             place.usage in ("internal", "transit")
             and self._within(place, self._destination(document))
         ):
-            raise Refused(
-                "package",
-                _(
-                    "%(package)s is in %(location)s.",
-                    package=package.name,
-                    location=package.location_id.display_name,
-                ),
-            )
+            self._is_elsewhere(package, place)
         return package
+
+    # -- whole packages ------------------------------------------------------------------------
 
     @api.model
     def _take_package(self, document, scan):
-        """A whole package: everything in it, and it stays whole."""
+        """A whole package: everything in it, packages in it included, and it stays whole."""
         package = self._readable("stock.package", scan.get("package"))
         source = self._source(document)
         quants = self.env["stock.quant"].search(
@@ -163,21 +300,17 @@ class PanBarcode(models.AbstractModel):
         )
         if not quants:
             raise Refused("package", _("%s is empty.", package.name))
-        if any(not self._within(quant.location_id, source) for quant in quants):
-            raise Refused(
-                "package",
-                _(
-                    "%(package)s is in %(location)s.",
-                    package=package.name,
-                    location=quants[:1].location_id.display_name,
-                ),
-            )
+        for quant in quants:
+            if not self._within(quant.location_id, source):
+                self._is_elsewhere(package, quant.location_id)
         if self._open_moves(document).move_line_ids.filtered(
             lambda line: line.picked and line.package_id in quants.package_id
         ):
             raise Refused("package", _("%s was already scanned.", package.name))
+        self._check_contents(document, package, quants, scan)
+        booked = []
         for quant in quants:
-            self._add(
+            booked += self._add(
                 document,
                 {
                     "product": quant.product_id.id,
@@ -187,10 +320,40 @@ class PanBarcode(models.AbstractModel):
                     "result": quant.package_id.id,
                     "location": quant.location_id.id,
                     "dest": scan.get("dest"),
+                    "placed": scan.get("placed"),
                     "owner": quant.owner_id.id,
                     "picking": scan.get("picking"),
-                    "extra": scan.get("extra"),
-                    "over": scan.get("over"),
+                    "yes": scan.get("yes"),
                 },
+            )[1]
+        for inner in (
+            self.env["stock.package"].search([("id", "child_of", package.ids)])
+            - package
+        ):
+            inner.package_dest_id = inner.parent_package_id
+        return quants.product_id, booked, {}
+
+    @api.model
+    def _check_contents(self, document, package, quants, scan):
+        """The device says how much it saw in it (`seen`, per product)."""
+        seen = scan.get("seen")
+        if seen is None:
+            return
+        known = self.env["product.product"].browse(int(product) for product in seen)
+        for product in quants.product_id | known.exists():
+            there = sum(
+                quants.filtered(lambda quant: quant.product_id == product).mapped(
+                    "quantity"
+                )
             )
-        return quants.product_id
+            if product.uom_id.compare(there, seen.get(str(product.id)) or 0):
+                raise Refused(
+                    "changed",
+                    _(
+                        "%(package)s has %(there)s %(unit)s of %(product)s now. Scan it again.",
+                        package=package.name,
+                        there=f"{there:g}",
+                        unit=product.uom_id.name,
+                        product=product.display_name,
+                    ),
+                )

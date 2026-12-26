@@ -16,8 +16,53 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _apply_count(self, location, kind, scan):
+        if kind == "undo":
+            return self._undo_count(location, scan)
         if kind not in ("add", "set"):
             raise UserError(_("Unknown scan."))
+        piece = self._counted_piece(location, scan)
+        product, lot, uom = (
+            piece["product_id"],
+            piece["lot_id"],
+            piece["product_uom_id"],
+        )
+        base = self._to_base(uom, float(scan.get("qty") or 0), product)
+        quant = self._quant(location, piece)
+        self._check_counted(piece, location, base, scan)
+        now = quant.inventory_quantity if quant.inventory_quantity_set else 0
+        # What the worker had on the screen when they counted: goods that came or went since then
+        # are not in the count.
+        expected = scan.get("expected")
+        expected = quant.quantity if expected is None else float(expected)
+        if kind == "set":
+            self._check_before(product, now, scan)
+            total = base
+        else:
+            total = now + base
+            if quant.inventory_quantity_set and product.uom_id.compare(
+                quant.inventory_quantity - quant.inventory_diff_quantity, expected
+            ):
+                raise Refused(
+                    "outdated",
+                    _(
+                        "Somebody moved %s after you counted it. Count it again.",
+                        product.display_name,
+                    ),
+                )
+        if product.tracking == "serial" and product.uom_id.compare(total, 1) > 0:
+            raise Refused("serial", _("%s was already scanned.", lot.name))
+        self._write_count(quant, location, piece, total, expected)
+        booked = {
+            "product": product.id,
+            "lot_name": lot.name or "",
+            "package": piece["package_id"].id,
+            "owner": piece["owner_id"].id,
+            "qty": base,
+        }
+        return product, [booked] if kind == "add" else [], {}
+
+    @api.model
+    def _counted_piece(self, location, scan):
         product = self._readable("product.product", scan.get("product"))
         if not product.is_storable:
             raise Refused(
@@ -29,106 +74,138 @@ class PanBarcode(models.AbstractModel):
             )
         lot, lot_name = self._lot(location, product, scan, False)
         package = self._readable("stock.package", scan.get("package"))
-        owner = self._readable("res.partner", scan.get("owner"))
         if product.tracking != "none" and not lot and not lot_name:
             raise Refused(
                 "lot", _("Scan the lot or serial number of %s.", product.display_name)
             )
         if package.location_id and package.location_id != location:
-            raise Refused(
-                "package",
-                _(
-                    "%(package)s is in %(location)s.",
-                    package=package.name,
-                    location=package.location_id.display_name,
-                ),
-            )
+            self._is_elsewhere(package, package.location_id)
         if lot_name:
             company = location.company_id or self.env.company
             lot = self.env["stock.lot"].create(
                 {"name": lot_name, "product_id": product.id, "company_id": company.id}
             )
-        base = self._to_base(
-            self._uom(product, scan.get("uom")), float(scan.get("qty") or 0), product
-        )
-        quant = self._quant(location, product, lot, package, owner)
-        now = quant.inventory_quantity if quant.inventory_quantity_set else 0
-        if quant.is_outdated and kind == "add" and base > 0:
-            raise Refused(
-                "outdated",
-                _(
-                    "Somebody moved %s after you counted it. Count it again.",
-                    product.display_name,
-                ),
-            )
-        self._write_count(
-            quant,
-            location,
-            product,
-            lot,
-            package,
-            owner,
-            self._counted(product, lot, kind, scan, now, base),
-        )
-        return product
+        return {
+            "product_id": product,
+            "lot_id": lot,
+            "package_id": package,
+            "owner_id": self._readable("res.partner", scan.get("owner")),
+            "product_uom_id": self._uom(product, scan.get("uom")),
+        }
 
     @api.model
-    def _counted(self, product, lot, kind, scan, now, base):
-        """The new count, checked."""
-        if kind == "set":
-            digits = self.env["decimal.precision"].precision_get("Product Unit")
-            if float_compare(
-                now, float(scan.get("base") or 0), precision_digits=digits
-            ):
+    def _check_counted(self, piece, location, base, scan):
+        product, lot = piece["product_id"], piece["lot_id"]
+        if product.uom_id.compare(base, 0) < 0:
+            raise Refused("zero", _("A quantity cannot be negative."))
+        if product.uom_id.is_zero(base) and scan.get("kind") == "add":
+            raise Refused("zero", _("A quantity of 0 was not booked."))
+        if base and "serial" not in (scan.get("yes") or []):
+            if place := self._elsewhere(lot, location).get(lot.id):
                 raise Refused(
-                    "changed",
+                    "serial",
                     _(
-                        "Somebody else counted %(product)s: %(now)s. Your quantity was not saved.",
-                        product=product.display_name,
-                        now=f"{now:g}",
+                        "%(serial)s is in %(location)s.",
+                        serial=lot.name,
+                        location=place,
                     ),
                 )
-            total = base
-        else:
-            total = now + base
-        if product.uom_id.compare(total, 0) < 0:
-            raise Refused("zero", _("A quantity cannot be negative."))
-        if product.tracking == "serial" and product.uom_id.compare(total, 1) > 0:
-            raise Refused("serial", _("%s was already scanned.", lot.name))
-        return total
 
     @api.model
-    def _quant(self, location, product, lot, package, owner):
+    def _elsewhere(self, lots, location):
+        """Serial numbers that Odoo has in another place than this one: {lot: place}."""
+        serials = lots.filtered(lambda lot: lot.product_id.tracking == "serial")
+        quants = self.env["stock.quant"].search(
+            [
+                ("lot_id", "in", serials.ids),
+                ("quantity", ">", 0),
+                ("location_id", "!=", location.id),
+                ("location_id.usage", "in", ("internal", "transit")),
+            ]
+        )
+        return {quant.lot_id.id: quant.location_id.display_name for quant in quants}
+
+    @api.model
+    def _check_before(self, product, now, scan):
+        digits = self.env["decimal.precision"].precision_get("Product Unit")
+        if float_compare(now, float(scan.get("base") or 0), precision_digits=digits):
+            raise Refused(
+                "changed",
+                _(
+                    "Somebody else counted %(product)s: %(now)s. Your quantity was not saved.",
+                    product=product.display_name,
+                    now=f"{now:g}",
+                ),
+            )
+
+    @api.model
+    def _undo_count(self, location, scan):
+        """Take back what these scans counted. Nothing left is not a count of 0."""
+        products, moved = self.env["product.product"], {}
+        for earlier in self._scans(location, scan):
+            for values in earlier.booked or []:
+                piece = self._counted_piece(location, values)
+                product, quant = piece["product_id"], self._quant(location, piece)
+                now = quant.inventory_quantity if quant.inventory_quantity_set else 0
+                total = product.uom_id.round(now - values["qty"])
+                if total < 0:
+                    raise Refused(
+                        "changed",
+                        _(
+                            "There is less of %s on the line than you take off.",
+                            product.display_name,
+                        ),
+                    )
+                if total:
+                    basis = quant.inventory_quantity - quant.inventory_diff_quantity
+                    self._write_count(quant, location, piece, total, basis)
+                else:
+                    quant.with_context(
+                        inventory_mode=True
+                    ).action_clear_inventory_quantity()
+                products |= product
+            earlier.booked = []
+            moved[earlier.uid] = []
+        return products, [], moved
+
+    @api.model
+    def _quant(self, location, piece):
+        lot = piece["lot_id"]
         return (
             self.env["stock.quant"]
             ._gather(
-                product,
+                piece["product_id"],
                 location,
                 lot_id=lot,
-                package_id=package,
-                owner_id=owner,
+                package_id=piece["package_id"],
+                owner_id=piece["owner_id"],
                 strict=True,
             )
             .filtered(lambda quant: quant.lot_id == lot)[:1]
         )
 
     @api.model
-    def _write_count(self, quant, location, product, lot, package, owner, qty):
+    def _write_count(self, quant, location, piece, qty, expected):
+        """The count, against what was there when it was counted. When that is not what Odoo has now,
+        the quant is outdated in Odoo's own terms, and that is asked before anything is applied."""
         if quant:
-            quant.with_context(inventory_mode=True).write(
-                {"inventory_quantity": qty, "user_id": self.env.uid}
+            quant = quant.with_context(inventory_mode=True)
+            quant.write({"inventory_quantity": qty, "user_id": self.env.uid})
+        else:
+            names = ("product_id", "lot_id", "package_id", "owner_id")
+            quant = (
+                self.env["stock.quant"]
+                .with_context(inventory_mode=True)
+                .create(
+                    {
+                        **{name: piece[name].id for name in names},
+                        "location_id": location.id,
+                        "inventory_quantity": qty,
+                    }
+                )
             )
-            return
-        self.env["stock.quant"].with_context(inventory_mode=True).create(
-            {
-                "product_id": product.id,
-                "location_id": location.id,
-                "lot_id": lot.id,
-                "package_id": package.id,
-                "owner_id": owner.id,
-                "inventory_quantity": qty,
-            }
-        )
+        if piece["product_id"].uom_id.compare(quant.quantity, expected):
+            quant.inventory_diff_quantity = qty - expected
 
     # -- applying ------------------------------------------------------------------------------
 
@@ -168,20 +245,17 @@ class PanBarcode(models.AbstractModel):
         if rest and answers["rest"] == "zero":
             rest.write({"inventory_quantity": 0, "user_id": self.env.uid})
             counted |= rest
-        if outdated:
-            wizard = self.env["stock.inventory.conflict"].create(
-                {
-                    "quant_ids": [(6, 0, counted.ids)],
-                    "quant_to_fix_ids": [(6, 0, outdated.ids)],
-                }
-            )
-            wizard.action_keep_counted_quantity()
-        else:
-            counted.action_apply_inventory()
+        # Odoo's own Keep Counted Quantity. Its wizard is only for managers, applying is not.
+        for quant in outdated:
+            quant.inventory_diff_quantity = quant.inventory_quantity - quant.quantity
+        counted.invalidate_recordset(["is_outdated"])
+        counted.action_apply_inventory()
         return {"done": True, "count": len(counted)}
 
     @api.model
     def _names(self, quants):
+        """Products to ask about. In a blind count the quantity that Odoo expects stays hidden."""
+        blind = self.env.company.pan_barcode_blind
         return [
             " ".join(
                 filter(
@@ -189,7 +263,9 @@ class PanBarcode(models.AbstractModel):
                     [
                         quant.product_id.display_name,
                         quant.lot_id.name,
-                        f"({quant.quantity:g} {quant.product_id.uom_id.name})",
+                        ""
+                        if blind
+                        else f"({quant.quantity:g} {quant.product_id.uom_id.name})",
                     ],
                 )
             )
@@ -197,8 +273,9 @@ class PanBarcode(models.AbstractModel):
         ]
 
     @api.model
-    def clear_count(self, res_id):
-        """Start over: forget what was counted here."""
+    def clear_count(self, res_id, sure=False):
+        """Start over: forget what was counted here. What a colleague counted only when that was
+        asked (`sure`)."""
         self._check_user()
         try:
             location = self._document("stock.location", res_id, lock=True)
@@ -209,5 +286,16 @@ class PanBarcode(models.AbstractModel):
             .filtered("inventory_quantity_set")
             .with_context(inventory_mode=True)
         )
+        others = quants.filtered(lambda quant: quant.user_id != self.env.user)
+        if others and not sure:
+            return {
+                "ask": "others",
+                "names": [
+                    f"{quant.user_id.name or ''}: {quant.product_id.display_name}"
+                    for quant in others[:20]
+                ],
+            }
         quants.action_clear_inventory_quantity()
+        for scan in self.env["pan.barcode.scan"]._own(location):
+            scan.booked = []
         return self._payload(location)

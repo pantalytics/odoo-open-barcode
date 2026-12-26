@@ -84,7 +84,7 @@ class TestRights(BarcodeCase):
             {**good, "dest": scrap.id},
             {**good, "location": self.shelf_a.id},
             {**good, "product": 999999999},
-            {"kind": "place", "dest": scrap.id, "items": [good]},
+            {"kind": "place", "dest": scrap.id, "of": []},
             {"kind": "unlink", **good},
         )
         self.assertEqual(

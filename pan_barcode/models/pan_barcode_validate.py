@@ -74,6 +74,7 @@ class PanBarcode(models.AbstractModel):
                 )
             picked = lines
         self._check_complete(document, picked, picking_type, answers)
+        self._check_serials(document, picked)
         result = self._press_validate(document)
         if (
             isinstance(result, dict)
@@ -113,6 +114,29 @@ class PanBarcode(models.AbstractModel):
                     ", ".join(loose.product_id.mapped("display_name")[:5]),
                 ),
             )
+
+    @api.model
+    def _check_serials(self, document, picked):
+        """A serial number comes in once, also when it was scanned on two receipts at a time."""
+        coming = picked.filtered(
+            lambda line: (
+                line.product_id.tracking == "serial"
+                and line.location_id.usage not in ("internal", "transit")
+                and line.location_dest_id.usage in ("internal", "transit")
+            )
+        )
+        lots = coming.lot_id
+        for line in coming - coming.filtered("lot_id"):
+            if line.lot_name:
+                company = document.company_id or self.env.company
+                lots |= self._find_lots([line.lot_name], company).filtered(
+                    lambda lot, line=line: lot.product_id == line.product_id
+                )
+        # A receipt that is validated at the same moment waits here, and then sees this one.
+        for lot in lots.sorted("id"):
+            self._lock(lot)
+        if known := self._serials(lots, document):
+            raise Refused("serial", "\n".join(known.values()))
 
     @api.model
     def _missing(self, document):

@@ -119,11 +119,15 @@ class TestBooking(BarcodeCase):
         self._put(self.product, 5, self.shelf_a)
         picking = self._transfer("outgoing", (self.product, 3))
         piece = {"product": self.product.id, "location": self.shelf_a.id}
-        self._scan(picking, {**piece, "qty": 3}, {**piece, "qty": -1})
+        _first, last = self._scan(picking, {**piece, "qty": 2}, piece)
+        self._undo(picking, last)
         self.assertEqual((self._picked(picking), self._waiting(picking)), (2, 1))
         self.assertEqual(self._on_hand(self.product, self.shelf_a), 2)
+        # Taken back once, also when it is asked twice.
+        self._undo(picking, last)
+        self.assertEqual(self._picked(picking), 2)
         self.assertEqual(
-            self._codes(self._scan(picking, {**piece, "qty": -9})), ["changed"]
+            self._codes(self._scan(picking, {**piece, "qty": -1})), ["zero"]
         )
 
     def test_typing_over_somebody_else(self):
@@ -202,19 +206,12 @@ class TestBooking(BarcodeCase):
             ["unit"],
         )
 
-    def test_place_only_what_the_device_names(self):
-        """Two people on one receipt: my location is for my pieces, not for a colleague's."""
+    def test_place_only_what_was_scanned(self):
+        """Two people on one receipt: my location is for my scans, not for a colleague's."""
         picking = self._transfer("incoming", (self.product, 10))
-        self._scan(picking, {"product": self.product.id, "qty": 5})
-        item = {"product": self.product.id, "qty": 2}
-        self.assertEqual(
-            self._codes(
-                self._scan(
-                    picking, {"kind": "place", "dest": self.shelf_a.id, "items": [item]}
-                )
-            ),
-            ["ok"],
-        )
+        mine = self._scan(picking, {"product": self.product.id, "qty": 2})
+        self._scan(picking, {"product": self.product.id, "qty": 3}, user=self.mate)
+        self.assertEqual(self._codes(self._place(picking, self.shelf_a, *mine)), ["ok"])
         self.app.validate(picking._name, picking.id, {"backorder": False})
         self.assertEqual(self._on_hand(self.product, self.shelf_a), 2)
         self.assertEqual(self._on_hand(self.product), 5)
@@ -228,25 +225,9 @@ class TestBooking(BarcodeCase):
             }
         )
         picking = self._transfer("incoming", (self.product, 2))
-        self._scan(
-            picking,
-            {
-                "product": self.product.id,
-                "qty": 2,
-                "dest": self.shelf_a.id,
-                "placed": True,
-            },
-        )
-        self._scan(
-            picking,
-            {
-                "kind": "pack",
-                "name": "PUT",
-                "items": [
-                    {"product": self.product.id, "qty": 2, "dest": self.shelf_a.id}
-                ],
-            },
-        )
+        placed = {"dest": self.shelf_a.id, "placed": True}
+        mine = self._scan(picking, {"product": self.product.id, "qty": 2, **placed})
+        self._scan(picking, {"kind": "pack", "name": "PUT", "of": self._uids(mine)})
         self.app.validate(picking._name, picking.id)
         package = self.env["stock.package"].search([("name", "=", "PUT")])
         self.assertEqual(
@@ -288,7 +269,7 @@ class TestBooking(BarcodeCase):
             self._codes(self._scan(picking, {"product": self.product.id, "qty": 2})),
             ["over"],
         )
-        self._scan(picking, {"product": self.product.id, "qty": 2, "over": True})
+        self._scan(picking, {"product": self.product.id, "qty": 2, "yes": ["over"]})
         self.assertTrue(self.app.validate(picking._name, picking.id)["done"])
         self.assertEqual(self._on_hand(self.product), 6)
 

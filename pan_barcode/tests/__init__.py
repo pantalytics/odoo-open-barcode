@@ -2,3 +2,4 @@ from . import test_booking
 from . import test_count
 from . import test_js
 from . import test_rights
+from . import test_scans

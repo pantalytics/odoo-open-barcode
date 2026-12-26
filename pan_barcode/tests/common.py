@@ -40,6 +40,7 @@ class BarcodeCase(TransactionCase):
         cls.user = new_test_user(
             cls.env, login="picker", groups="stock.group_stock_user"
         )
+        cls.mate = new_test_user(cls.env, login="mate", groups="stock.group_stock_user")
         cls.app = cls.env["pan.barcode"].with_user(cls.user)
 
     @classmethod
@@ -65,8 +66,9 @@ class BarcodeCase(TransactionCase):
         picking = cls.env["stock.picking"].create(
             {"picking_type_id": kind.id, "move_ids": moves, **ends}
         )
-        picking.action_confirm()
-        picking.action_assign()
+        if lines:
+            picking.action_confirm()
+            picking.action_assign()
         return picking
 
     @classmethod
@@ -75,10 +77,21 @@ class BarcodeCase(TransactionCase):
             product, location or cls.stock, qty, **more
         )
 
-    def _scan(self, document, *scans):
-        """Send scans; the answers, without their number."""
+    def _scan(self, document, *scans, user=None):
+        """Send scans; the answers."""
         ops = [{"uid": uuid4().hex, "kind": "add", "qty": 1, **scan} for scan in scans]
-        return self.app.save(document._name, document.id, ops)["results"]
+        app = self.app.with_user(user) if user else self.app
+        return app.save(document._name, document.id, ops)["results"]
+
+    def _uids(self, results):
+        return [result["uid"] for result in results]
+
+    def _undo(self, document, *results, **more):
+        return self._scan(document, {"kind": "undo", "of": self._uids(results)}, **more)
+
+    def _place(self, document, location, *results, **more):
+        place = {"kind": "place", "dest": location.id, "of": self._uids(results)}
+        return self._scan(document, place, **more)
 
     def _codes(self, results):
         return [result.get("code") or "ok" for result in results]

@@ -48,26 +48,44 @@ class TestBatch(BarcodeCase):
     def test_refused(self):
         """A transfer outside the batch, a product nobody asked for, one package for two customers."""
         outside = self._transfer("outgoing", (self.product, 1))
-        both = [
-            {
-                "product": self.product.id,
-                "qty": 1,
-                "picking": picking.id,
-                "location": self.stock.id,
-            }
-            for picking in (self.one, self.two)
-        ]
         results = self._scan(
             self.batch,
             self._piece(outside),
-            {**self._piece(self.one), "product": self.other.id, "extra": True},
+            {**self._piece(self.one), "product": self.other.id, "yes": ["extra"]},
             self._piece(self.one),
             self._piece(self.two),
-            {"kind": "pack", "name": "BOTH", "items": both},
         )
+        both = {"kind": "pack", "name": "BOTH", "of": self._uids(results)}
+        results += self._scan(self.batch, both)
         self.assertEqual(self._codes(results), ["gone", "extra", "ok", "ok", "package"])
         self.assertEqual(self._picked(outside), 0)
         self.assertFalse(self.env["stock.package"].search([("name", "=", "BOTH")]))
+
+    def test_package_for_two_transfers(self):
+        """A package of 4 for two deliveries of 2 goes to neither as a whole."""
+        package = self.env["stock.package"].create({"name": "FOUR"})
+        self._put(self.product, 4, package_id=package)
+        take = {
+            "kind": "take",
+            "package": package.id,
+            "seen": {str(self.product.id): 4},
+            "yes": ["over"],
+        }
+        results = self._scan(
+            self.batch,
+            {**take, "picking": self.one.id},
+            {**take, "picking": self.two.id},
+        )
+        self.assertEqual(self._codes(results), ["package", "package"])
+        self.assertEqual((self._picked(self.one), self._picked(self.two)), (0, 0))
+
+    def test_a_new_package_for_each_transfer(self):
+        results = self._scan(self.batch, self._piece(self.one), self._piece(self.two))
+        [packed] = self._scan(self.batch, {"kind": "pack", "of": self._uids(results)})
+        packages = {pieces[0]["result"] for pieces in packed["moved"].values()}
+        self.assertEqual(len(packages - {False}), 2)
+        self._undo(self.batch, results[0])
+        self.assertEqual((self._picked(self.one), self._picked(self.two)), (0, 1))
 
     def test_transfer_that_was_not_scanned(self):
         """It is said before, and then stays open, outside the batch."""

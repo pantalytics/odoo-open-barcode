@@ -1,0 +1,295 @@
+# Copyright 2026 Pantalytics B.V.
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from uuid import uuid4
+
+from odoo.exceptions import AccessError
+from odoo.tests import tagged
+
+from .common import BarcodeCase
+
+
+@tagged("post_install", "-at_install")
+class TestScans(BarcodeCase):
+    """What comes after a scan names that scan: undo, location, package."""
+
+    def _package(self, name, parent=None):
+        vals = {"name": name, "parent_package_id": parent and parent.id}
+        return self.env["stock.package"].create(vals)
+
+    def _done(self, picking, **answers):
+        answer = self.app.validate(picking._name, picking.id, answers)
+        self.assertTrue(answer.get("done"), answer)
+
+    def test_undo_of_a_refused_scan(self):
+        """It booked nothing: the piece on the line is a colleague's and stays."""
+        picking = self._transfer("incoming", (self.product, 1))
+        self._scan(picking, {"product": self.product.id}, user=self.mate)
+        mine = self._scan(picking, {"product": self.product.id})
+        self.assertEqual(self._codes(mine), ["over"])
+        self.assertEqual(self._codes(self._undo(picking, *mine)), ["ok"])
+        self.assertEqual(self._picked(picking), 1)
+
+    def test_a_scan_of_a_colleague_is_theirs(self):
+        picking = self._transfer("incoming", (self.product, 5))
+        theirs = self._scan(picking, {"product": self.product.id}, user=self.mate)
+        self._undo(picking, *theirs)
+        self.assertEqual(
+            self._codes(self._place(picking, self.shelf_a, *theirs)), ["empty"]
+        )
+        self.assertEqual(self._picked(picking), 1)
+
+    def test_a_number_counts_once_for_everybody(self):
+        """What waits on a device goes out with the next login, and once more with its own."""
+        picking = self._transfer("incoming", (self.product, 5))
+        scan = {"uid": uuid4().hex, "product": self.product.id}
+        self._scan(picking, scan, user=self.mate)
+        [again] = self._scan(picking, scan)
+        self.assertTrue(again["ok"] and again["again"])
+        self.assertEqual(self._picked(picking), 1)
+        with self.assertRaises(AccessError):
+            self.app.save(
+                picking._name,
+                picking.id,
+                [
+                    {
+                        "uid": uuid4().hex,
+                        "kind": "add",
+                        "product": self.product.id,
+                        "qty": 1,
+                    }
+                ],
+                None,
+                self.mate.id,
+            )
+
+    def test_the_answer_says_what_was_booked(self):
+        picking = self._transfer("incoming", (self.product, 5))
+        [answer] = self._scan(picking, {"product": self.product.id, "qty": 4})
+        self.assertEqual([piece["qty"] for piece in answer["booked"]], [4])
+        self.assertEqual({piece["dest"] for piece in answer["booked"]}, {self.stock.id})
+        [placed] = self._place(picking, self.shelf_a, answer)
+        self.assertEqual(
+            {piece["dest"] for piece in placed["moved"][answer["uid"]]},
+            {self.shelf_a.id},
+        )
+
+    def test_package_and_then_shelf(self):
+        """Products, a package, a shelf: a new package, and one with a name."""
+        for name in ("", "MINE"):
+            picking = self._transfer("incoming", (self.product, 2), (self.other, 1))
+            mine = self._scan(
+                picking,
+                {"product": self.product.id, "qty": 2},
+                {"product": self.other.id},
+            )
+            pack = {"kind": "pack", "name": name, "of": self._uids(mine)}
+            self.assertEqual(self._codes(self._scan(picking, pack)), ["ok"])
+            self.assertEqual(
+                self._codes(self._place(picking, self.shelf_b, *mine)), ["ok"]
+            )
+            self._done(picking)
+            package = picking.move_line_ids.result_package_id
+            self.assertEqual(len(package), 1)
+            self.assertEqual(package.location_id, self.shelf_b)
+
+    def test_undo_after_package_and_shelf(self):
+        picking = self._transfer("incoming", (self.product, 5))
+        first, last = self._scan(picking, *[{"product": self.product.id}] * 2)
+        self._scan(picking, {"kind": "pack", "of": self._uids([first, last])})
+        self._place(picking, self.shelf_b, first, last)
+        self._undo(picking, last)
+        self.assertEqual((self._picked(picking), self._waiting(picking)), (1, 4))
+
+    def test_add_to_a_package_that_stands_somewhere(self):
+        """What goes in a package goes where the package is; and it is not carried away in Odoo."""
+        package = self._package("THERE")
+        self._put(self.other, 1, self.shelf_b, package_id=package)
+        picking = self._transfer("incoming", (self.product, 1))
+        mine = self._scan(picking, {"product": self.product.id})
+        pack = {"kind": "pack", "name": "THERE", "of": self._uids(mine)}
+        self.assertEqual(self._codes(self._scan(picking, pack)), ["ok"])
+        self.assertEqual(
+            self._codes(self._place(picking, self.shelf_a, *mine)), ["package"]
+        )
+        self._done(picking)
+        self.assertEqual(package.location_id, self.shelf_b)
+        self.assertEqual(sum(package.quant_ids.mapped("quantity")), 2)
+
+    def test_pack_everything_that_is_loose(self):
+        """Only when it is still what the screen showed."""
+        picking = self._transfer("incoming", (self.product, 5))
+        self._scan(picking, {"product": self.product.id, "qty": 2})
+        pack = {"kind": "pack", "loose": {str(self.product.id): 1}}
+        self.assertEqual(self._codes(self._scan(picking, pack)), ["changed"])
+        pack = {"kind": "pack", "loose": {str(self.product.id): 2}}
+        self.assertEqual(self._codes(self._scan(picking, pack)), ["ok"])
+        lines = picking.move_line_ids.filtered("picked")
+        self.assertEqual((lines.quantity, len(lines.result_package_id)), (2, 1))
+
+    # -- packages in packages ------------------------------------------------------------------
+
+    def _pallet(self):
+        pallet = self._package("PALLET")
+        boxes = [self._package(f"BOX{at}", pallet) for at in (1, 2)]
+        self._put(self.product, 3, self.shelf_a, package_id=boxes[0])
+        self._put(self.other, 2, self.shelf_a, package_id=boxes[1])
+        return pallet, boxes
+
+    def test_pallet_goes_whole(self):
+        pallet, boxes = self._pallet()
+        picking = self._transfer("outgoing", (self.product, 3), (self.other, 2))
+        sent = self.app.open_document(picking._name, picking.id)["records"]["packages"]
+        self.assertEqual(
+            {package["name"]: package["path"] for package in sent},
+            {package.name: package.parent_path for package in [pallet, *boxes]},
+        )
+        take = {"kind": "take", "package": pallet.id}
+        [taken] = self._scan(picking, take)
+        self.assertEqual(len(taken["booked"]), 2)
+        self.assertEqual(
+            self._codes(self._scan(picking, {**take, "package": boxes[0].id})),
+            ["package"],
+        )
+        self._done(picking)
+        for box in boxes:
+            self.assertEqual(
+                (box.parent_package_id, box.location_id), (pallet, self.customers)
+            )
+
+    def test_pallet_to_another_shelf_and_back(self):
+        pallet, boxes = self._pallet()
+        pallet.package_type_id = self.env["stock.package.type"].create(
+            {"name": "Euro", "package_use": "reusable"}
+        )
+        picking = self._transfer("internal")
+        taken = self._scan(picking, {"kind": "take", "package": pallet.id})
+        self.assertEqual(
+            self._codes(self._place(picking, self.shelf_b, *taken)), ["ok"]
+        )
+        self._done(picking)
+        self.assertEqual(pallet.location_id, self.shelf_b)
+        self.assertEqual(boxes[1].parent_package_id, pallet)
+        picking = self._transfer("internal")
+        [box] = self._scan(picking, {"kind": "take", "package": boxes[0].id})
+        self._place(picking, self.shelf_a, box)
+        self._done(picking)
+        self.assertEqual(boxes[0].location_id, self.shelf_a)
+        self.assertFalse(boxes[0].parent_package_id)
+        self.assertEqual(boxes[1].location_id, self.shelf_b)
+
+    def test_undo_of_a_package(self):
+        """It waits again as a package, as Odoo reserved it."""
+        pallet, boxes = self._pallet()
+        picking = self._transfer("outgoing", (self.product, 3), (self.other, 2))
+        self._undo(
+            picking, *self._scan(picking, {"kind": "take", "package": pallet.id})
+        )
+        self.assertEqual((self._picked(picking), self._waiting(picking)), (0, 5))
+        self._done(picking, all=True)
+        self.assertEqual(boxes[0].parent_package_id, pallet)
+        self.assertEqual(boxes[0].location_id, self.customers)
+
+    def test_package_with_something_else_in_it_now(self):
+        pallet, _boxes = self._pallet()
+        picking = self._transfer("internal")
+        seen = {str(self.product.id): 3, str(self.other.id): 1}
+        take = {"kind": "take", "package": pallet.id, "seen": seen}
+        self.assertEqual(self._codes(self._scan(picking, take)), ["changed"])
+
+    # -- what only a yes allows ----------------------------------------------------------------
+
+    def test_more_than_there_is(self):
+        """Exactly there: not what is in a package next to it, or what is somebody else's."""
+        owner = self.env["res.partner"].create({"name": "Owner"})
+        self._put(self.product, 2, self.shelf_a)
+        self._put(self.product, 5, self.shelf_a, package_id=self._package("P"))
+        self._put(self.product, 5, self.shelf_a, owner_id=owner)
+        picking = self._transfer("internal")
+        piece = {"product": self.product.id, "location": self.shelf_a.id}
+        results = self._scan(
+            picking,
+            {**piece, "qty": 2},
+            piece,
+            {**piece, "owner": owner.id, "qty": 6},
+            {**piece, "owner": owner.id, "qty": 5},
+            {**piece, "yes": ["stock"]},
+        )
+        self.assertEqual(self._codes(results), ["ok", "stock", "stock", "ok", "ok"])
+
+    def test_another_lot_than_reserved(self):
+        one, two = self.env["stock.lot"].create(
+            [{"name": name, "product_id": self.lotted.id} for name in ("L1", "L2")]
+        )
+        self._put(self.lotted, 2, lot_id=one)
+        picking = self._transfer("outgoing", (self.lotted, 2))
+        self._put(self.lotted, 2, lot_id=two)
+        scan = {"product": self.lotted.id, "lot_name": "L2"}
+        self.assertEqual(self._codes(self._scan(picking, scan)), ["lot"])
+        self.assertEqual(
+            self._codes(self._scan(picking, {**scan, "yes": ["lot"]})), ["ok"]
+        )
+
+    def test_a_package_needs_a_yes_too(self):
+        package = self._package("P")
+        self._put(self.product, 5, package_id=package)
+        picking = self._transfer("outgoing", (self.product, 3))
+        take = {"kind": "take", "package": package.id}
+        self.assertEqual(self._codes(self._scan(picking, take)), ["over"])
+        self.assertEqual(
+            self._codes(self._scan(picking, {**take, "yes": ["over"]})), ["ok"]
+        )
+
+    def test_serial_on_two_receipts(self):
+        """Both scanned before one was validated: the second is stopped at Validate."""
+        pickings = [self._transfer("incoming", (self.serial, 1)) for _i in range(2)]
+        for picking in pickings:
+            self._scan(picking, {"product": self.serial.id, "lot_name": "TWICE"})
+        self._done(pickings[0])
+        answer = self.app.validate(pickings[1]._name, pickings[1].id)
+        self.assertEqual((answer["refused"], pickings[1].state), ("serial", "assigned"))
+
+    # -- typed quantities ----------------------------------------------------------------------
+
+    def test_typed_on_a_shelf(self):
+        """Of one place, in the unit of the product, also over boxes; and then it is one scan."""
+        dozen = self.env.ref("uom.product_uom_dozen")
+        self.product.uom_ids = dozen
+        self._put(self.product, 30, self.shelf_a)
+        self._put(self.product, 30, self.shelf_b)
+        picking = self._transfer("internal")
+        product = {"product": self.product.id}
+        self._scan(
+            picking,
+            {**product, "location": self.shelf_a.id, "uom": dozen.id},
+            {**product, "location": self.shelf_a.id, "qty": 3},
+            {**product, "location": self.shelf_b.id, "qty": 2},
+        )
+        typed = {**product, "kind": "set", "location": self.shelf_a.id}
+        [answer] = self._scan(picking, {**typed, "base": 15, "qty": 7})
+        self.assertTrue(answer["ok"])
+        self.assertEqual(self._picked(picking), 9)
+        places = {
+            line.location_id: line.quantity_product_uom
+            for line in picking.move_line_ids
+        }
+        self.assertEqual(places, {self.shelf_a: 7, self.shelf_b: 2})
+        self._place(picking, self.shelf_b, answer)
+        self.assertEqual(
+            sum(
+                picking.move_line_ids.filtered(
+                    lambda line: line.location_dest_id == self.shelf_b
+                ).mapped("quantity_product_uom")
+            ),
+            7,
+        )
+
+    def test_rest_of_a_dozen(self):
+        """17 of 24 pieces that were asked as 2 dozen: 7 are left, not 6.96."""
+        dozen = self.env.ref("uom.product_uom_dozen")
+        self.product.uom_ids = dozen
+        picking = self._transfer("incoming", (self.product, 24))
+        picking.move_ids.write({"product_uom": dozen.id, "product_uom_qty": 2})
+        picking.do_unreserve()
+        picking.action_assign()
+        self._scan(picking, *[{"product": self.product.id}] * 17)
+        self.assertEqual((self._picked(picking), self._waiting(picking)), (17, 7))

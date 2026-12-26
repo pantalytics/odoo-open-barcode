@@ -80,6 +80,7 @@ class PanBarcode(models.AbstractModel):
             "origin": "",
             "location": self._source(document).id,
             "dest": self._destination(document).id,
+            "company": document.company_id.id,
             "pickings": [
                 {"id": picking.id, "name": picking.name}
                 for picking in self._pickings(document)
@@ -89,27 +90,39 @@ class PanBarcode(models.AbstractModel):
     # -- scans ---------------------------------------------------------------------------------
 
     @api.model
-    def _check_asked(self, document, piece, base, scan):
+    def _check_asked(self, document, piece, base, yes):
         if document._name == BATCH and not self._moves(document, piece):
             # For which of the transfers would it be?
             raise Refused(
                 "extra", _("%s is not on this batch.", piece["product_id"].display_name)
             )
-        return super()._check_asked(document, piece, base, scan)
+        return super()._check_asked(document, piece, base, yes)
 
     @api.model
-    def _package(self, document, scan, name):
-        package = super()._package(document, scan, name)
-        if document._name == BATCH and (package or name):
-            pickings = {item.get("picking") for item in scan.get("items") or []}
-            if len(pickings) > 1:
+    def _check_contents(self, document, package, quants, scan):
+        """A package is for one transfer, so everything in it has to be asked there."""
+        super()._check_contents(document, package, quants, scan)
+        if document._name != BATCH:
+            return
+        picking = self._readable("stock.picking", scan.get("picking"))
+        for product in quants.product_id:
+            moves = self._open_moves(document).filtered(
+                lambda move: move.picking_id == picking and move.product_id == product
+            )
+            room = sum(moves.mapped("product_qty")) - self._picked(moves)
+            inside = sum(
+                quants.filtered(lambda quant: quant.product_id == product).mapped(
+                    "quantity"
+                )
+            )
+            if product.uom_id.compare(inside, room) > 0:
                 raise Refused(
                     "package",
                     _(
-                        "These are for different transfers. Put each in a package of its own."
+                        "%s does not fit one transfer. Scan what is in it.",
+                        package.name,
                     ),
                 )
-        return package
 
     # -- buttons -------------------------------------------------------------------------------
 

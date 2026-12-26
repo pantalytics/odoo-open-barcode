@@ -1,27 +1,36 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo import _, api, models
-from odoo.tools import float_compare, float_is_zero
 
 from .pan_barcode import Refused
 
 
 class PanBarcode(models.AbstractModel):
-    """Taking a scan back."""
+    """Taking a scan back: what that scan booked, wherever it is on the document now. A scan that
+    was refused booked nothing, so taking it back takes nothing, also not a colleague's."""
 
     _inherit = "pan.barcode"
 
     @api.model
-    def _remove(self, document, piece, qty):
-        """Undo: `qty` is negative. What is taken off waits again where it was taken, as far as it was
-        asked. Not with Odoo's Check Availability: that puts it on a line that is picked."""
-        left = -qty
-        lines = self._matching(document, piece)
-        digits = self.env["decimal.precision"].precision_get("Product Unit")
-        if (
-            float_compare(sum(lines.mapped("quantity")), left, precision_digits=digits)
-            < 0
-        ):
+    def _undo(self, document, scan):
+        products, moved = self.env["product.product"], {}
+        for earlier in self._scans(document, scan):
+            for values in earlier.booked or []:
+                piece = self._from_values(values)
+                self._remove(document, piece, piece["product_uom_id"], values["qty"])
+                products |= piece["product_id"]
+            if earlier.booked and (earlier.values or {}).get("kind") == "take":
+                self._whole_again(document, earlier.booked)
+            earlier.booked = []
+            moved[earlier.uid] = []
+        return products, [], moved
+
+    @api.model
+    def _remove(self, document, piece, uom, qty):
+        """What is taken off waits again where it was taken, as far as it was asked. Not with Odoo's
+        Check Availability: that puts it on a line that is picked."""
+        portions, missing = self._portions(document, piece, uom, qty)
+        if missing:
             raise Refused(
                 "changed",
                 _(
@@ -29,14 +38,8 @@ class PanBarcode(models.AbstractModel):
                     piece["product_id"].display_name,
                 ),
             )
-        for line in reversed(lines):
-            if float_compare(left, 0, precision_digits=digits) <= 0:
-                break
-            part, move, uom = (
-                min(left, line.quantity),
-                line.move_id,
-                line.product_uom_id,
-            )
+        for line, part in portions:
+            move, unit = line.move_id, line.product_uom_id
             back = {
                 name: line[name]
                 for name in ("lot_id", "package_id", "owner_id", "location_id")
@@ -46,14 +49,42 @@ class PanBarcode(models.AbstractModel):
                 if line.pan_barcode_placed
                 else line.location_dest_id
             )
-            left -= part
-            if float_is_zero(line.quantity - part, precision_digits=digits):
+            if unit.compare(line.quantity, part) <= 0:
                 line.unlink()
             else:
                 line.quantity -= part
             self._wait_again(
-                move, back, dest, self._to_base(uom, part, move.product_id)
+                move, back, dest, self._to_base(unit, part, move.product_id)
             )
+
+    @api.model
+    def _whole_again(self, document, booked):
+        """A package that waits complete again, waits as a package, as Odoo reserved it."""
+        packages = self.env["stock.package"].browse(
+            {values["package"] for values in booked}
+        )
+        lines = self._open_moves(document).move_line_ids
+        for package in packages:
+            own = lines.filtered(lambda line: line.package_id == package)
+
+            def content(records, field):
+                total = {}
+                for record in records:
+                    key = (record.product_id, record.lot_id, record.owner_id)
+                    total[key] = total.get(key, 0) + record[field]
+                return total
+
+            if (
+                own
+                and len(own.picking_id) == 1
+                and not any(own.mapped("picked"))
+                and content(own, "quantity_product_uom")
+                == content(package.quant_ids, "quantity")
+            ):
+                own.write({"result_package_id": package.id, "is_entire_pack": True})
+        lines.filtered(
+            lambda line: line.package_id in packages and not line.picked
+        ).result_package_id._apply_package_dest_for_entire_packs()
 
     @api.model
     def _wait_again(self, move, back, dest, base):
@@ -73,9 +104,7 @@ class PanBarcode(models.AbstractModel):
             )
         )[:1]
         if waiting:
-            waiting.quantity += product.uom_id._compute_quantity(
-                base, waiting.product_uom_id, rounding_method="HALF-UP"
-            )
+            self._count_in(waiting, product.uom_id, waiting.quantity_product_uom + base)
             return
         self.env["stock.move.line"].create(
             {

@@ -6,8 +6,9 @@ from odoo import api, fields, models
 
 
 class PanBarcodeScan(models.Model):
-    """Every scan the server took, by the number the device gave it: a scan that is sent again
-    after a lost answer is not booked again."""
+    """Every scan the server took, by the number the device gave it: one that is sent again after a
+    lost answer is not booked again. `booked` is what it booked, as it is now: a list of pieces that
+    follows them to a location or package, and is empty once the scan was refused or undone."""
 
     _name = "pan.barcode.scan"
     _description = "Barcode Scan"
@@ -20,14 +21,14 @@ class PanBarcodeScan(models.Model):
     )
     res_model = fields.Char("Document Model", readonly=True)
     res_id = fields.Many2oneReference(
-        "Document", model_field="res_model", readonly=True
+        "Document", model_field="res_model", readonly=True, index=True
     )
     values = fields.Json(readonly=True)
+    booked = fields.Json(readonly=True)
     result = fields.Json(readonly=True)
 
-    _uid_uniq = models.Constraint(
-        "unique(user_id, uid)", "This scan was already taken."
-    )
+    # Not per user: another login on the same device can send what waits there.
+    _uid_uniq = models.Constraint("unique(uid)", "This scan was already taken.")
 
     @api.model
     def _take(self, uid, model, res_id, values):
@@ -35,7 +36,7 @@ class PanBarcodeScan(models.Model):
         self.env.cr.execute(
             """INSERT INTO pan_barcode_scan (uid, user_id, res_model, res_id, values, create_uid, create_date, write_uid, write_date)
                VALUES (%s, %s, %s, %s, %s, %s, now() at time zone 'UTC', %s, now() at time zone 'UTC')
-               ON CONFLICT (user_id, uid) DO NOTHING RETURNING id""",
+               ON CONFLICT (uid) DO NOTHING RETURNING id""",
             [
                 uid,
                 self.env.uid,
@@ -51,9 +52,20 @@ class PanBarcodeScan(models.Model):
 
     @api.model
     def _earlier(self, uid):
-        return self.sudo().search(
-            [("uid", "=", uid), ("user_id", "=", self.env.uid)], limit=1
-        )
+        return self.sudo().search([("uid", "=", uid)], limit=1)
+
+    @api.model
+    def _own(self, document, uids=None):
+        """Scans of this user on a document, all or those with these numbers, in the order they
+        were made. What a colleague scanned is not for this user to undo or to put away."""
+        domain = [
+            ("user_id", "=", self.env.uid),
+            ("res_model", "=", document._name),
+            ("res_id", "=", document.id),
+        ]
+        if uids is not None:
+            domain.append(("uid", "in", [str(uid) for uid in uids]))
+        return self.sudo().search(domain, order="id")
 
     @api.autovacuum
     def _gc_scans(self):
