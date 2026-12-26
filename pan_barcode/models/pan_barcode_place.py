@@ -15,6 +15,7 @@ class PanBarcode(models.AbstractModel):
     def _chosen(self, document, scans, skip=lambda values: False):
         """The lines that are exactly what these scans booked, split off when a line has more,
         because the rest can be a colleague's. By scan and place in its `booked`: the lines."""
+        self._check_there(scans)
         groups, chosen = {}, self.env["stock.move.line"]
         for scan in scans:
             for at, values in enumerate(scan.booked or []):
@@ -87,28 +88,35 @@ class PanBarcode(models.AbstractModel):
                 twin.quantity += qty
 
     @api.model
-    def _follow(self, document, change, scans=None):
-        """Keep with every scan where its pieces are now. `change` gives the new values of a piece,
-        or nothing. Returns the new pieces of this user's scans, by number."""
-        if scans is None:
-            scans = (
-                self.env["pan.barcode.scan"]
-                .sudo()
-                .search(
-                    [("res_model", "=", document._name), ("res_id", "=", document.id)]
-                )
-            )
+    def _follow(self, document, change):
+        """Keep with every scan on the document, of anybody, where its pieces are now. `change`
+        gives the new values of a piece, or nothing; without a quantity it is not of that scan any
+        more. Returns the new pieces of this user's scans, by number."""
+        scans = (
+            self.env["pan.barcode.scan"]
+            .sudo()
+            .search([("res_model", "=", document._name), ("res_id", "=", document.id)])
+        )
         moved = {}
         for scan in scans:
             booked = [
                 {**values, **(change(scan, at, values) or {})}
                 for at, values in enumerate(scan.booked or [])
             ]
+            booked = [values for values in booked if values["qty"]]
             if booked != (scan.booked or []):
                 scan.booked = booked
                 if scan.user_id == self.env.user:
                     moved[scan.uid] = booked
         return moved
+
+    @api.model
+    def _check_there(self, scans):
+        """Somebody typed another quantity over what these scans booked: they are nobody's now."""
+        if any(not scan.booked for scan in scans if (scan.result or {}).get("ok")):
+            raise Refused(
+                "changed", _("Somebody else changed this. Look again before you go on.")
+            )
 
     @api.model
     def _place(self, document, scan):
@@ -132,7 +140,7 @@ class PanBarcode(models.AbstractModel):
         moved = self._follow(
             document,
             lambda scan, at, values: (
-                {"dest": dest.id}
+                {"dest": dest.id, "placed": True}
                 if (scan, at) in found or values["result"] in inside.ids
                 else None
             ),
@@ -192,7 +200,11 @@ class PanBarcode(models.AbstractModel):
             if not home and not any(own.mapped("pan_barcode_placed")):
                 place = own[:1].location_dest_id
             own.location_dest_id = place
-            places[picking.id] = {"result": own.result_package_id.id, "dest": place.id}
+            places[picking.id] = {
+                "result": own.result_package_id.id,
+                "dest": place.id,
+                **({"placed": True} if home else {}),
+            }
         if package:
             self._keep_containers(package)
         moved = self._follow(
@@ -328,6 +340,9 @@ class PanBarcode(models.AbstractModel):
                     "yes": scan.get("yes"),
                 },
             )[1]
+        # What is on a pallet stays on it. A box that is taken off a pallet goes without it, also when
+        # Odoo reserved the pallet as a whole.
+        package.package_dest_id = False
         for inner in (
             self.env["stock.package"].search([("id", "child_of", package.ids)])
             - package

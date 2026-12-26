@@ -14,7 +14,9 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def _undo(self, document, scan):
         products, moved = self.env["product.product"], {}
-        for earlier in self._scans(document, scan):
+        scans = self._scans(document, scan)
+        self._check_there(scans)
+        for earlier in scans:
             for values in earlier.booked or []:
                 piece = self._from_values(values)
                 self._remove(document, piece, piece["product_uom_id"], values["qty"])

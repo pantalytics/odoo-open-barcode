@@ -438,6 +438,7 @@ class PanBarcode(models.AbstractModel):
             "records": records,
             "stock": [self._stock_values(quant) for quant in stock],
             "serials": self._serials(lots, document),
+            "no_lots": self._no_lots(list(set(codes) - set(lots.mapped("name")))),
         }
 
     @api.model

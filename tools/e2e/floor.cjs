@@ -1,0 +1,341 @@
+// Copyright 2026 Pantalytics
+// License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+// The warehouse floor as the workers see it: which pieces were scanned, from where, to where. It knows nothing of
+// the app but what the screen says. The server only tells in which order it took the scans, and which it refused.
+const round = (qty) => Math.round(qty * 100) / 100;
+
+class Floor {
+    static scans = 0;
+    static refused = 0;
+
+    constructor(n, mode, owner, products) {
+        Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set()});
+        this.stock = new Map(); // "place|lot|pack|owner" per product id
+        this.packs = new Map(); // name: {place, parent}
+    }
+    start(who, text) {
+        this.workers = new Map(who.map((worker) => [worker, {here: "", there: "", pack: "", pieces: [], done: []}]));
+        this.note(text);
+    }
+    note(text) {
+        this.notes.push(text);
+    }
+    key(...parts) {
+        return parts.filter(Boolean).join(" ");
+    }
+    put(p, lot, qty, place, pack, owner) {
+        this.stock.set(p.id, [...(this.stock.get(p.id) || []), {lot, qty, place, pack, owner}]);
+    }
+    pack(name, place, parent = "") {
+        this.packs.set(name, {place, parent});
+    }
+    take(p, place, qty) {
+        this.stock.get(p.id).find((cell) => cell.place === place && !cell.pack && !cell.owner).qty -= qty;
+        this.note(`somebody takes ${qty} of ${p.name} from ${place}`);
+    }
+    refuse(uid, why) {
+        Floor.refused++;
+        this.refusals.add(uid);
+        this.note(`refused ${why}`);
+    }
+    uids() {
+        return [...this.log.keys()];
+    }
+    isNamed(pack) {
+        return this.packs.has(pack) || pack.startsWith("PACK-N");
+    }
+    outer(pack) {
+        return this.packs.get(pack)?.parent || pack;
+    }
+
+    // -- what the screen said ---------------------------------------------------------------------
+
+    fail(text) {
+        this.wrong.push(text);
+    }
+    // Red, or a place for what comes: that sends nothing.
+    nothing({text, ops}) {
+        if (ops.length) {
+            this.fail(`"${text}" and still sent ${ops.map((op) => op.kind)}`);
+        }
+    }
+    // "Shelf A, PACK-1, Owner" as the screen writes it.
+    where(text = "") {
+        const names = text.split(", ").filter(Boolean).map((name) => (name.includes("/") ? name.split("/").at(-1) : name));
+        const place = names.find((name) => /^(Shelf|Stock)/.test(name)) || "";
+        const owner = names.find((name) => name === this.owner) || "";
+        const pack = names.find((name) => name !== place && name !== owner) || "";
+        return {place, pack, owner};
+    }
+    add(who, ops, pieces) {
+        const worker = this.workers.get(who);
+        for (const op of ops) {
+            this.log.set(op.uid, {worker, kind: "add", pieces: pieces.filter((piece) => piece.uid === op.uid)});
+        }
+        worker.pieces.push(...pieces);
+        worker.done.push(ops.map((op) => op.uid));
+    }
+    item(who, p, qty, {text, ops, good}) {
+        Floor.scans++;
+        if (!good) {
+            return this.nothing({text, ops});
+        }
+        const worker = this.workers.get(who);
+        const parts = text.split(" · ");
+        const at = parts.findIndex((part) => part.startsWith(p.name));
+        if (at < 0 || !ops.length) {
+            return this.fail(`scanned ${p.name}, "${text}" (${ops.length} sent)`);
+        }
+        const lot = parts[at].slice(p.name.length).split(":")[0].trim();
+        if (lot ? !p.lots.includes(lot) : p.lots.length) {
+            return this.fail(`${p.name} has no lot "${lot}"`);
+        }
+        const from = this.where(parts[at + 1]);
+        from.pack ||= worker.pack;
+        from.place ||= this.mode === "in" ? "" : this.mode === "count" ? "Shelf A" : worker.here || "Stock";
+        const whom = at ? parts[0].split(", ") : [];
+        // One scan for two transfers of a batch: how much for each is for the app to say, together it is this.
+        if (ops.length > 1 && round(ops.reduce((sum, op) => sum + op.qty, 0)) !== qty) {
+            this.fail(`${qty} of ${p.name} went out as ${ops.map((op) => op.qty)}`);
+        }
+        const piece = (op) => ({uid: op.uid, p, lot, qty: ops.length > 1 ? op.qty : qty, from, dest: worker.there, result: "", picking: op.picking, transfer: this.transferOf(whom, op, ops)});
+        this.add(who, ops, ops.map(piece));
+    }
+    transferOf(whom, op, ops) {
+        return whom.length === 1 ? whom[0] : whom[ops.indexOf(op)] || "";
+    }
+    // Counting: the package that is counted, or the shelf again.
+    counting(who, {text, ops}) {
+        this.nothing({text, ops});
+        this.workers.get(who).pack = text.startsWith("Count in ") ? text.slice(9) : "";
+    }
+    alive(uid) {
+        return !this.refusals.has(uid);
+    }
+    // Scanned and still to be put somewhere, as this worker knows.
+    open(worker) {
+        const own = [...this.log].filter(([uid, op]) => op.worker === worker && this.alive(uid));
+        const state = this.state(own.map(([uid]) => ({uid})));
+        return worker.pieces.filter((piece) => state.has(piece)).map((piece) => ({piece, ...state.get(piece)}));
+    }
+    location(who, place, {text, ops, good}) {
+        Floor.scans++;
+        const worker = this.workers.get(who);
+        if (!good || /^(Take from|Put in)/.test(text)) {
+            this.nothing({text, ops});
+            if (good) {
+                worker[text.startsWith("Take") ? "here" : "there"] = place;
+            }
+            return;
+        }
+        const targets = this.open(worker).filter((item) => !item.placed).map((item) => item.piece.uid);
+        const said = Number(text.split(" ")[0]);
+        if (said !== new Set(targets).size && !this.refusals.size && this.workers.size === 1) {
+            this.fail(`"${text}", but ${new Set(targets).size} scans had no place`);
+        }
+        this.log.set(ops[0].uid, {worker, kind: "place", targets, place});
+    }
+    package(who, code, {text, ops, good}) {
+        Floor.scans++;
+        const worker = this.workers.get(who);
+        if (!good) {
+            return this.nothing({text, ops});
+        }
+        if (/everything in it$/.test(text)) {
+            const [op] = ops;
+            const whom = text.includes(" · ") ? text.split(" · ")[0] : "";
+            const pieces = [];
+            for (const p of this.products) {
+                for (const cell of this.stock.get(p.id) || []) {
+                    if (cell.pack && (cell.pack === code || this.packs.get(cell.pack).parent === code)) {
+                        pieces.push({uid: op.uid, p, lot: cell.lot, qty: cell.qty, from: cell, dest: worker.there, result: cell.pack, picking: op.picking, transfer: whom});
+                    }
+                }
+            }
+            this.add(who, ops, pieces);
+            Object.assign(this.log.get(op.uid), {pallet: !this.packs.get(code).parent, took: code});
+            return;
+        }
+        if (!/^Packed/.test(text)) {
+            return this.fail(`scanned ${code}, "${text}"`);
+        }
+        const targets = this.open(worker).filter((item) => !item.packed && !item.result).map((item) => item.piece.uid);
+        const [{uid, of}] = ops;
+        if (Boolean(of) !== Boolean(targets.length) && !this.refusals.size && this.workers.size === 1) {
+            this.fail(`"${text}": ${of ? "nothing new was scanned" : "it took everything, not what was scanned"}`);
+        }
+        this.log.set(uid, {worker, kind: "pack", targets: of ? targets : [], name: code === "OBTPACK" ? "new" : code});
+        worker.done = [];
+    }
+    undo(who, {text, ops, good}) {
+        Floor.scans++;
+        const worker = this.workers.get(who);
+        if (!good || text === "Undone") {
+            return this.nothing({text, ops});
+        }
+        const there = new Set(this.open(worker).map((item) => item.piece.uid));
+        while (worker.done.length && !worker.done.at(-1).some((uid) => there.has(uid))) {
+            worker.done.pop();
+        }
+        const last = worker.done.pop() || [];
+        const of = ops[0].of;
+        // With two people the screen can be a few seconds behind; then the server refuses.
+        if (this.workers.size === 1 && !this.refusals.size && String(last) !== String(of)) {
+            this.fail(`"${text}": that is not the last scan`);
+        }
+        const [piece] = worker.pieces.filter((other) => of.includes(other.uid));
+        const names = piece && (this.log.get(piece.uid).took ? [this.log.get(piece.uid).took] : [piece.p.name, piece.lot]);
+        if (!names?.every((name) => text.includes(name))) {
+            this.fail(`"${text}" is about another scan`);
+        }
+        worker.done = worker.done.filter((uids) => !uids.some((uid) => of.includes(uid)));
+        this.log.set(ops[0].uid, {worker, kind: "undo", targets: of});
+    }
+    // The pieces a number pad is about, from its own words.
+    cell(name, place) {
+        const p = this.products.find((product) => name.startsWith(product.name));
+        if (!p) {
+            return null;
+        }
+        const from = this.where(/From ([^·]*)/.exec(place)?.[1].trim());
+        const to = this.where(/To ([^·]*)/.exec(place)?.[1].trim());
+        const inside = /In ([^·]*)/.exec(place)?.[1].trim();
+        const unnamed = [...this.log.values()].filter((op) => op.kind === "pack" && op.name === "new");
+        if (to.pack === "a new package" && unnamed.length === 1) {
+            to.pack = "new";
+        } else if (to.pack && !this.isNamed(to.pack)) {
+            return null; // which of them, the worker cannot see
+        }
+        if (this.mode === "count") {
+            const owner = place.includes(this.owner) ? this.owner : "";
+            return {p, lot: name.slice(p.name.length).trim(), from: {place: "Shelf A", pack: inside || "", owner}, dest: "", result: ""};
+        }
+        return {p, lot: name.slice(p.name.length).trim(), from, dest: to.place, result: to.pack};
+    }
+    typed(who, cell, qty, shown, {text, ops, good}) {
+        Floor.scans++;
+        if (!good) {
+            return this.nothing({text, ops});
+        }
+        const worker = this.workers.get(who);
+        for (const op of ops) {
+            const piece = {uid: op.uid, ...cell, qty: ops.length === 1 && this.mode !== "batch" ? qty : op.qty, picking: op.picking};
+            this.log.set(op.uid, {worker, kind: "set", cell, picking: op.picking, pieces: [piece]});
+            worker.pieces.push(piece);
+        }
+        if (this.mode === "batch" && ops.length && round(ops.reduce((sum, op) => sum + op.qty - op.base, 0)) !== round(qty - shown)) {
+            this.fail(`typed ${qty} over ${shown}, sent ${ops.map((op) => `${op.qty} over ${op.base}`)}`);
+        }
+        worker.done = [];
+    }
+
+    // -- the end ----------------------------------------------------------------------------------
+
+    // Where every piece is after these scans: Map piece -> {qty, place, result, placed, packed}
+    state(order) {
+        const now = new Map();
+        const pallets = (result) => result && this.outer(result);
+        const isIn = (piece, cell, picking) => {
+            const at = now.get(piece);
+            const from = ["place", "pack", "owner"].every((name) => (piece.from[name] || "") === (cell.from[name] || "") || (this.mode === "in" && name === "place"));
+            return piece.p === cell.p && piece.lot === cell.lot && from && at.place === cell.dest && at.result === cell.result && (!picking || !piece.picking || piece.picking === picking);
+        };
+        for (const {uid} of order) {
+            const op = this.log.get(uid);
+            const targets = new Set(op.targets);
+            const mine = [...now.keys()].filter((piece) => targets.has(piece.uid));
+            if (op.kind === "add") {
+                op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result)}));
+            } else if (op.kind === "undo") {
+                mine.forEach((piece) => now.delete(piece));
+            } else if (op.kind === "place") {
+                const packs = new Set(mine.map((piece) => pallets(now.get(piece).result)).filter((pack) => pack && pack !== "new"));
+                for (const [piece, at] of now) {
+                    if (targets.has(piece.uid) || packs.has(pallets(at.result))) {
+                        now.set(piece, {...at, place: op.place, placed: true});
+                    }
+                }
+            } else if (op.kind === "pack") {
+                const inside = [...now.values()].find((at) => op.name !== "new" && pallets(at.result) === pallets(op.name));
+                const home = inside ? inside.place : this.packs.get(op.name)?.place;
+                const loose = targets.size ? mine : [...now.keys()];
+                for (const piece of loose.filter((other) => !now.get(other).result)) {
+                    const at = now.get(piece);
+                    now.set(piece, {...at, result: op.name, packed: true, place: home ?? at.place, placed: at.placed || home !== undefined});
+                }
+            } else if (op.kind === "set") {
+                [...now.keys()].filter((piece) => isIn(piece, op.cell, op.picking)).forEach((piece) => now.delete(piece));
+                const [piece] = op.pieces;
+                if (piece.qty || this.mode === "count") {
+                    now.set(piece, {qty: piece.qty, place: op.cell.dest, result: op.cell.result, placed: Boolean(op.cell.dest), packed: Boolean(op.cell.result), typed: true});
+                }
+            }
+        }
+        return now;
+    }
+    replay(order) {
+        const lost = [...this.log.keys()].filter((uid) => !order.some((scan) => scan.uid === uid));
+        if (lost.length) {
+            this.fail(`${lost.length} scans never came in`);
+        }
+        for (const {uid, result} of order) {
+            if (!result.ok && !this.refusals.has(uid)) {
+                this.fail(`refused and not told: ${result.message}`);
+            }
+        }
+        this.now = this.state(order.filter((scan) => scan.result.ok));
+    }
+    hasWork() {
+        return [...this.now.values()].some((at) => at.qty || (this.mode === "count" && at.typed));
+    }
+    expected(p, zeroed) {
+        const all = {};
+        const add = (key, qty) => (all[key] = round((all[key] || 0) + qty));
+        for (const cell of this.stock.get(p.id) || []) {
+            add(this.key(cell.place, cell.lot, cell.pack, cell.owner), cell.qty);
+        }
+        const counted = new Map();
+        for (const [piece, at] of this.now) {
+            if (piece.p !== p) {
+                continue;
+            }
+            const from = this.key(piece.from.place, piece.lot, piece.from.pack, piece.from.owner);
+            if (this.mode === "count") {
+                counted.set(from, (counted.get(from) || 0) + at.qty);
+                continue;
+            }
+            if (this.mode !== "in") {
+                add(from, -at.qty);
+            }
+            if (this.mode === "in" || this.mode === "int") {
+                add(this.key(at.place || "Stock", piece.lot, at.result, piece.from.owner), at.qty);
+            }
+        }
+        if (this.mode === "count") {
+            if (zeroed) {
+                Object.keys(all).filter((key) => key.startsWith("Shelf A")).forEach((key) => delete all[key]);
+            }
+            counted.forEach((qty, key) => (all[key] = round(qty)));
+        }
+        return Object.fromEntries(Object.entries(all).filter(([, qty]) => qty));
+    }
+    // What each transfer of a batch should have got, when the screen said for which every piece was.
+    perTransfer() {
+        if (this.mode !== "batch" || [...this.now].some(([piece, at]) => at.typed || !piece.transfer)) {
+            return {};
+        }
+        const all = {};
+        for (const [piece, at] of this.now) {
+            all[piece.transfer] = round((all[piece.transfer] || 0) + at.qty);
+        }
+        return all;
+    }
+    // Boxes that went along with their pallet: they are still on it.
+    nested() {
+        const whole = [...this.now.keys()].filter((piece) => piece.result && this.packs.get(piece.result)?.parent);
+        const both = new Set(whole.map((piece) => piece.result));
+        return [...both].filter((name) => this.log.get(whole.find((piece) => piece.result === name).uid).pallet).map((name) => [name, this.packs.get(name).parent]);
+    }
+}
+
+module.exports = {Floor};

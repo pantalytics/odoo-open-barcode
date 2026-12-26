@@ -167,6 +167,8 @@ class PanBarcode(models.AbstractModel):
         picking = self._readable("stock.picking", scan.get("picking"))
         if picking and picking not in self._pickings(document):
             raise Refused("gone", _("This transfer is not on the document."))
+        if document._name == "stock.picking":
+            picking = document
         return {
             "product_id": product,
             "lot_id": lot,
@@ -232,11 +234,36 @@ class PanBarcode(models.AbstractModel):
                     product=product.display_name,
                 ),
             )
-        if self._find_products([name], company):
-            raise Refused(
-                "lot", _("%s is the barcode of a product, not a lot number.", name)
-            )
+        if known := self._no_lots([name]):
+            raise Refused("lot", known[name])
         return none, name
+
+    @api.model
+    def _no_lots(self, names):
+        """Codes of something else, also of another company: not the number of a new lot. Somebody
+        scanned a shelf or a transfer while the screen waited for a lot. {code: what is told}"""
+        messages = {
+            ("product.product", "barcode"): _(
+                "%s is the barcode of a product, not a lot number."
+            ),
+            ("product.uom", "barcode"): _(
+                "%s is the barcode of a product, not a lot number."
+            ),
+            ("stock.location", "barcode"): _(
+                "%s is the barcode of a location, not a lot number."
+            ),
+            ("stock.picking.type", "barcode"): _(
+                "%s is the barcode of an operation type, not a lot number."
+            ),
+            ("stock.package", "name"): _("%s is a package, not a lot number."),
+            ("stock.picking", "name"): _("%s is a transfer, not a lot number."),
+        }
+        known = {}
+        for (model, field), message in messages.items():
+            found = self.env[model].sudo().search_fetch([(field, "in", names)], [field])
+            for name in found.mapped(field):
+                known.setdefault(name, message % name)
+        return known
 
     # -- adding --------------------------------------------------------------------------------
 
@@ -264,10 +291,8 @@ class PanBarcode(models.AbstractModel):
             raise Refused(
                 "typing", _("Quantities cannot be typed on this operation type.")
             )
-        piece, qty = (
-            self._piece(document, {**scan, "uom": False}),
-            float(scan.get("qty") or 0),
-        )
+        scan = {**scan, "uom": False, **self._package_of(document, scan)}
+        piece, qty = self._piece(document, scan), float(scan.get("qty") or 0)
         product = piece["product_id"]
         if qty < 0:
             raise Refused("zero", _("A quantity cannot be negative."))
@@ -284,16 +309,35 @@ class PanBarcode(models.AbstractModel):
             )
         more = product.uom_id.round(qty - now)
         if more > 0:
-            self._add(document, {**scan, "uom": False, "qty": more})
+            self._add(document, {**scan, "qty": more})
         elif more < 0:
             self._remove(document, piece, product.uom_id, -more)
         booked = [self._values_of(piece, product.uom_id, qty)] if qty else []
-        for earlier in self.env["pan.barcode.scan"]._own(document):
-            if earlier.booked and earlier.uid != scan.get("uid"):
-                key = self._key(piece)
-                earlier.booked = [
-                    values
-                    for values in earlier.booked
-                    if self._key(self._from_values(values)) != key
-                ]
-        return product, booked, {}
+        moved = self._follow(document, self._all_but(piece))
+        moved.pop(scan.get("uid"), None)
+        return product, booked, moved
+
+    @api.model
+    def _package_of(self, document, scan):
+        """The screen does not know yet which package the server made: it names a scan that is in it
+        (`like`)."""
+        like = scan.get("like") and self.env["pan.barcode.scan"]._own(
+            document, [scan["like"]]
+        )
+        if not like:
+            return {}
+        self._check_there(like)
+        for values in like.booked or []:
+            if values["product"] == scan.get("product") and values["lot_name"] == (
+                scan.get("lot_name") or ""
+            ):
+                return {"result": values["result"], "dest": values["dest"]}
+        raise Refused("empty", _("Nothing was scanned to put there."))
+
+    @api.model
+    def _all_but(self, piece):
+        """What was scanned of a piece before it was typed is of nobody any more."""
+        key = self._key(piece)
+        return lambda scan, at, values: (
+            {"qty": 0} if self._key(self._from_values(values)) == key else None
+        )

@@ -59,7 +59,7 @@
             'text-bg-light': !props.message.type or (props.message.type === 'ok' and props.waiting),
         }" t-att-data-count="props.message.count" t-att-data-waiting="props.waiting or 0">
             <i t-if="props.message.type" class="fa me-2" t-att-class="props.message.type === 'ok' ? 'fa-check' : 'fa-exclamation-triangle'"/>
-            <t t-out="props.message.text"/>
+            <span data-text="1" t-out="props.message.text"/>
             <small t-if="props.waiting" class="d-block fs-6"><t t-out="props.waiting"/> scans waiting</small>
         </div>
     </t>

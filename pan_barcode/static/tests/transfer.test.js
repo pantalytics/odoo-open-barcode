@@ -124,6 +124,16 @@ describe("lots", () => {
         expect(picked(work)).toEqual(["Glue NEW-1 Vendors>Stock 2 Units", "Glue NEW-2 Vendors>Stock 1 Units"]);
     });
 
+    test("a package or a shelf of somebody else is not a new lot", () => {
+        const work = receipt([[GLUE, 9]]);
+        expect(scan(work, "GLUE", "PACK-9").message).toBe("Scan the lot or serial number first");
+        work.records.add({ no_lots: { "FAR-SHELF": "FAR-SHELF is the barcode of a location, not a lot number." } });
+        expect(scan(work, "FAR-SHELF").message).toBe("FAR-SHELF is the barcode of a location, not a lot number.");
+        expect(scan(work, "NEW-1", "FAR-SHELF").ok).toBe(false);
+        expect(work.picked(GLUE)).toBe(1);
+        expect(scan(work, "PACK-9").message).toBe("Packed in PACK-9");
+    });
+
     test("a product scanned instead of the lot is that product", () => {
         const work = receipt([
             [GLUE, 9],
@@ -239,6 +249,33 @@ describe("taking from stock", () => {
             ["A", A, 0],
             ["B", B, 3],
         ]);
+    });
+
+    test("typed over what is in a package that the server did not name yet", () => {
+        const work = receipt([[NUT, 8]]);
+        const [first] = scan(work, "NUT").ops;
+        work.pack();
+        const target = work.target(NUT);
+        expect(target).toMatchObject({ qty: 1, place: "To a new package" });
+        expect(work.setQuantity(target, 5).ops[0]).toMatchObject({ qty: 5, base: 1, like: first.uid });
+    });
+
+    test("the server names the package while the quantity is typed, or just after", () => {
+        for (const early of [true, false]) {
+            const work = receipt([[NUT, 8]]);
+            const [add] = scan(work, "NUT").ops;
+            const [pack] = work.pack().ops;
+            const target = work.target(NUT);
+            const piece = { ...work.piecesOf([add.uid])[0], result: 55 };
+            const lines = [line({ id: 5, product: NUT, qty: 1, picked: true, location: VENDOR, dest: STOCK, result: 55 })];
+            const part = { ...payload("receipt", [[NUT, 8]], { lines }), only: [NUT], sig: "2" };
+            const results = [{ uid: add.uid, ok: true, booked: [piece] }, { uid: pack.uid, ok: true, booked: [] }];
+            const answer = () => work.confirm({ results, part });
+            early && answer();
+            work.setQuantity(target, 0);
+            early || answer();
+            expect(work.picked(NUT)).toBe(0);
+        }
     });
 
     test("typed on a receipt with the location scanned first", () => {
@@ -365,6 +402,7 @@ describe("a batch", () => {
         const work = boxed(10, 5, 10);
         const last = scan(work, "PACK1");
         expect([last.message, last.ops[0].picking]).toEqual(["OUT/2 · PACK1: everything in it", 2]);
+        expect(work.undo().message).toBe("Undone: PACK1");
     });
 
     test("all of it, typed", () => {

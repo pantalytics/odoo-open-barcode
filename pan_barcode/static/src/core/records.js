@@ -14,6 +14,7 @@ export class Records {
         }
         this.uoms = new Map();
         this.serials = {}; // lot id: why this serial number cannot come in again
+        this.noLots = {}; // codes of something else, that cannot be the number of a new lot
         this.stock = new Map(); // what is where, per product
         this._codes = new Map();
         this._articles = new Map();
@@ -23,7 +24,7 @@ export class Records {
     }
 
     /** Take in what the server sent; the last answer wins. */
-    add({ records = {}, stock, serials, uoms } = {}) {
+    add({ records = {}, stock, serials, uoms, no_lots } = {}) {
         for (const kind of KINDS) {
             for (const record of records[kind] || []) {
                 this[kind].set(record.id, record);
@@ -63,6 +64,7 @@ export class Records {
             }
         }
         Object.assign(this.serials, serials);
+        Object.assign(this.noLots, no_lots);
     }
 
     _addCode(code, found) {

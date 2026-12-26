@@ -62,6 +62,7 @@ class PanBarcode(models.AbstractModel):
             "lot_name": self._lot_name(piece),
             "picking": piece["picking"].id,
             "qty": qty,
+            "placed": piece["placed"],
         }
 
     @api.model
@@ -76,6 +77,7 @@ class PanBarcode(models.AbstractModel):
             **piece,
             "lot_id": self.env["stock.lot"],
             "lot_name": values["lot_name"],
+            "placed": values["placed"],
             "picking": self.env["stock.picking"].browse(values["picking"] or []),
         }
 

@@ -24,6 +24,17 @@ export class Transfer extends Lines {
         this.recent = [...back, ...this.recent.filter((entry) => !gone.has(entry.uid))];
     }
 
+    undo() {
+        const recent = this.recent;
+        const result = super.undo();
+        const [op] = result.ops || [];
+        if (op) {
+            op.before = recent.filter((entry) => op.of.includes(entry.uid));
+            this.recent = recent.filter((entry) => !op.of.includes(entry.uid));
+        }
+        return result;
+    }
+
     // -- a scan --------------------------------------------------------------------------------
 
     scan(scan) {
@@ -46,9 +57,11 @@ export class Transfer extends Lines {
             return this.scanPackage(scan.package, scan.packageName);
         }
         const type = this.settings.type;
-        const last = this.waiting || this.lotName ? this.product(this.current) : null;
-        if (last && scan.code && !scan.message && this.isTracked(last) && scan.hint !== "location") {
-            // A lot number that nobody knows yet: new goods.
+        const last = this.newLot(scan);
+        if (last?.message) {
+            return last;
+        }
+        if (last) {
             if (!type.create_lots) {
                 return wrong(_t("%(lot)s is not a lot of %(product)s.", { lot: scan.code, product: last.name }));
             }
@@ -114,15 +127,26 @@ export class Transfer extends Lines {
         // No template in a template: Odoo's minifier takes the spaces out of the inner one.
         const name = [product.name, item.lotName].filter(Boolean).join(" ");
         const text = `${name}: ${asked ? now + " / " + asked : now} ${this.unit(product.uom)}`;
-        return ok(whom ? `${whom} · ${text}` : text, { ops, complete: asked && now >= asked, product: item.product });
+        const message = [whom, text, this.fromWhere(piece)].filter(Boolean).join(" · ");
+        return ok(message, { ops, complete: asked && now >= asked, product: item.product });
     }
 
-    scanned(ops, product, lotName, { placed = false, packed = false } = {}) {
+    /** Where it was taken, as far as nobody scanned that: the app chose it. */
+    fromWhere({ location, package: pack, owner }) {
+        if (!this.takesFromStock) {
+            return "";
+        }
+        const chosen = location !== this.here && location !== this.document.location;
+        const names = [chosen && ["locations", location], pack && ["packages", pack], owner && ["owners", owner]];
+        return names.filter(Boolean).map(([kind, id]) => this.records.name(kind, id)).join(", ");
+    }
+
+    scanned(ops, product, lotName, { placed = false, packed = false, name = "" } = {}) {
         const uids = ops.map((op) => op.uid);
         this.waiting = null;
         this.current = product;
         this.lotName = lotName;
-        this.undoable.push({ uids, product, lotName });
+        this.undoable.push({ uids, product, lotName, name });
         this.recent.push(...uids.map((uid) => ({ uid, placed: Boolean(placed), packed })));
     }
 
@@ -315,7 +339,7 @@ export class Transfer extends Lines {
         const location = this.records.locations.get(id);
         const canTake = this.takesFromStock && this.records.within(id, this.document.location);
         const canPut = this.putsInStock && this.records.within(id, this.document.dest);
-        const open = this.recent.some((entry) => !entry.placed);
+        const open = this.recent.some((entry) => !entry.placed && this.piecesOf([entry.uid]).length);
         if (canPut && (open || !canTake)) {
             return this.scanDestination(id);
         }
@@ -335,7 +359,7 @@ export class Transfer extends Lines {
             const parent = this.records.name("locations", this.document.dest);
             return wrong(_t("%(location)s is not in %(parent)s.", { location: name, parent }));
         }
-        const open = this.recent.filter((entry) => !entry.placed);
+        const open = this.recent.filter((entry) => !entry.placed && this.piecesOf([entry.uid]).length);
         if (!open.length) {
             this.there = id;
             this.touch();
@@ -434,7 +458,7 @@ export class Transfer extends Lines {
         const show = contents.map((quant) => this.quantPiece(quant, { dest, picking, placed }));
         const op = { kind: "take", package: pack.id, products, dest, placed, picking, seen: Object.fromEntries(totals), yes: this.answered(once), show };
         const ops = this.commit([op]);
-        this.scanned(ops, products[0], "", { placed, packed: true });
+        this.scanned(ops, products[0], "", { placed, packed: true, name: pack.name });
         const whom = this.forWhom(ops);
         const text = _t("%s: everything in it", pack.name);
         return ok(whom ? `${whom} · ${text}` : text, { ops, complete: true, product: products[0] });
@@ -534,16 +558,23 @@ export class Transfer extends Lines {
         const waits = sum(waiting.filter((other) => !lotName || !other.lot_name || other.lot_name === lotName), "base");
         const left = Math.max(this.round(this.demand(id) - this.picked(id)), 0);
         const more = location && this.takesFromStock && waits ? Math.min(waits, left) : left;
-        const place = (at) => this.records.name("locations", at);
-        const route = [this.takesFromStock && place(piece.location), piece.dest !== this.document.dest && place(piece.dest)];
+        const name = (kind, at) => this.records.name(kind, at);
+        const from = [name("locations", piece.location), name("packages", piece.package), name("owners", piece.owner)];
+        const isKnown = !piece.result || Number.isInteger(piece.result);
+        const result = isKnown ? name("packages", piece.result) : piece.result === true ? _t("a new package") : piece.result;
+        // The server made or found the package; until it answered, a scan that is in it says which.
+        const like = isKnown ? undefined : [...this.now].find(([, pieces]) => pieces.some((other) => same(other, piece)))?.[0];
+        const to = [piece.dest !== this.document.dest && name("locations", piece.dest), result];
+        const route = [this.takesFromStock ? from : [], to].map((names) => names.filter(Boolean).join(", "));
         return {
             product: id,
             lotName,
             piece,
+            like,
             qty,
             unit: this.unit(product.uom),
             asked: this.document.planned ? this.round(qty + more) : 0,
-            place: route.map((name, at) => name && (at ? _t("To %s", name) : _t("From %s", name))).filter(Boolean).join(" · "),
+            place: route.map((names, at) => names && (at ? _t("To %s", names) : _t("From %s", names))).filter(Boolean).join(" · "),
         };
     }
 
@@ -554,7 +585,8 @@ export class Transfer extends Lines {
     }
 
     setQuantity(target, qty) {
-        const { product: id, lotName, piece } = target;
+        const { product: id, lotName } = target;
+        const piece = { ...target.piece, ...this.whereIs(target.piece, target.like) };
         const product = this.product(id);
         if (!this.settings.type.typing) {
             return wrong(_t("Quantities cannot be typed here."));
@@ -580,13 +612,16 @@ export class Transfer extends Lines {
             }
             yes = this.answered(reasons);
         }
-        const parts = this.divideTyped(target, qty).filter((part) => part.qty !== part.base);
-        const ops = this.commit(parts.map((part) => ({ kind: "set", ...piece, ...part, yes })));
+        const parts = this.divideTyped({ ...target, piece }, qty).filter((part) => part.qty !== part.base);
+        const before = this.recent.map((entry) => ({ ...entry }));
+        const ops = this.commit(parts.map((part) => ({ kind: "set", ...piece, ...part, yes, like: target.like })));
         this.current = id;
         this.lotName = lotName;
         this.waiting = null;
         this.undoable = [];
         this.recent = this.recent.filter((entry) => this.piecesOf([entry.uid]).length);
+        const left = new Set(this.recent.map((entry) => entry.uid));
+        ops.forEach((op) => (op.before = before.filter((entry) => !left.has(entry.uid))));
         for (const op of ops.filter((other) => other.qty)) {
             this.recent.push({ uid: op.uid, placed: Boolean(piece.placed), packed: Boolean(piece.result) });
         }

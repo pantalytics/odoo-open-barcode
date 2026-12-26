@@ -162,7 +162,11 @@ export class Work {
             this.touch();
             return ok(_t("Undone"));
         }
-        const entry = this.undoable.pop();
+        let entry = this.undoable.pop();
+        // What a colleague typed over is not of these scans any more.
+        while (entry && !this.piecesOf(entry.uids).length) {
+            entry = this.undoable.pop();
+        }
         if (!entry) {
             return wrong(_t("Nothing to undo. Change the quantity on the line."));
         }
@@ -171,7 +175,8 @@ export class Work {
         const before = this.undoable.at(-1);
         this.current = entry.product;
         this.lotName = before?.product === entry.product ? before.lotName : "";
-        return ok(_t("Undone: %s", [this.product(entry.product).name, entry.lotName].filter(Boolean).join(" ")), { ops, product: entry.product });
+        const name = entry.name || [this.product(entry.product).name, entry.lotName].filter(Boolean).join(" ");
+        return ok(_t("Undone: %s", name), { ops, product: entry.product });
     }
 
     ask(reasons, answer) {
@@ -188,6 +193,21 @@ export class Work {
                 return answer();
             },
         };
+    }
+
+    /** A code nobody knows, scanned while a lot is expected or after one: a new lot, unless it is something else. */
+    newLot(scan) {
+        const last = this.waiting || this.lotName ? this.product(this.current) : null;
+        if (!last || !scan.code || scan.message || !this.isTracked(last) || scan.hint === "location") {
+            return null;
+        }
+        if (this.records.noLots[scan.code]) {
+            return wrong(this.records.noLots[scan.code]);
+        }
+        if (scan.hint === "package") {
+            return this.waiting ? wrong(_t("Scan the lot or serial number first")) : null;
+        }
+        return last;
     }
 
     // -- which product, which lot, how many ---------------------------------------------------

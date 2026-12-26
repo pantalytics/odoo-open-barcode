@@ -52,8 +52,11 @@ export class Count extends Work {
             this.touch();
             return ok(_t("Count in %s", pack.name));
         }
-        const last = this.waiting || this.lotName ? this.product(this.current) : null;
-        if (last && scan.code && !scan.message && this.isTracked(last)) {
+        const last = this.newLot(scan);
+        if (last?.message) {
+            return last;
+        }
+        if (last) {
             const name = scan.code;
             const reason = { kind: "new", key: `new-${last.id}-${name}`, text: _t("%(lot)s is new for %(product)s.", { lot: name, product: last.name }) };
             return this.ask([reason], () => this.item({ lotName: name })) || this.item({ lotName: name });
@@ -85,11 +88,15 @@ export class Count extends Work {
         this.current = item.product;
         this.lotName = item.lotName;
         this.undoable.push({ uids: [op.uid], product: item.product, lotName: item.lotName });
-        return ok(this.tell(product), { ops, product: item.product });
+        return ok(this.tell(product, op), { ops, product: item.product });
     }
 
-    tell(product) {
-        return `${product.name}: ${this.counted(product.id)} ${this.unit(product.uom)}`;
+    /** What was counted; and in which package or of whom, when nobody scanned that. */
+    tell(product, { lot_name, package: pack, owner }) {
+        const name = [product.name, lot_name].filter(Boolean).join(" ");
+        const where = [pack !== this.inPackage && this.records.name("packages", pack), this.records.name("owners", owner)];
+        const text = `${name}: ${this.counted(product.id)} ${this.unit(product.uom)}`;
+        return [text, where.filter(Boolean).join(", ")].filter(Boolean).join(" · ");
     }
 
     /** Odoo has this serial number on another location: it cannot be on both. */
@@ -130,7 +137,7 @@ export class Count extends Work {
             expected: line?.expected || 0,
             unit: this.unit(product.uom),
             asked: this.settings.blind || !line ? 0 : line.expected,
-            place: line?.package ? _t("In %s", this.records.name("packages", line.package)) : "",
+            place: [line?.package && _t("In %s", this.records.name("packages", line.package)), this.records.name("owners", line?.owner)].filter(Boolean).join(" · "),
         };
     }
 
@@ -154,7 +161,7 @@ export class Count extends Work {
         this.lotName = lotName;
         this.waiting = null;
         this.undoable = [];
-        return ok(this.tell(product), { ops, product: id });
+        return ok(this.tell(product, piece), { ops, product: id });
     }
 
     apply(op, only) {

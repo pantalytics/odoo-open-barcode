@@ -139,7 +139,7 @@ export class WorkScreen extends Component {
         }
         const refused = this.work.confirm(answer);
         if (refused.length) {
-            this.say("wrong", refused[0].message);
+            this.say("wrong", _t("Not booked: %s", refused[0].message));
         }
         this.draw();
     }

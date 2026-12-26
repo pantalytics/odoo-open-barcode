@@ -177,6 +177,18 @@ class TestScans(BarcodeCase):
         self.assertFalse(boxes[0].parent_package_id)
         self.assertEqual(boxes[1].location_id, self.shelf_b)
 
+    def test_box_off_a_reserved_pallet(self):
+        """Odoo reserved the whole pallet; one box of it is scanned and goes, the pallet stays."""
+        pallet, boxes = self._pallet()
+        picking = self._transfer("outgoing", (self.product, 3), (self.other, 2))
+        self._scan(picking, {"kind": "take", "package": boxes[0].id})
+        self._done(picking, backorder=True)
+        self.assertEqual(boxes[0].location_id, self.customers)
+        self.assertFalse(boxes[0].parent_package_id)
+        self.assertEqual(
+            (boxes[1].location_id, boxes[1].parent_package_id), (self.shelf_a, pallet)
+        )
+
     def test_undo_of_a_package(self):
         """It waits again as a package, as Odoo reserved it."""
         pallet, boxes = self._pallet()
@@ -228,6 +240,22 @@ class TestScans(BarcodeCase):
         self.assertEqual(
             self._codes(self._scan(picking, {**scan, "yes": ["lot"]})), ["ok"]
         )
+
+    def test_something_else_is_not_a_lot(self):
+        """A shelf or a transfer scanned while the screen waits for a lot, also of a company that
+        this user does not see."""
+        company = self.env["res.company"].create({"name": "Far"})
+        self.env["stock.location"].create(
+            {"name": "Far", "barcode": "FAR", "company_id": company.id}
+        )
+        picking = self._transfer("incoming", (self.lotted, 9))
+        names = ["FAR", picking.name, self.product.barcode, "GOOD"]
+        results = self._scan(
+            picking, *[{"product": self.lotted.id, "lot_name": name} for name in names]
+        )
+        self.assertEqual(self._codes(results), ["lot", "lot", "lot", "ok"])
+        found = self.app.find(picking._name, picking.id, names)
+        self.assertEqual(set(found["no_lots"]), set(names[:3]))
 
     def test_a_package_needs_a_yes_too(self):
         package = self._package("P")
@@ -282,6 +310,29 @@ class TestScans(BarcodeCase):
             ),
             7,
         )
+
+    def test_typed_in_a_new_package(self):
+        """Typed before the screen knows which package it is: the scan that is in it says so."""
+        picking = self._transfer("incoming", (self.product, 9))
+        mine = self._scan(picking, {"product": self.product.id})
+        self._scan(picking, {"kind": "pack", "of": self._uids(mine)})
+        typed = {"kind": "set", "product": self.product.id, "qty": 5, "base": 1}
+        like = {"result": True, "like": mine[0]["uid"]}
+        self.assertEqual(self._codes(self._scan(picking, {**typed, **like})), ["ok"])
+        lines = picking.move_line_ids.filtered("picked")
+        self.assertEqual((lines.quantity, len(lines.result_package_id)), (5, 1))
+
+    def test_typed_over_by_a_colleague(self):
+        """What I scanned is in their total now: my undo and my shelf do not touch it."""
+        picking = self._transfer("incoming", (self.product, 9))
+        mine = self._scan(picking, {"product": self.product.id, "qty": 2})
+        typed = {"kind": "set", "product": self.product.id, "qty": 5, "base": 2}
+        self._scan(picking, typed, user=self.mate)
+        self.assertEqual(self._codes(self._undo(picking, *mine)), ["changed"])
+        self.assertEqual(
+            self._codes(self._place(picking, self.shelf_a, *mine)), ["changed"]
+        )
+        self.assertEqual(self._picked(picking), 5)
 
     def test_rest_of_a_dozen(self):
         """17 of 24 pieces that were asked as 2 dozen: 7 are left, not 6.96."""

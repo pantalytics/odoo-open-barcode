@@ -91,9 +91,17 @@ export class Lines extends Work {
         }
     }
 
+    /** Which package it is, the server can have told by now: a scan that is in it (`like`) knows. */
+    whereIs(piece, like) {
+        const alike = (other) => other.product === piece.product && other.lot_name === piece.lot_name;
+        const now = like && this.piecesOf([like]).find(alike);
+        return now ? { result: now.result, dest: now.dest } : {};
+    }
+
     /** A typed quantity: all pieces of one place, lot, package and transfer are of this scan from now on. */
     applySet(op, mine) {
-        const piece = { ...only(op), lot_name: op.lot_name || "", uom: this.product(op.product).uom, placed: op.placed };
+        const typed = { ...only(op), lot_name: op.lot_name || "", uom: this.product(op.product).uom, placed: op.placed };
+        const piece = { ...typed, ...this.whereIs(typed, op.like) };
         for (const [uid, pieces] of this.now) {
             if (pieces.some((other) => same(other, piece))) {
                 this.now.set(uid, pieces.filter((other) => !same(other, piece)));

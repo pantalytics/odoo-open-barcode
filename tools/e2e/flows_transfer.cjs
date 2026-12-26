@@ -310,7 +310,7 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         const alone = await scanned(page, "TWIN");
         await scanned(page, y.barcode);
         const text = await scanned(page, "TWIN");
-        return same([alone, text], ["wrong: TWIN is a lot of several products. Scan the product first.", `${y.name}: 1 / 1 Units`]);
+        return same([alone, text], ["wrong: TWIN is a lot of several products. Scan the product first.", `${y.name} TWIN: 1 / 1 Units`]);
     });
 
     // -- packages

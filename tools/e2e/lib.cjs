@@ -9,6 +9,7 @@ const RUN = process.env.RUN || Date.now().toString(36);
 class Session {
     constructor() {
         this.cookies = {};
+        this.context = {};
     }
     async fetch(path, options = {}) {
         const cookie = Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join("; ");
@@ -35,7 +36,7 @@ class Session {
         return body.result;
     }
     call(model, method, args = [], kwargs = {}) {
-        return this.json(`/web/dataset/call_kw/${model}/${method}`, {model, method, args, kwargs});
+        return this.json(`/web/dataset/call_kw/${model}/${method}`, {model, method, args, kwargs: {...kwargs, context: {...this.context, ...kwargs.context}}});
     }
     async create(model, vals) {
         return (await this.call(model, "create", [[vals]]))[0];

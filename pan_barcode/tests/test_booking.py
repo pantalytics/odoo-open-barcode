@@ -124,7 +124,7 @@ class TestBooking(BarcodeCase):
         self.assertEqual((self._picked(picking), self._waiting(picking)), (2, 1))
         self.assertEqual(self._on_hand(self.product, self.shelf_a), 2)
         # Taken back once, also when it is asked twice.
-        self._undo(picking, last)
+        self.assertEqual(self._codes(self._undo(picking, last)), ["changed"])
         self.assertEqual(self._picked(picking), 2)
         self.assertEqual(
             self._codes(self._scan(picking, {**piece, "qty": -1})), ["zero"]

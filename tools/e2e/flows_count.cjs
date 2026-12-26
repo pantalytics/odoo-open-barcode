@@ -146,7 +146,7 @@ module.exports = async ({w, u, shot, press, finish, yes, open}) => {
         await open(t);
         const text = await scanned(page, `010${code}1728123110LOT-GS#3724`);
         await finish();
-        return same([text, await w.stockOf(x)], [`${x.name}: 24 / 24 Units`, {"Stock LOT-GS": 24}]);
+        return same([text, await w.stockOf(x)], [`${x.name} LOT-GS: 24 / 24 Units`, {"Stock LOT-GS": 24}]);
     });
     await check("G02", "weight, for a product in kg and one in g", async () => {
         const [kg, g] = [await a.ref("uom.product_uom_kgm"), await a.ref("uom.product_uom_gram")];

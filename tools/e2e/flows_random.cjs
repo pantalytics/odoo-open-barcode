@@ -1,0 +1,494 @@
+// Copyright 2026 Pantalytics
+// License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+// Random work on random documents, by one or two people, with the network going away and the page reloaded.
+// Counts by itself what was scanned: only from what a worker did and what the screen told them. In the end the
+// stock has to be exactly that. N=number of documents, SEED=which ones.
+const {RUN, check, open: browser, scan: raw, scanned, said} = require("./lib.cjs");
+const {same} = require("./data.cjs");
+const {Floor} = require("./floor.cjs");
+const SAVE = "**/pan.barcode/save";
+const OPS = "pan_barcode.scan|";
+
+module.exports = async ({w}) => {
+    let seed = Number(process.env.SEED || 7);
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const int = (low, high) => low + Math.floor(random() * (high - low + 1));
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const total = Number(process.env.N || 25);
+    const a = w.admin;
+    const tag = `${RUN}${process.env.SEED || 7}`;
+
+    // -- two companies, two people, an owner
+    const company = await a.create("res.company", {name: `Second ${tag}`});
+    const [me] = await a.call("res.users", "search_read", [[["login", "=", "admin"]], ["company_id"]]);
+    const home = me.company_id[0];
+    await a.call("res.users", "write", [[me.id], {company_ids: [[4, company]]}]);
+    a.context = {allowed_company_ids: [home, company]};
+    const there = [["company_id", "=", company]];
+    if (!(await a.count("stock.warehouse", there))) {
+        await a.create("stock.warehouse", {name: `Second ${tag}`, code: `X${tag.slice(-4)}`, company_id: company});
+    }
+    const [other] = await a.call("stock.warehouse", "search_read", [there, ["lot_stock_id", "in_type_id"]], {limit: 1});
+    const [groups, more] = [["stock.group_stock_user"], {company_id: home, company_ids: [[6, 0, [home, company]]]}];
+    const owner = `Owner ${tag}`;
+    const ownerId = await a.create("res.partner", {name: owner});
+
+    const person = async (name) => {
+        const {login} = await w.person(`${name}${process.env.SEED || 7}`, groups, more);
+        const u = await browser(login, {phone: true});
+        await u.context.addInitScript((prefix) => {
+            window.pushed = [];
+            window.told = [];
+            let last;
+            // Everything the big line said: news about an earlier scan can come right after this one.
+            new MutationObserver(() => {
+                const line = document.querySelector(".o_pan_message");
+                if (line && last !== line.dataset.count) {
+                    last = line.dataset.count;
+                    const wrong = line.classList.contains("text-bg-danger") ? "wrong: " : "";
+                    window.told.push({text: wrong + line.querySelector("[data-text]").innerText.trim()});
+                }
+            }).observe(document, {subtree: true, childList: true, characterData: true, attributes: true});
+            const set = Storage.prototype.setItem;
+            Storage.prototype.setItem = function (key, value) {
+                const entry = key.startsWith(prefix) && JSON.parse(value);
+                if (entry && !entry.problem && !window.pushed.some((op) => op.uid === entry.op.uid)) {
+                    window.pushed.push(entry.op);
+                }
+                return set.call(this, key, value);
+            };
+        }, OPS);
+        return {name, u, page: u.page};
+    };
+    const people = [await person("ann"), await person("bob")];
+    let shelves = w.shelves;
+
+    // -- one document
+    async function makeProducts(mode, n) {
+        const products = [];
+        for (let i = 0; i < int(1, 3); i++) {
+            const kind = pick(["plain", "plain", "box", "lot", "serial", "dozen"]);
+            const tracking = ["lot", "serial"].includes(kind) ? kind : "none";
+            const p = {...(await w.product(`${kind}${n}x${i}`, {tracking})), kind, lots: []};
+            p.box = ["box", "dozen"].includes(kind) && (await w.box(p, w.dozen));
+            const names = {lot: ["LA", "LB"], serial: ["SA", "SB", "SC", "SD", "SE", "SF"]}[kind] || [];
+            p.lots = names.map((name) => `${name}${n}x${i}${tag}`);
+            products.push(p);
+        }
+        return products;
+    }
+
+    async function fill(floor, products, n) {
+        const put = async (p, lot, qty, at, {pack = "", packId = false, own = false} = {}) => {
+            p.ids ||= {};
+            p.ids[lot] ||= lot ? await w.lot(p, lot) : false;
+            await w.put(p, qty, {at: shelves[at].id, lot: p.ids[lot], pack: packId, owner: own && ownerId});
+            floor.put(p, lot, qty, `Shelf ${at}`, pack, own ? owner : "");
+        };
+        for (const p of products) {
+            for (const lot of p.lots.length ? p.lots : [""]) {
+                if (p.kind === "serial") {
+                    await put(p, lot, 1, pick(["A", "B"]));
+                } else {
+                    for (const at of lot ? [pick(["A", "B"])] : ["A", "B"]) {
+                        await put(p, lot, int(1, 15), at);
+                    }
+                }
+            }
+            if (p.kind !== "serial" && random() < 0.2) {
+                await put(p, p.lots[0] || "", int(1, 5), pick(["A", "B"]), {own: true});
+            }
+        }
+        // A pallet with two boxes on it, or a box alone.
+        const loose = products.filter((p) => p.kind !== "serial");
+        if (loose.length && random() < 0.5) {
+            const at = pick(["A", "B"]);
+            const pallet = random() < 0.6 ? `PACK-T${n}x${tag}` : "";
+            const palletId = pallet && (await a.create("stock.package", {name: pallet}));
+            for (let i = 0; i < (pallet ? 2 : 1); i++) {
+                const name = `PACK-B${n}x${i}${tag}`;
+                const packId = await a.create("stock.package", {name, parent_package_id: palletId || false});
+                floor.pack(name, `Shelf ${at}`, pallet);
+                for (const p of new Set([pick(loose), pick(loose)])) {
+                    await put(p, p.lots[0] || "", int(1, 6), at, {pack: name, packId});
+                }
+            }
+            if (pallet) {
+                floor.pack(pallet, `Shelf ${at}`);
+            }
+        }
+    }
+
+    async function makeDocument(mode, products) {
+        const asked = (p) => (p.kind === "dozen" ? [p, int(1, 2), w.dozen] : [p, p.kind === "serial" ? int(1, 4) : int(1, 14)]);
+        if (mode === "int") {
+            const id = await a.create("stock.picking", {picking_type_id: w.int, location_id: w.stock, location_dest_id: w.stock});
+            return {ids: [id], path: `odoo/barcode?screen=stock.picking-${id}`};
+        }
+        if (mode === "batch") {
+            const all = [];
+            for (let i = 0; i < 2; i++) {
+                all.push(await w.transfer("out", products.map(asked)));
+            }
+            const ids = all.map((transfer) => transfer.id);
+            const id = await a.create("stock.picking.batch", {picking_ids: [[6, 0, ids]], picking_type_id: w.out});
+            await a.call("stock.picking.batch", "action_confirm", [[id]]);
+            return {ids, names: all.map((transfer) => transfer.name), path: `odoo/barcode?screen=stock.picking.batch-${id}`};
+        }
+        if (mode === "count") {
+            return {ids: [], path: `odoo/barcode?screen=stock.location-${shelves.A.id}`};
+        }
+        const transfer = await w.transfer(mode, products.map(asked));
+        return {ids: [transfer.id], path: transfer.path};
+    }
+
+    async function openAt(who, path, cids = String(home)) {
+        await who.page.goto("about:blank");
+        await who.u.context.addCookies([{name: "cids", value: cids, domain: new URL(process.env.BASE || "http://127.0.0.1").hostname, path: "/"}]);
+        await who.u.go(path);
+        await who.page.waitForSelector(".o_pan_footer");
+    }
+
+    const panel = (who) => who.page.locator(".o_pan_panel");
+    const counter = (who) => who.page.locator(".o_pan_message").getAttribute("data-count");
+    // Press something on the screen; what it says after.
+    async function press(who, target) {
+        await who.page.evaluate(() => window.told.splice(0));
+        await target.click();
+        return answer(who);
+    }
+    async function answer(who) {
+        const own = () => {
+            const said = window.told.filter((line) => !line.text.startsWith("wrong: Not booked: "));
+            return document.querySelector('.o_pan_message[data-waiting="0"]') && said.at(-1);
+        };
+        const {text} = await (await who.page.waitForFunction(own)).jsonValue();
+        return text;
+    }
+
+    // Scan and answer what is asked. What the screen says in the end, and the numbers of the scans that it made.
+    async function go(floor, who, code) {
+        await who.page.evaluate(() => window.told.splice(0));
+        await raw(who.page, code);
+        let text = await answer(who);
+        while (await panel(who).count()) {
+            const buttons = panel(who).locator(".btn-lg");
+            const last = (await buttons.count()) - 1;
+            const answer = random() < 0.6 ? int(0, last - 1) : last;
+            floor.note(`${who.name} ? ${text} -> ${await buttons.nth(answer).innerText()}`);
+            text = await press(who, buttons.nth(answer));
+        }
+        return done(floor, who, code, text);
+    }
+    async function done(floor, who, code, text) {
+        const ops = await who.page.evaluate(() => window.pushed.splice(0));
+        floor.note(`${who.name} ${code} | ${text}${ops.length ? ` [${ops.map((op) => op.kind)}]` : ""}`);
+        return {text, ops, good: !text.startsWith("wrong: ") && text !== "Nothing changed"};
+    }
+
+    // What was refused is on the screen, by name, and goes when somebody has read it.
+    async function read(floor, who) {
+        const waiting = () => who.page.evaluate((prefix) => {
+            const keys = Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+            return keys.map((key) => JSON.parse(localStorage[key])).filter((entry) => entry.problem);
+        }, OPS);
+        const bars = who.page.locator(".o_pan_problems");
+        for (let refused = await waiting(); refused.length; refused = await waiting()) {
+            const [{op, name, problem}] = refused;
+            const bar = bars.filter({hasText: problem.message.split("\n")[0]}).filter({hasText: name}).first();
+            await bar.waitFor({timeout: 2000});
+            const before = await bars.count();
+            await bar.locator("button").click();
+            await who.page.waitForFunction((count) => document.querySelectorAll(".o_pan_problems").length < count, before, {timeout: 2000}).catch(() => {});
+            const left = (await waiting()).map((entry) => entry.op.uid);
+            const gone = refused.find((entry) => !left.includes(entry.op.uid));
+            if (!gone) {
+                return "OK was pressed and it stays";
+            }
+            floor.refuse(gone.op.uid, `${op.kind}: ${problem.message}`);
+        }
+        return true;
+    }
+
+    async function settle(who) {
+        for (let i = 0; i < 80; i++) {
+            const left = await who.page.evaluate((prefix) => Object.keys(localStorage).some((key) => key.startsWith(prefix) && !JSON.parse(localStorage[key]).problem), OPS);
+            if (!left) {
+                return true;
+            }
+            const again = who.page.locator(".o_pan_offline button");
+            if (await again.count()) {
+                await again.click().catch(() => {});
+            }
+            await who.page.waitForTimeout(250);
+        }
+        return `${who.name}: scans still wait`;
+    }
+
+    async function type(floor, who) {
+        const rows = who.page.locator(".o_pan_row");
+        if (!(await rows.count())) {
+            return;
+        }
+        await rows.nth(int(0, (await rows.count()) - 1)).click();
+        const sheet = who.page.locator(".o_pan_panel[role=dialog]");
+        await sheet.waitFor({timeout: 500}).catch(() => {});
+        if (!(await sheet.count())) {
+            return; // it asks for the lot first
+        }
+        const read_ = async (selector) => ((await sheet.locator(selector).count()) ? (await sheet.locator(selector).innerText()).trim() : "");
+        const [name, place, shown] = [await read_(".o_pan_name"), await read_(".o_pan_keypad_place"), Number(await read_(".o_pan_typed strong"))];
+        const cell = floor.cell(name, place);
+        if (!cell) {
+            await sheet.locator("[aria-label=Close]").click();
+            return;
+        }
+        const fill = sheet.locator("[name=fill]");
+        let qty = cell.p.kind === "serial" ? int(0, 1) : int(0, 14);
+        if ((await fill.count()) && random() < 0.4) {
+            qty = Number((await fill.innerText()).replace(/\D+/, ""));
+            await fill.click();
+        } else {
+            for (const key of String(qty)) {
+                await sheet.locator(`[data-key="${key}"]`).click();
+            }
+        }
+        const label = `typed ${qty} over ${shown} of ${name} ${place}`;
+        let text = await press(who, sheet.locator("[name=ok]"));
+        while (await panel(who).count()) {
+            const yes = random() < 0.6;
+            text = await press(who, panel(who).locator(yes ? ".btn-lg >> nth=0" : "[name=no]"));
+            floor.note(`? -> ${yes}`);
+        }
+        floor.typed(who, cell, qty, shown, await done(floor, who, label, text));
+    }
+
+    async function step(floor, who, mode, products, state) {
+        const [p, dice] = [pick(products), random()];
+        if (state.dropping && random() < 0.15) {
+            state.off = !state.off;
+            await (state.off ? people[0].page.route(SAVE, (route) => route.abort("connectionreset")) : people[0].page.unroute(SAVE));
+            floor.note(state.off ? "network off" : "network on");
+        }
+        if (dice < 0.55) {
+            const boxed = p.box && random() < 0.25;
+            let result = await go(floor, who, boxed ? p.box : p.barcode);
+            if (/^Now scan/.test(result.text)) {
+                result = await go(floor, who, pick(p.lots));
+                if (!result.good || /^Now scan/.test(result.text)) {
+                    floor.nothing(result);
+                    return floor.nothing(await go(floor, who, "OBTUNDO"));
+                }
+            }
+            return floor.item(who, p, boxed ? 12 : 1, result);
+        }
+        if (dice < 0.67) {
+            if (mode === "count") {
+                const inside = [...floor.packs].filter(([, pack]) => pack.place === "Shelf A").map(([name]) => name);
+                return floor.counting(who, await go(floor, who, pick([...inside, shelves.A.barcode])));
+            }
+            const at = pick(["A", "B", "C"]);
+            return floor.location(who, `Shelf ${at}`, await go(floor, who, shelves[at].barcode));
+        }
+        if (dice < 0.77) {
+            const known = [...floor.packs.keys()];
+            if (mode === "count" || (!known.length && mode === "out")) {
+                return;
+            }
+            const code = pick([...known, ...known, `PACK-N${int(1, 2)}${floor.n}x${tag}`, "OBTPACK"]);
+            return floor.package(who, code, await go(floor, who, code));
+        }
+        if (dice < 0.86) {
+            return type(floor, who);
+        }
+        if (dice < 0.96) {
+            return floor.undo(who, await go(floor, who, "OBTUNDO"));
+        }
+        await who.page.reload();
+        await who.page.waitForSelector(".o_pan_footer");
+        await who.page.evaluate(() => window.pushed.splice(0));
+        floor.note(`${who.name} reloads`);
+    }
+
+    async function validate(floor, mode, state) {
+        const [ann] = people;
+        const {page} = ann;
+        if (await page.locator(".o_pan_current .text-danger").count()) {
+            await go(floor, ann, "OBTUNDO");
+        }
+        const before = await counter(ann);
+        await page.click(".o_pan_footer button[name=validate]");
+        for (let i = 0; i < 6; i++) {
+            const answered = (count) => {
+                const told = document.querySelector(".o_pan_message.text-bg-danger");
+                return document.querySelector("button[name=home], .o_pan_panel") || (told && told.dataset.count !== count && !document.querySelector("button[name=validate]").disabled);
+            };
+            await page.waitForFunction(answered, before, {timeout: 40000});
+            const buttons = panel(ann).locator(".btn-lg");
+            if (!(await buttons.count())) {
+                break;
+            }
+            const labels = await buttons.allInnerTexts();
+            const at = Math.max(labels.indexOf("Keep my Count"), labels.indexOf("Set to 0") > 0 && state.zero ? labels.indexOf("Set to 0") : 0, 0);
+            floor.note(`validate: ${labels[at]}`);
+            state.zeroed ||= labels[at] === "Set to 0";
+            await buttons.nth(at).click();
+            await page.waitForTimeout(150);
+        }
+        return (await page.locator("button[name=home]").count()) ? true : `not validated: ${await said(page)}`;
+    }
+
+    async function sequence(n) {
+        const mode = pick(["in", "in", "out", "out", "int", "int", "batch", "count", "company"]);
+        const transfer = mode === "company" ? "in" : mode;
+        const products = await makeProducts(mode, n);
+        shelves = w.shelves;
+        if (mode === "count") {
+            // A shelf with nothing of the documents before.
+            const barcode = `${w.code}-CNT-${n}`;
+            shelves = {...shelves, A: {id: await a.create("stock.location", {name: "Shelf A", location_id: w.stock, barcode}), barcode}};
+        }
+        const floor = new Floor(n, transfer, owner, products);
+        const [ann, bob] = people;
+        const state = {dropping: random() < 0.35 || mode === "company", off: false, zero: random() < 0.4};
+        const wrong = [];
+        const expect = (what, got) => got !== true && wrong.push(`${what}: ${got}`);
+        try {
+            if (!["in", "company"].includes(mode)) {
+                await fill(floor, products, n);
+            }
+            let first = null;
+            if (mode === "company") {
+                // Work of one company waits on the device while the next is opened.
+                const p = await w.product(`first${n}`);
+                const t = await w.transfer("in", [[p, 9]]);
+                await openAt(ann, t.path);
+                await ann.page.route(SAVE, (route) => route.abort("connectionreset"));
+                const qty = int(1, 4);
+                for (let i = 0; i < qty; i++) {
+                    await scanned(ann.page, p.barcode);
+                }
+                first = {t, p, qty};
+                state.off = true;
+                await ann.page.evaluate(() => window.pushed.splice(0));
+            }
+            const doc = mode === "company" ? await second(products) : await makeDocument(mode, products);
+            floor.names = doc.names || [];
+            await openAt(ann, doc.path, mode === "company" ? String(company) : String(home));
+            const who = [ann];
+            if (mode !== "company" && random() < 0.3) {
+                await openAt(bob, doc.path);
+                who.push(bob);
+            }
+            floor.start(who, `${mode}, ${who.length} people`);
+            const moved = mode === "count" && random() < 0.4 ? int(2, 8) : -1;
+            const steps = int(6, 20);
+            for (let k = 0; k < steps; k++) {
+                if (k === moved) {
+                    await somebodyTakes(floor, products);
+                }
+                const worker = pick(who);
+                await step(floor, worker, transfer, products, state);
+                expect("refused", await read(floor, worker));
+            }
+            if (state.off) {
+                await ann.page.unroute(SAVE);
+                state.off = false;
+            }
+            for (const worker of who) {
+                expect("sending", await settle(worker));
+                await worker.page.waitForTimeout(100);
+                expect("refused", await read(floor, worker));
+            }
+            const domain = [["uid", "in", floor.uids()]];
+            const order = await a.call("pan.barcode.scan", "search_read", [domain, ["uid", "result"]], {order: "id"});
+            floor.replay(order);
+            wrong.push(...floor.wrong);
+            if (first) {
+                expect("first company", same(await w.booked(first.t), {[first.p.id]: first.qty}));
+            }
+            if (floor.hasWork()) {
+                expect("validate", await validate(floor, transfer, state));
+            }
+            for (const p of products) {
+                expect(`stock of ${p.name}`, same(await stockOf(floor, p, mode), floor.expected(p, state.zeroed)));
+            }
+            for (const [name, qty] of Object.entries(floor.perTransfer())) {
+                const lines = await a.call("stock.move.line", "search_read", [[["picking_id.name", "=", name], ["state", "=", "done"]], ["quantity_product_uom"]]);
+                expect(name, same(lines.reduce((sum, line) => sum + line.quantity_product_uom, 0), qty));
+            }
+            for (const [name, parent] of floor.nested()) {
+                const [pack] = await a.call("stock.package", "search_read", [[["name", "=", name]], ["parent_package_id"]]);
+                expect(`${name} is on`, same(pack.parent_package_id && pack.parent_package_id[1].split(" > ").at(-1), parent));
+            }
+            for (const {name, u} of who.map((worker) => people.find((one) => one === worker))) {
+                const errors = u.errors.splice(0).filter((line) => !/net::ERR_|Failed to load resource/.test(line));
+                expect(`${name}'s browser`, errors.join(" | ") || true);
+            }
+        } catch (error) {
+            const details = ann.page.getByText("See technical details");
+            await details.click({timeout: 1000}).catch(() => {});
+            console.log(process.env.DEBUG_SHOWN ? await ann.page.locator(".modal").innerText().catch(() => "") : "");
+            const shown = await ann.page.locator("body").innerText().catch(() => "");
+            wrong.push(`stopped: ${String(error.message).split("\n")[0]}; on the screen: ${shown.slice(0, 200).replace(/\n+/g, " | ")}`);
+        }
+        if (wrong.length) {
+            console.log(`     document ${n} (SEED ${process.env.SEED || 7})\n       ${[...wrong, "--", ...floor.notes].join("\n       ")}`);
+            for (const {page} of people) {
+                await page.unroute(SAVE).catch(() => {});
+                await page.evaluate(() => localStorage.clear()).catch(() => {});
+            }
+        }
+        return wrong.length ? 1 : 0;
+    }
+
+    async function second(products) {
+        const move = (p) => [0, 0, {product_id: p.id, product_uom_qty: int(1, 9), product_uom: w.unit, location_id: w.vendors, location_dest_id: other.lot_stock_id[0], company_id: company}];
+        const id = await a.create("stock.picking", {picking_type_id: other.in_type_id[0], location_id: w.vendors, location_dest_id: other.lot_stock_id[0], company_id: company, move_ids: products.map(move)});
+        await a.call("stock.picking", "action_confirm", [[id]]);
+        return {ids: [id], path: `odoo/barcode?screen=stock.picking-${id}`};
+    }
+
+    // Somebody else delivers a few pieces while they are counted.
+    async function somebodyTakes(floor, products) {
+        const p = products.find((product) => product.kind === "plain");
+        if (p) {
+            const move = [0, 0, {product_id: p.id, product_uom_qty: 1, location_id: shelves.A.id, location_dest_id: w.customers}];
+            const id = await a.create("stock.picking", {picking_type_id: w.out, location_id: shelves.A.id, location_dest_id: w.customers, move_ids: [move]});
+            await a.call("stock.picking", "action_confirm", [[id]]);
+            const moves = await a.call("stock.move", "search", [[["picking_id", "=", id]]]);
+            await a.call("stock.move", "write", [moves, {quantity: 1, picked: true}]);
+            await a.call("stock.picking", "button_validate", [[id]]);
+            floor.take(p, "Shelf A", 1);
+        }
+    }
+
+    // What is in stock; packages that the worker gave no name are "new".
+    async function stockOf(floor, p, mode) {
+        const top = mode === "company" ? other.lot_stock_id[0] : w.stock;
+        const domain = [["product_id", "=", p.id], ["location_id", "child_of", top], ["quantity", "!=", 0]];
+        const quants = await a.call("stock.quant", "search_read", [domain, ["location_id", "lot_id", "package_id", "owner_id", "quantity"]]);
+        const all = {};
+        for (const quant of quants) {
+            const [lot, pack, own] = ["lot_id", "package_id", "owner_id"].map((name) => (quant[name] ? quant[name][1].split(" > ").at(-1) : ""));
+            const key = floor.key(quant.location_id[1].split("/").at(-1), lot, pack && (floor.isNamed(pack) ? pack : "new"), own);
+            all[key] = Math.round(((all[key] || 0) + quant.quantity) * 100) / 100;
+        }
+        return Object.fromEntries(Object.entries(all).filter(([, qty]) => qty));
+    }
+
+    await check("Z01", `${total} random documents: the stock is what was scanned`, async () => {
+        let bad = 0;
+        for (let n = 0; n < total; n++) {
+            bad += await sequence(n);
+            if (n % 25 === 24) {
+                console.log(`     ${n + 1} documents, ${Floor.scans} scans, ${Floor.refused} refused later, ${bad} wrong`);
+            }
+        }
+        for (const {u} of people) {
+            await u.close();
+        }
+        a.context = {};
+        return same(bad, 0);
+    });
+};
