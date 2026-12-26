@@ -45,6 +45,22 @@ class PanBarcode(models.AbstractModel):
                 "steps",
                 _("Work orders to do: %s", ", ".join(todo.mapped("display_name"))),
             )
+        # Closing is work of the last one there, as on the tablet.
+        self._check_allowed(active[-1:].workcenter_id)
+
+    @api.model
+    def _counted(self, document):
+        """Whether a tablet said what was used for exactly this quantity: that is not asked again."""
+        active = document.workorder_ids.filtered(lambda order: order.state != "cancel")
+        last = active[-1:]
+        return (
+            self._floor() is not None
+            and last.state == "done"
+            and self._consumption(document) != "strict"
+            and not document.product_uom_id.compare(
+                last.qty_produced, document.qty_producing
+            )
+        )
 
     # -- what was not scanned ------------------------------------------------------------------
 
@@ -112,6 +128,8 @@ class PanBarcode(models.AbstractModel):
     def _use_components(self, document, answers, everything):
         """Components and by-products of which less was scanned than goes with what was made."""
         others = self._open_moves(document) - self._main_moves(document)
+        if self._counted(document):
+            others -= document.move_raw_ids
         short = {}
         for product, moves in others.grouped("product_id").items():
             left = self._expected(moves) - self._picked(moves)

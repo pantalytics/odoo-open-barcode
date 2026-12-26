@@ -112,7 +112,8 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
 8. **Then Odoo's own Produce All closes the order**, with whatever other apps have to say to that. A quality check that is open comes as its own dialog;
    a failed one refuses.
 9. **Next to a shop floor tablet the work orders are the tablet's:** while one is open or has steps to do, Validate is refused and names it. A component of
-   a work center with allowed operators is refused for anybody else, by the employee of the user. Without a shop floor Odoo finishes the work orders, as its own button does.
+   a work center with allowed operators is refused for anybody else, by the employee of the user, and so is Validate at the last work center. What the tablet
+   said was used is not asked again. Without a shop floor Odoo finishes the work orders, as its own button does.
 10. **New order:** New on Manufacturing, or New Manufacturing Order under a scanned product, asks how many, confirms and reserves. Odoo picks the bill of materials.
 11. **Scrap** is for a component, says what and how many, and cannot be undone: so it asks. It is booked once, by number, like a scan.
 12. **Rights** are those of Manufacturing and Inventory together.

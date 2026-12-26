@@ -228,10 +228,8 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def _check_worker(self, document, products):
         """A work center can have allowed operators. A scan is no way around that."""
-        floor = self._floor()
-        if floor is None:
+        if self._floor() is None:
             return
-        employee = self.env.user.employee_id
         active = document.workorder_ids.filtered(lambda order: order.state != "cancel")
         last = active[-1:]
         moves = self._all_moves(document).filtered(
@@ -244,6 +242,11 @@ class PanBarcode(models.AbstractModel):
                 centers |= own.workcenter_id
             elif last.state != "done":
                 centers |= last.workcenter_id
+        self._check_allowed(centers)
+
+    @api.model
+    def _check_allowed(self, centers):
+        floor, employee = self._floor(), self.env.user.employee_id
         for center in centers:
             if not floor._is_allowed(center, employee):
                 raise Refused("worker", floor._not_allowed_text(center, employee))
