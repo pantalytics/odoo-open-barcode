@@ -6,7 +6,8 @@
             <button type="button" class="btn btn-light" t-on-click="back" aria-label="Back"><i class="fa fa-arrow-left"/></button>
             <div class="flex-grow-1 overflow-hidden">
                 <h1 class="fs-4 m-0 text-truncate" t-out="work ? work.document.name : 'Barcode'"/>
-                <div class="text-muted text-truncate" t-if="work and (work.document.partner or work.document.origin)">
+                <div class="text-muted text-truncate" t-if="work and !counting and (work.document.partner or work.document.origin or work.document.state !== 'assigned')">
+                    <span t-if="work.document.state !== 'assigned'" class="badge text-bg-warning me-1" t-out="work.document.state_name"/>
                     <t t-out="work.document.partner"/> <t t-out="work.document.origin"/>
                 </div>
             </div>
