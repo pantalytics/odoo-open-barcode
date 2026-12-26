@@ -33,7 +33,7 @@
         <div t-if="state.offline or state.errors.length" class="o_pan_offline text-bg-warning px-3 py-2 d-flex justify-content-between align-items-center gap-2">
             <span>
                 <i class="fa fa-chain-broken me-2"/>
-                <t t-if="state.offline">Not connected.</t>&#160;
+                <span t-if="state.offline" class="me-2">Not connected.</span>
                 <span t-foreach="state.errors" t-as="error" t-key="error_index" class="me-2"><strong t-out="error.name"/>: <t t-out="error.message"/></span>
                 <strong t-if="state.waiting"><t t-out="state.waiting"/> scans kept on this device</strong>
             </span>

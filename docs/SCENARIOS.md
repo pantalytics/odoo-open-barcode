@@ -50,7 +50,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | L01 L02 | Receiver | Scans a product with lots, then a new lot number, and a second one | The lot is made at validation, pieces are on it; a line for each lot | must | browser L01 |
 | L03 | Receiver | Scans 5 serial numbers after the product | 5 pieces, each its own number | must | browser L03 |
 | L04 | Receiver | Scans the same serial number twice | Refused, stays 1 | must | browser L04, unit, js |
-| T11 | Two people | Scan one serial number on two receipts; or count it where Odoo does not have it | Not in stock twice: the second is refused at Validate; the count asks, and says where it is | must | browser T11, unit |
+| T11 | Two people | Scan one serial number on two receipts; or take or count it where Odoo does not have it | Not in stock twice: the second is refused at Validate, taking it is refused, the count asks; all say where it is | must | browser T11, unit |
 | L05 | Receiver | Validates while a lot number is missing | Not booked, says which product | must | browser L05, unit |
 | L06 | Receiver | Waits for a lot and scans a product by mistake | Seen as the product, never made into a lot number | must | browser L06 |
 | L08 L07 | Picker | Scans another lot than reserved, in stock; or the reserved one | A question; Yes takes that lot and frees the other; the reserved one needs no question and no product first | must | browser L08 L07 |
@@ -85,7 +85,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | M08 | Picker | Owner's goods (consignment) and own goods of one product | The owner of what was reserved stays on the line; stock per owner is right | | browser M08 |
 | M09 M10 | Picker | Picks a batch of 3 deliveries; and a product none of them asks for | Each piece says for which transfer; Validate does them all; the other product is refused * | must | browser M09 M10 M12 M13, unit |
 | T02 T16 | Picker | Batch: scans a package that is for two deliveries; or presses All on the keypad | Refused, scan what is in it; or divided over the deliveries * | must | browser T02 T16b, unit, js |
-| T03 | Picker | Taps the row of one location and types a quantity | Taken from that location; the keypad says from where and to where * | must | browser T03, unit, js |
+| T03 | Picker | Taps the row of one location and types a quantity | Taken from that location; the keypad says from where and to where; of a package that went whole only 0 can be typed * | must | browser T03, unit, js |
 | M11 | Picker | Scans the return slip of a delivery and its return code | A return, ready to scan | | browser M11 |
 
 ## Counting
@@ -132,13 +132,13 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | N04 | Receiver | Validates while offline | Not possible yet, says so; nothing half | must | browser N04 N04b |
 | N05 | Receiver | Session ended | Scans stay on the device until signed in again | must | browser N05 N05b |
 | N06 | Two people | Scan the same transfer at the same time | Both count; each sees the other's within seconds | must | browser N06 |
-| N07 T01 T07 | Two people | Both take the last piece asked | The second is told it is one too many and not booked; OK takes that away; Undo leaves the piece of the other | must | browser N07 T01, unit, js |
+| N07 T01 T07 T21 | Two people | Both take the last piece asked | The second is told it is one too many and not booked; OK takes that away; Undo leaves the piece of the other; the next scan still says what it did | must | browser N07 T01 T21, unit, js |
 | N08 | Two people | One types a quantity on a line the other just changed | Told, not overwritten; the scans before it stand as they were | must | browser N08, unit, js |
 | N09 | Receiver | Transfer was validated or cancelled by somebody else | Told; the scan is not booked and stays readable until OK | must | browser N09 |
 | T08 | Two people | Log in after each other on one device while scans wait | The next one sees whose scans wait; they are booked once, when their own user is back | must | browser T08, unit, js |
 | T09 | Receiver | Scans of one company wait, goes on in another | Each goes to its own company; one document that fails does not hold up another | must | browser T09, unit, js |
 | T17 | Receiver | The storage of the device is full | Said; the scans are still sent while the page is open | | browser T17, js |
-| N10 | Receiver | 300 lines, scans on | Under 100 ms from the last key to the screen * | must | browser N10: the middle of 60 scans 57 and 86 ms in two runs with the processor slowed 4 times, the slowest 387 ms |
+| N10 | Receiver | 300 lines, scans on | Under 100 ms from the last key to the screen * | must | browser N10: the middle of 60 scans 51 to 86 ms in four runs with the processor slowed 4 times; the slowest one 166 to 387 ms |
 
 ## Rights and companies
 
@@ -158,10 +158,10 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | S03 | Warehouse manager | Prints the command sheet | One page with the codes | | browser S03, looked at the PDF; not scanned from paper |
 | S04 | Warehouse manager | Comes from Enterprise with barcodes and nomenclatures | They are standard fields, and work | must | browser (all checks use the standard fields); no Enterprise backup tried |
 | S05 | Warehouse manager | Comes with settings per operation type | They do what they did | | ✗: not mapped yet, see DESIGN.md |
-| S06 | Administrator | Uninstalls | Transfers, lots and stock stay | | hand: transfers, quants and lines the same before and after |
+| S06 | Administrator | Uninstalls, also while scans wait on a device | Transfers, lots and stock stay; the scans stay on the device and are booked once when the app is back | | hand: transfers, quants and lines the same before and after; two scans waited, and were booked after installing again |
 
 ## All of it at once
 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
-| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead network; on receipts, deliveries, moves, batches, counts and in two companies | Stock is what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; RANDOM_RUN |
+| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead network; on receipts, deliveries, moves, batches, counts and in two companies | Stock is what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference |

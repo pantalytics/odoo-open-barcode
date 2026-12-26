@@ -125,7 +125,8 @@ async function scan(page, ...codes) {
 // Scan one code and wait for what the screen says about it: its text, and whether it was good.
 async function scanned(page, code) {
     const line = page.locator(".o_pan_message");
-    // Scans before this one can still wait for the server.
+    // Scans before this one can still wait to be drawn, or for the server.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.waitForSelector('.o_pan_message[data-waiting="0"]');
     const before = await line.getAttribute("data-count");
     await scan(page, code);

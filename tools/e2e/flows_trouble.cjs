@@ -245,7 +245,7 @@ module.exports = async ({w, u, shot, press, finish, open}) => {
         const cookies = await context.cookies();
         await context.clearCookies();
         await scan(page, x.barcode, x.barcode);
-        await page.waitForSelector(".o_pan_offline");
+        await page.locator(".o_pan_offline", {hasText: "2 scans kept"}).waitFor();
         const text = await waiting();
         await context.addCookies(cookies);
         await page.click(".o_pan_offline button");

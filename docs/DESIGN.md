@@ -68,6 +68,9 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **A count remembers what Odoo had when it was scanned**, also without a network. When that changed it is counted again; keeping your own count is a choice.
 - **What is in hand** (scans without a place, a waiting lot, codes still looked up) is kept on the device per user and document for 14 days. The answers yes
   too, and only of that user. A code is written down before it is handled. When the storage is full the screen says so.
+- **A package without a location yet takes the next one that is scanned**, for all that is in it.
+- **The number pad goes by what it showed when it was opened**, per transfer: when somebody changed it since, the typed total is refused.
+- **The big line is about the scan that was just made.** News about an earlier one has its own red bar.
 - **A document is opened with the scans that still wait for it**: the server sends the products, packages and places they name, as far as the user may see them.
 - **Scans of another user on the same device** wait for that user and are named on the screen. Nobody sends them for somebody else.
 - **A serial number is in stock once**: refused where Odoo does not have it when it has it somewhere else (the screen says where), checked again at Validate, and asked in a count when Odoo has it somewhere else. On the same
