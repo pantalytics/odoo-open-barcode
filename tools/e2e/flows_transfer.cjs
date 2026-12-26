@@ -269,13 +269,13 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         const text = await scanned(page, "OBTVALI");
         return same([text, await w.state(t)], ["wrong: Scan the lot or serial number first", "assigned"]);
     });
-    await check("L06", "a product while waiting for a lot is that product", async () => {
+    await check("L06", "a product while waiting for a lot is that product, and the other is named as not counted", async () => {
         const t = await w.transfer("in", [[lotted, 5], [p.Bolt, 1]]);
         await open(t);
         await scanned(page, lotted.barcode);
         const text = await scanned(page, p.Bolt.barcode);
         await u.settle();
-        return same([text, await w.booked(t)], [`${p.Bolt.name}: 1 / 1 Units`, {[p.Bolt.id]: 1}]);
+        return same([text, await w.booked(t)], [`${p.Bolt.name}: 1 / 1 Units\nNot counted: ${lotted.name}`, {[p.Bolt.id]: 1}]);
     });
     await check("L07", "the reserved lot, without the product", async () => {
         const t = await w.transfer("out", [[lotted, 2]]);
