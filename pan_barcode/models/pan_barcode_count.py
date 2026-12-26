@@ -52,6 +52,10 @@ class PanBarcode(models.AbstractModel):
         if product.tracking == "serial" and product.uom_id.compare(total, 1) > 0:
             raise Refused("serial", _("%s was already scanned.", lot.name))
         self._write_count(quant, location, piece, total, expected)
+        if kind == "set":
+            # A typed total has every scan before it in it.
+            quant = quant or self._quant(location, piece)
+            return product, [], self._forget(location, quant)
         booked = {
             "product": product.id,
             "lot_name": lot.name or "",
@@ -59,7 +63,19 @@ class PanBarcode(models.AbstractModel):
             "owner": piece["owner_id"].id,
             "qty": base,
         }
-        return product, [booked] if kind == "add" else [], {}
+        return product, [booked], {}
+
+    @api.model
+    def _forget(self, location, quants):
+        """These counts are typed over, applied or cleared: no scan can take a piece of them back."""
+        names = ("product_id", "package_id", "owner_id")
+        gone = {(*(q[name].id for name in names), q.lot_id.name or "") for q in quants}
+
+        def change(_scan, _at, values):
+            piece = (values["product"], values["package"], values["owner"])
+            return {"qty": 0} if (*piece, values["lot_name"]) in gone else None
+
+        return self._follow(location, change)
 
     @api.model
     def _counted_piece(self, location, scan):
@@ -163,7 +179,9 @@ class PanBarcode(models.AbstractModel):
     def _undo_count(self, location, scan):
         """Take back what these scans counted. Nothing left is not a count of 0."""
         products, moved = self.env["product.product"], {}
-        for earlier in self._scans(location, scan):
+        scans = self._scans(location, scan)
+        self._check_there(scans)
+        for earlier in scans:
             for values in earlier.booked or []:
                 piece = self._counted_piece(location, values)
                 product, quant = piece["product_id"], self._quant(location, piece)
@@ -259,6 +277,7 @@ class PanBarcode(models.AbstractModel):
             raise Ask("rest", names=self._names(rest))
         if outdated := counted.filtered("is_outdated"):
             if answers.get("moved") == "again":
+                self._forget(location, outdated)
                 outdated.action_clear_inventory_quantity()
                 return {"again": outdated.product_id.ids}
             if answers.get("moved") != "keep":
@@ -270,6 +289,7 @@ class PanBarcode(models.AbstractModel):
         for quant in outdated:
             quant.inventory_diff_quantity = quant.inventory_quantity - quant.quantity
         counted.invalidate_recordset(["is_outdated"])
+        self._forget(location, counted)
         counted.action_apply_inventory()
         return {"done": True, "count": len(counted)}
 
@@ -316,7 +336,6 @@ class PanBarcode(models.AbstractModel):
                     for quant in others[:20]
                 ],
             }
+        self._forget(location, quants)
         quants.action_clear_inventory_quantity()
-        for scan in self.env["pan.barcode.scan"]._own(location):
-            scan.booked = []
         return self._payload(location)

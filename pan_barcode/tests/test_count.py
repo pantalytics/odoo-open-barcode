@@ -99,6 +99,28 @@ class TestCount(BarcodeCase):
         self.assertTrue(self._apply()["done"])
         self.assertEqual(self._on_hand(self.product, self.shelf_a), 4)
 
+    def test_undo_of_what_is_gone(self):
+        """Typed over, cleared or applied: the scan is in the total, and taking it back would take
+        a colleague's piece."""
+        scan = {"product": self.product.id}
+        typed = {**scan, "kind": "set", "qty": 14, "base": 1}
+        for gone in ("typed", "cleared", "applied"):
+            mine = self._scan(self.shelf_a, scan)
+            if gone == "typed":
+                self._scan(self.shelf_a, typed, user=self.mate)
+            else:
+                if gone == "cleared":
+                    self.app.with_user(self.mate).clear_count(self.shelf_a.id, True)
+                else:
+                    self.app.with_user(self.mate).apply_count(self.shelf_a.id)
+                self._scan(self.shelf_a, {**scan, "qty": 14}, user=self.mate)
+            with self.subTest(gone):
+                self.assertEqual(
+                    self._codes(self._undo(self.shelf_a, *mine)), ["changed"]
+                )
+                self.app.apply_count(self.shelf_a.id)
+                self.assertEqual(self._on_hand(self.product, self.shelf_a), 14)
+
     def test_moved_while_offline(self):
         """Ten counted without a connection, four of them delivered before the count came in:
         applying it would silently put those four back."""
