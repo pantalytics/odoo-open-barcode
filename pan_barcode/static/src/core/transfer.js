@@ -594,6 +594,7 @@ export class Transfer extends Lines {
             piece,
             like,
             qty,
+            each: (this.document.pickings || []).map(({ id: one }) => [one, this.round(sum(this.alike(piece, one), "base"))]),
             unit: this.unit(product.uom),
             asked: this.document.planned ? this.round(qty + more) : 0,
             place: route.map((names, at) => names && (at ? _t("To %s", names) : _t("From %s", names))).filter(Boolean).join(" · "),
@@ -672,20 +673,27 @@ export class Transfer extends Lines {
         return this.undo();
     }
 
-    /** A typed total over the transfers of a batch: to each what it needs, the rest to the last. */
+    /**
+     * A typed total over the transfers of a batch: to each what it needs, the rest to the last. `base` is what
+     * the screen showed when the number pad was opened: the server refuses when somebody changed it since.
+     */
     divideTyped(target, qty) {
         const { product, lotName, piece } = target;
         if (!this.document.pickings) {
             return [{ picking: this.document.id, qty, base: target.qty }];
         }
+        if (qty === target.qty) {
+            return [];
+        }
         const own = this.transfersFor(product, lotName);
+        const shown = new Map(target.each);
         let left = qty;
         return own.map(({ id }) => {
-            const base = this.round(sum(this.alike(piece, id), "base"));
-            const room = this.round(this.demand(product, id) - this.picked(product, id) + base);
+            const now = sum(this.alike(piece, id), "base");
+            const room = this.round(this.demand(product, id) - this.picked(product, id) + now);
             const part = id === own.at(-1).id ? left : Math.min(left, Math.max(room, 0));
             left = this.round(left - part);
-            return { picking: id, qty: part, base };
+            return { picking: id, qty: part, base: shown.get(id) || 0 };
         });
     }
 }

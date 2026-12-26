@@ -438,6 +438,16 @@ describe("a batch", () => {
         expect(scan(work, "NUT")).toEqual({ ok: false, message: "Nut is not on this batch." });
     });
 
+    test("typed over what the screen showed when the number pad was opened, per transfer", () => {
+        const work = batch();
+        scan(work, BOLT_CODE, BOLT_CODE, BOLT_CODE);
+        const [opened, again] = [work.target(BOLT), work.target(BOLT)];
+        scan(work, BOLT_CODE); // or a colleague's, meanwhile
+        const bases = work.setQuantity(opened, 6).ops.map((op) => [op.picking, op.qty, op.base]);
+        expect(bases).toEqual([[2, 4, 1]]);
+        expect(work.setQuantity(again, 3).ops).toEqual([]);
+    });
+
     const boxed = (qty, one, two) => {
         const stock = [quant(BOLT, STOCK, qty, { package: 1 })];
         return delivery([[BOLT, one, 1], [BOLT, two, 2]], { pickings, model: "stock.picking.batch", stock });
