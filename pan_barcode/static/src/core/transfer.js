@@ -605,6 +605,9 @@ export class Transfer extends Lines {
             return wrong(_t("Scan the location first"));
         }
         const more = this.round(qty - target.qty);
+        if (more && target.qty && piece.package && piece.result === piece.package) {
+            return this.changeWhole(target, piece, qty);
+        }
         const item = { product: id, uom: product.uom, qty: more, base: more, lotName };
         let yes = [];
         if (more > 0) {
@@ -632,6 +635,23 @@ export class Transfer extends Lines {
         const name = [product.name, lotName].filter(Boolean).join(" ");
         const text = `${name}: ${this.picked(id)} ${this.unit(product.uom)}`;
         return ok(target.place ? `${text} · ${target.place}` : text, { ops, product: id });
+    }
+
+    /** A package goes as a whole: other than that it can only be taken off, with everything in it. */
+    changeWhole({ qty: base, lotName }, piece, qty) {
+        const name = this.records.name("packages", piece.package);
+        if (qty) {
+            return wrong(_t("%s goes as a whole. Type 0 to take it off.", name));
+        }
+        const uids = [...this.now].filter(([, pieces]) => pieces.some((other) => same(other, piece))).map(([uid]) => uid);
+        const mine = this.piecesOf(uids).filter((other) => same(other, piece));
+        const own = sum(mine.map((other) => ({ base: this.records.convert(other.qty, other.uom, this.product(other.product).uom) })), "base");
+        if (this.round(own) !== base) {
+            return wrong(_t("%s was scanned by somebody else.", name));
+        }
+        this.waiting = null;
+        this.undoable.push({ uids, product: piece.product, lotName, name });
+        return this.undo();
     }
 
     /** A typed total over the transfers of a batch: to each what it needs, the rest to the last. */

@@ -219,6 +219,9 @@ class Floor {
         if (!good) {
             return this.nothing({text, ops});
         }
+        if (ops[0]?.kind === "undo") {
+            return this.takenOff(who, cell, qty, ops[0]);
+        }
         const worker = this.workers.get(who);
         for (const op of ops) {
             const piece = {uid: op.uid, ...cell, qty: ops.length === 1 && this.mode !== "batch" ? qty : op.qty, picking: op.picking};
@@ -229,6 +232,17 @@ class Floor {
             this.fail(`typed ${qty} over ${shown}, sent ${ops.map((op) => `${op.qty} over ${op.base}`)}`);
         }
         worker.done = [];
+    }
+
+    // 0 typed for something in a package that went whole: all of that scan is off.
+    takenOff(who, cell, qty, {uid, of}) {
+        const worker = this.workers.get(who);
+        const pieces = worker.pieces.filter((piece) => of.includes(piece.uid));
+        if (qty || !cell.from.pack || !pieces.some((piece) => piece.p === cell.p && piece.from.pack === cell.from.pack)) {
+            this.fail(`typed ${qty} of ${cell.p.name}, and ${of} was taken off`);
+        }
+        worker.done = worker.done.filter((uids) => !uids.some((one) => of.includes(one)));
+        this.log.set(uid, {worker, kind: "undo", targets: of});
     }
 
     // -- the end ----------------------------------------------------------------------------------

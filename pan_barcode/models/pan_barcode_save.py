@@ -308,6 +308,9 @@ class PanBarcode(models.AbstractModel):
                 ),
             )
         more = product.uom_id.round(qty - now)
+        package = piece["package_id"]
+        if more and now and package and package == piece["result_package_id"]:
+            raise Refused("package", _("%s goes as a whole.", package.name))
         if more > 0:
             self._add(document, {**scan, "qty": more})
         elif more < 0:

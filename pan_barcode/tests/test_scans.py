@@ -214,6 +214,23 @@ class TestScans(BarcodeCase):
         self.assertFalse(boxes[0].parent_package_id)
         self.assertEqual(boxes[1].parent_package_id, pallet)
 
+    def test_typed_over_a_whole_package(self):
+        """A part of a package cannot go to another place while the rest stays in it."""
+        pallet, boxes = self._pallet()
+        picking = self._transfer("internal")
+        self._scan(picking, {"kind": "take", "package": pallet.id})
+        typed = {
+            "kind": "set",
+            "product": self.product.id,
+            "location": self.shelf_a.id,
+            "package": boxes[0].id,
+            "result": boxes[0].id,
+            "qty": 1,
+            "base": 3,
+        }
+        self.assertEqual(self._codes(self._scan(picking, typed)), ["package"])
+        self.assertEqual(self._picked(picking), 5)
+
     def test_undo_of_a_package(self):
         """It waits again as a package, as Odoo reserved it."""
         pallet, boxes = self._pallet()

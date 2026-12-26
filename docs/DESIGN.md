@@ -59,6 +59,7 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **A package goes as a whole or not at all**, with every package in it. In a batch it goes to the one transfer it fits; when it fits none it is refused.
   Products in hand and a package that is not empty: asked, put them in or take it. What goes in a package that stands somewhere goes there.
 - **A box that is scanned by itself is off its pallet**, for the rest of that transfer. What is put on the pallet after that stays where the pallet is.
+- **Another quantity is not typed for a package that went whole**: a part of it cannot be somewhere else than the rest. Typing 0 takes that scan off.
 - **A typed quantity is for the tapped row**: that place, lot, package and transfer, as the keypad says. Everything scanned of it before is in that total, of
   nobody any more: undo starts again after it, also for a colleague.
 - **The app chooses where pieces come from** when nobody scanned that: what was reserved, then loose goods, then a package, then an owner's. It says

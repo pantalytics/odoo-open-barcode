@@ -344,6 +344,16 @@ describe("packages", () => {
         expect([work.picked(NUT), work.picked(BOLT)]).toEqual([4, 0]);
     });
 
+    test("another quantity of a package that went whole: only 0, and that takes all of it off", () => {
+        const work = delivery(asked, { stock });
+        scan(work, "PALLET");
+        expect(work.setQuantity(work.target(NUT), 1).message).toBe("PACK6 goes as a whole. Type 0 to take it off.");
+        expect([work.picked(NUT), work.picked(BOLT)]).toEqual([4, 1]);
+        const [take] = work.pending;
+        expect(work.setQuantity(work.target(NUT), 0).ops[0]).toMatchObject({ kind: "undo", of: [take.uid] });
+        expect([work.picked(NUT), work.picked(BOLT)]).toEqual([0, 0]);
+    });
+
     test("a box taken off a pallet: what is put on the pallet stays where the pallet is", () => {
         const work = move([], { stock });
         const putIn = (name) => {
