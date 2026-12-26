@@ -1,12 +1,24 @@
 // Copyright 2026 Pantalytics
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-// Random work on random documents, by one or two people, with the network going away and the page reloaded.
+// Random work on random documents, by one or two people, with the network going away or slow, answers that get
+// lost after the server booked, scans in a row, the page reloaded, and the document left and opened again.
 // Counts by itself what was scanned: only from what a worker did and what the screen told them. In the end the
 // stock has to be exactly that. N=number of documents, SEED=which ones.
 const {BASE, RUN, check, open: browser, scan: raw, scanned, said} = require("./lib.cjs");
 const {same} = require("./data.cjs");
 const {Floor} = require("./floor.cjs");
 const SAVE = "**/pan.barcode/save";
+const FIND = "**/pan.barcode/find";
+const cut = (route) => route.abort("connectionreset");
+// The server booked it, and nobody heard.
+const lose = async (route) => {
+    await route.fetch().catch(() => {});
+    await cut(route).catch(() => {});
+};
+const slowly = async (route) => {
+    await new Promise((done) => setTimeout(done, 300 + (Date.now() % 1700)));
+    await route.continue().catch(() => {});
+};
 const OPS = "pan_barcode.scan|";
 
 module.exports = async ({w}) => {
@@ -127,7 +139,7 @@ module.exports = async ({w}) => {
         await a.call("stock.quant", "action_apply_inventory", [made]);
     }
 
-    async function makeDocument(mode, products) {
+    async function makeDocument(mode, products, floor) {
         const asked = (p) => (p.kind === "dozen" ? [p, int(1, 2), w.dozen] : [p, p.kind === "serial" ? int(1, 4) : int(1, 14)]);
         if (mode === "int") {
             const id = await a.create("stock.picking", {picking_type_id: w.int, location_id: w.stock, location_dest_id: w.stock});
@@ -141,6 +153,7 @@ module.exports = async ({w}) => {
             const ids = all.map((transfer) => transfer.id);
             const id = await a.create("stock.picking.batch", {picking_ids: [[6, 0, ids]], picking_type_id: w.out});
             await a.call("stock.picking.batch", "action_confirm", [[id]]);
+            floor.code = (await a.call("stock.picking.batch", "read", [[id], ["name"]]))[0].name;
             return {ids, names: all.map((transfer) => transfer.name), path: `odoo/barcode?screen=stock.picking.batch-${id}`};
         }
         if (mode === "count") {
@@ -279,9 +292,20 @@ module.exports = async ({w}) => {
     async function step(floor, who, mode, products, state) {
         const [p, dice] = [pick(products), random()];
         if (state.dropping && random() < 0.15) {
-            state.off = !state.off;
-            await (state.off ? people[0].page.route(SAVE, (route) => route.abort("connectionreset")) : people[0].page.unroute(SAVE));
-            floor.note(state.off ? "network off" : "network on");
+            const [ann] = people;
+            await ann.page.unroute(SAVE);
+            await ann.page.unroute(FIND);
+            state.off = state.off ? "" : pick(["off", "answers lost", "slow"]);
+            if (state.off === "slow") {
+                await ann.page.route(SAVE, slowly);
+                await ann.page.route(FIND, slowly);
+            } else if (state.off) {
+                await ann.page.route(SAVE, state.off === "off" ? cut : lose);
+            }
+            floor.note(`network: ${state.off || "on"}`);
+        }
+        if (p.kind === "plain" && (mode === "in" || mode === "count") && dice < 0.12) {
+            return burst(floor, who, p, int(2, 8));
         }
         if (dice < 0.55) {
             const boxed = p.box && random() < 0.25;
@@ -317,10 +341,56 @@ module.exports = async ({w}) => {
         if (dice < 0.96) {
             return floor.undo(who, await go(floor, who, "OBTUNDO"));
         }
-        await who.page.reload();
+        const leaves = random() < 0.5 && !(await panel(who).count());
+        if (leaves) {
+            await raw(who.page, "OBTHOME");
+            await who.page.getByText("Scan a transfer, product").waitFor();
+            await raw(who.page, floor.code);
+            await who.page.locator(".o_pan_footer, button[name=count]").first().waitFor();
+            const open = who.page.locator("button[name=count]"); // a location: count it, or see what is there
+            (await open.count()) && (await open.click());
+        } else {
+            await who.page.reload();
+        }
         await who.page.waitForSelector(".o_pan_footer");
         await who.page.evaluate(() => window.pushed.splice(0));
-        floor.note(`${who.name} reloads`);
+        floor.note(`${who.name} ${leaves ? "leaves and comes back" : "reloads"}`);
+    }
+
+    // As fast as a scanner goes, without looking. When a question comes, what is scanned after it does not count.
+    async function burst(floor, who, p, times) {
+        await who.page.evaluate(() => window.told.splice(0));
+        await raw(who.page, ...Array(times).fill(p.barcode));
+        await who.page.waitForTimeout(150); // the last one can still be on its way
+        let text = await answer(who);
+        const asked = await panel(who).count();
+        if (asked) {
+            text = await press(who, panel(who).locator("[name=no]"));
+        }
+        const result = await done(floor, who, `${times} x ${p.barcode}`, text);
+        if (!asked && result.ops.length !== times) {
+            floor.fail(`${times} scans of ${p.name} in a row, ${result.ops.length} counted, "${text}"`);
+        }
+        for (const op of result.ops) {
+            floor.item(who, p, 1, {text: asked ? `${p.name}: ` : text, ops: [op], good: true}, op !== result.ops.at(-1));
+        }
+    }
+
+    // The rows say what the floor knows: per product, on every screen, also what a colleague did.
+    async function shows(floor, who) {
+        const read_ = () =>
+            who.page.locator(".o_pan_row").evaluateAll((rows) => rows.map((row) => [Number(row.dataset.product), Number(row.querySelector(".o_pan_qty").innerText)]));
+        let got;
+        for (let i = 0; i < 50; i++) {
+            const shown = {};
+            (await read_()).forEach(([id, qty]) => qty && (shown[id] = Math.round(((shown[id] || 0) + qty) * 100) / 100));
+            got = same(shown, floor.done());
+            if (got === true) {
+                return true;
+            }
+            await who.page.waitForTimeout(250);
+        }
+        return got;
     }
 
     async function validate(floor, mode, state) {
@@ -363,7 +433,7 @@ module.exports = async ({w}) => {
         }
         const floor = new Floor(n, transfer, owner, products);
         const [ann, bob] = people;
-        const state = {dropping: random() < 0.35 || mode === "company", off: false, zero: random() < 0.4};
+        const state = {dropping: random() < 0.35 || mode === "company", off: "", zero: random() < 0.4};
         const wrong = [];
         const expect = (what, got) => got !== true && wrong.push(`${what}: ${got}`);
         try {
@@ -382,10 +452,11 @@ module.exports = async ({w}) => {
                     await scanned(ann.page, p.barcode);
                 }
                 first = {t, p, qty};
-                state.off = true;
+                state.off = "off";
                 await ann.page.evaluate(() => window.pushed.splice(0));
             }
-            const doc = mode === "company" ? await second(products) : await makeDocument(mode, products);
+            const doc = mode === "company" ? await second(products) : await makeDocument(mode, products, floor);
+            floor.code ||= mode === "count" ? shelves.A.barcode : (await a.call("stock.picking", "read", [[doc.ids[0]], ["name"]]))[0].name;
             floor.names = doc.names || [];
             await openAt(ann, doc.path, mode === "company" ? String(company) : String(home));
             const who = [ann];
@@ -404,10 +475,8 @@ module.exports = async ({w}) => {
                 await step(floor, worker, transfer, products, state);
                 expect("refused", await read(floor, worker));
             }
-            if (state.off) {
-                await ann.page.unroute(SAVE);
-                state.off = false;
-            }
+            await ann.page.unroute(SAVE);
+            await ann.page.unroute(FIND);
             for (const worker of who) {
                 expect("sending", await settle(worker));
                 await worker.page.waitForTimeout(100);
@@ -417,6 +486,9 @@ module.exports = async ({w}) => {
             const order = await a.call("pan.barcode.scan", "search_read", [domain, ["uid", "result"]], {order: "id"});
             floor.replay(order);
             wrong.push(...floor.wrong);
+            for (const worker of who) {
+                expect(`${worker.name}'s screen`, await shows(floor, worker));
+            }
             if (first) {
                 expect("first company", same(await w.booked(first.t), {[first.p.id]: first.qty}));
             }
@@ -449,6 +521,7 @@ module.exports = async ({w}) => {
             console.log(`     document ${n} (SEED ${process.env.SEED || 7})\n       ${[...wrong, "--", ...floor.notes].join("\n       ")}`);
             for (const {page} of people) {
                 await page.unroute(SAVE).catch(() => {});
+                await page.unroute(FIND).catch(() => {});
                 await page.evaluate(() => localStorage.clear()).catch(() => {});
             }
         }

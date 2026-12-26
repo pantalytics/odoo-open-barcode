@@ -77,7 +77,8 @@ class Floor {
         worker.pieces.push(...pieces);
         worker.done.push(ops.map((op) => op.uid));
     }
-    item(who, p, qty, {text, ops, good}) {
+    // `more`: another scan came right after it, the text is about that one.
+    item(who, p, qty, {text, ops, good}, more = false) {
         Floor.scans++;
         if (!good) {
             return this.nothing({text, ops});
@@ -102,6 +103,14 @@ class Floor {
         }
         const piece = (op) => ({uid: op.uid, p, lot, qty: ops.length > 1 ? op.qty : qty, from, dest: worker.there, result: "", picking: op.picking, transfer: this.transferOf(whom, op, ops)});
         this.add(who, ops, ops.map(piece));
+        // "Bolt: 3 / 5 Units": alone and with nothing refused, a worker can count along.
+        const count = /: ([\d.]+)/.exec(parts[at]);
+        if (!more && count && this.workers.size === 1 && !this.known.size && !this.refusals.size) {
+            const total = round(this.open(worker).filter((item) => item.piece.p === p).reduce((sum, item) => sum + item.qty, 0));
+            if (Number(count[1]) !== total) {
+                this.fail(`"${text}", and ${total} were scanned`);
+            }
+        }
     }
     transferOf(whom, op, ops) {
         return whom.length === 1 ? whom[0] : whom[ops.indexOf(op)] || "";
@@ -301,6 +310,14 @@ class Floor {
             }
         }
         this.now = this.state(order.filter((scan) => scan.result.ok));
+    }
+    // Per product, what was scanned.
+    done() {
+        const all = {};
+        for (const [piece, at] of this.now) {
+            all[piece.p.id] = round((all[piece.p.id] || 0) + at.qty);
+        }
+        return Object.fromEntries(Object.entries(all).filter(([, qty]) => qty));
     }
     hasWork() {
         return [...this.now.values()].some((at) => at.qty || (this.mode === "count" && at.typed));
