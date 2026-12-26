@@ -31,8 +31,12 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
    parts, command), so it works at scanning speed. Unknown ones go to the server once.
 4. **More than asked** is never silent: a clear question once per line. A product that is not on the document: a question too, or
    refused when the operation type says so.
-5. **Saving:** every scan is kept on the device first and sent in order with its own number; the server takes each number once. Two people on one
-   document see each other's lines; a conflict is shown, never overwritten in silence.
+5. **Saving:** every scan is kept on the device first and sent in order with its own number; the server takes each number once, whoever sends it.
+   **The server keeps what each number booked, and everything later names the number.** An undo, a shelf or a package says "of these scans", never "of
+   pieces that look like this": the browser does not describe again what it thinks the server did. A scan carries what the screen showed and what was
+   meant: place, lot, package, transfer, the quantity seen, and only the questions that were really answered with yes (`yes`). The server checks the
+   same things and refuses what was not answered. Its answer says what was booked (`booked`), and the screen goes on from that.
+   Every document has its own queue, sent in its own company: one that fails never holds up another.
 6. **Settings per operation type** (order of scanning, location required, extra products allowed, allow full reservation, ...), with safe defaults that need no setup.
 7. **Rights** are those of Inventory; the app opens nothing extra, also not over RPC.
 8. Barcodes for commands (validate, cancel, next, print) can be printed on one sheet.
