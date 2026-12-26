@@ -1,5 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+import runpy
+from pathlib import Path
 from uuid import uuid4
 
 from odoo.exceptions import AccessError
@@ -428,3 +430,19 @@ class TestScans(BarcodeCase):
         picking.action_assign()
         self._scan(picking, *[{"product": self.product.id}] * 17)
         self.assertEqual((self._picked(picking), self._waiting(picking)), (17, 7))
+
+    def test_update_from_a_number_per_user(self):
+        """The first version took a number once per user: twice the same must not stop the update."""
+        picking = self._transfer("incoming", (self.product, 5))
+        scans = self.env["pan.barcode.scan"].sudo()
+        self.env.cr.execute(
+            "ALTER TABLE pan_barcode_scan DROP CONSTRAINT pan_barcode_scan_uid_uniq"
+        )
+        values = {"uid": "twice", "res_model": picking._name, "res_id": picking.id}
+        first, later = scans.create(
+            [{**values, "user_id": user.id} for user in (self.user, self.mate)]
+        )
+        script = Path(__file__).parents[1] / "migrations/19.0.1.2.0/pre-migrate.py"
+        runpy.run_path(str(script))["migrate"](self.env.cr, "19.0.1.0.0")
+        scans.invalidate_model()
+        self.assertEqual((first.uid, later.uid), ("twice", f"twice#{later.id}"))
