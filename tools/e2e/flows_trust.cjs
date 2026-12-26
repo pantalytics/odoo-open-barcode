@@ -348,6 +348,25 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         await page.unroute("**/pan.barcode/find");
         return same([got, twice, all], [true, {[x.id]: 1}, true]);
     });
+    await check("T24", "booked, the answer lost, and the transfer opened again: the screen counts it once", async () => {
+        const x = await w.product("Mango");
+        const t = await w.transfer("in", [[x, 9]]);
+        await open(t);
+        await page.route(SAVE, async (route) => {
+            await route.fetch().catch(() => {});
+            await cut(route).catch(() => {});
+        });
+        await scan(page, x.barcode);
+        await scanned(page, x.barcode);
+        const got = await booked(t, {[x.id]: 2});
+        await page.reload();
+        await page.waitForSelector(".o_pan_footer");
+        const shown = await page.locator(".o_pan_row .o_pan_qty").innerText();
+        const text = await scanned(page, x.barcode);
+        await page.unroute(SAVE);
+        const undone = await scanned(page, "OBTUNDO");
+        return same([got, shown, text, undone, await booked(t, {[x.id]: 2})], [true, "2", `${x.name}: 3 / 9 Units`, `Undone: ${x.name}`, true]);
+    });
     await check("T16", "Start Again asks when a colleague counted there too", async () => {
         const place = await shelf("Trust 16");
         const x = await w.product("Cable");

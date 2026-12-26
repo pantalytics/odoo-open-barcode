@@ -431,6 +431,18 @@ class TestScans(BarcodeCase):
         self._scan(picking, *[{"product": self.product.id}] * 17)
         self.assertEqual((self._picked(picking), self._waiting(picking)), (17, 7))
 
+    def test_opened_after_a_lost_answer(self):
+        """The device still has a scan that was booked: it is told, or the screen counts it twice."""
+        picking = self._transfer("incoming", (self.product, 5))
+        [mine] = self._scan(picking, {"product": self.product.id})
+        [theirs] = self._scan(picking, {"product": self.product.id}, user=self.mate)
+        ops = [
+            {"uid": uid, "kind": "add", "product": self.product.id, "qty": 1}
+            for uid in (mine["uid"], theirs["uid"], "not yet")
+        ]
+        payload = self.app.open_document(picking._name, picking.id, ops)
+        self.assertEqual(payload["taken"], [mine["uid"]])
+
     def test_update_from_a_number_per_user(self):
         """The first version took a number once per user: twice the same must not stop the update."""
         picking = self._transfer("incoming", (self.product, 5))

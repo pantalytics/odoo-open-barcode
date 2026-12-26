@@ -71,6 +71,16 @@ export class Work {
         this.touch();
     }
 
+    /**
+     * With the scans that wait on the device. Of some the server never got to say that it took them (`taken`): those
+     * are in the lines already.
+     */
+    open(payload, ops) {
+        const taken = new Set(payload.taken);
+        this.pending = ops.filter((op) => !taken.has(op.uid));
+        this.load(payload);
+    }
+
     /** The server answered: what these scans booked, or why not. */
     confirm({ results, part }) {
         const byUid = new Map(results.map((result) => [result.uid, result]));

@@ -106,8 +106,7 @@ export class WorkScreen extends Component {
         }
         this._work = this.counting ? new Count(payload) : new Transfer(payload);
         this.parser = new BarcodeParser({ nomenclature: payload.settings.nomenclature });
-        this.work.pending = queue.of(model, id).map((entry) => entry.op);
-        this.work.load(payload);
+        this.work.open(payload, queue.of(model, id).map((entry) => entry.op));
         this.restoreScreen();
         this.state.ready = true;
         if (!payload.document.open) {

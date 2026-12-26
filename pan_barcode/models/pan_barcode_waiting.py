@@ -26,7 +26,11 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _add_waiting(self, document, payload, scans):
-        """What these scans name goes along, as far as this user may see it."""
+        """What these scans name goes along, as far as this user may see it. And which of them were
+        taken already (`taken`), when the device never heard: they are in the lines."""
+        numbers = [scan.get("uid") for scan in scans if isinstance(scan, dict)][:5000]
+        own = self.env["pan.barcode.scan"]._own(document, numbers)
+        payload["taken"] = own.mapped("uid")
         pieces = [
             piece
             for scan in scans[:500]
