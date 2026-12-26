@@ -130,7 +130,9 @@ export class Transfer extends Work {
         const asked = this.demand(item.product);
         const complete = this.document.planned && asked && now >= asked;
         const count = this.document.planned && asked ? `${now} / ${asked}` : `${now}`;
-        return ok(`${product.name}: ${count} ${this.unit(product.uom)}`, { ops, complete, product: item.product });
+        const whom = this.forWhom(ops);
+        const text = `${product.name}: ${count} ${this.unit(product.uom)}`;
+        return ok(whom ? `${whom} · ${text}` : text, { ops, complete, product: item.product });
     }
 
     /** Where the pieces come from and go to: what was scanned, else what Odoo planned. */
@@ -165,6 +167,9 @@ export class Transfer extends Work {
             return null;
         }
         const asked = this.demand(item.product);
+        if (!asked && this.document.pickings) {
+            return wrong(_t("%s is not on this batch.", product.name));
+        }
         if (!asked && type.extra === "refuse") {
             return wrong(_t("%s is not on this transfer.", product.name));
         }
@@ -229,9 +234,33 @@ export class Transfer extends Work {
         return reasons;
     }
 
-    /** One scan over the transfers of a batch. A single transfer takes everything. */
+    /**
+     * One scan over the transfers of a batch: to each what it still needs, the rest to the last. Pieces of a
+     * box that is for two transfers are counted one by one. A single transfer takes everything.
+     */
     divide(item) {
-        return [{ qty: item.qty, picking: this.document.model === "stock.picking" ? this.document.id : false }];
+        const pickings = this.document.pickings;
+        if (!pickings) {
+            return [{ qty: item.qty, uom: item.uom, picking: this.document.id }];
+        }
+        const own = pickings.filter((picking) => this.moves.some((move) => move.product === item.product && move.picking === picking.id));
+        const parts = [];
+        let left = item.base;
+        for (const { id } of own) {
+            const room = this.round(this.demand(item.product, id) - this.picked(item.product, id));
+            const part = id === own.at(-1).id ? left : Math.min(left, Math.max(room, 0));
+            if (part > 0) {
+                parts.push(part === item.base ? { qty: item.qty, uom: item.uom, picking: id } : { qty: part, uom: this.product(item.product).uom, picking: id });
+                left = this.round(left - part);
+            }
+        }
+        return parts;
+    }
+
+    /** For which transfer of the batch the last piece is. */
+    forWhom(ops) {
+        const names = ops.map((op) => this.document.pickings?.find((picking) => picking.id === op.picking)?.name);
+        return [...new Set(names.filter(Boolean))].join(", ");
     }
 
     remember(pieces, ops, { placed = false, packed = false } = {}) {

@@ -131,6 +131,7 @@
             </span>
             <span t-foreach="details" t-as="line" t-key="line.id" class="o_pan_detail d-flex justify-content-between gap-3" t-att-class="{ 'text-muted': !line.picked }">
                 <span class="text-break">
+                    <span t-if="line.picking" class="me-3"><i class="fa fa-truck me-1"/><t t-out="line.picking"/></span>
                     <span t-if="line.lot" class="me-3"><i class="fa fa-barcode me-1"/><t t-out="line.lot"/></span>
                     <span t-if="line.package" class="me-3"><i class="fa fa-archive me-1"/><t t-out="line.package"/></span>
                     <span t-if="line.result" class="me-3"><i class="fa fa-sign-in me-1"/><t t-out="line.result"/></span>

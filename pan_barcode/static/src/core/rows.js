@@ -15,7 +15,8 @@ function detail(work, line, counting) {
     }
     const result = typeof line.result === "string" ? line.result : work.records.name("packages", line.result);
     const dest = line.dest !== work.document.dest ? work.records.name("locations", line.dest) : "";
-    return { ...parts, result: result || (line.result ? "…" : ""), dest };
+    const picking = work.document.pickings?.find((other) => other.id === line.picking)?.name || "";
+    return { ...parts, picking, result: result || (line.result ? "…" : ""), dest };
 }
 
 function addRow(rows, key, product, location) {

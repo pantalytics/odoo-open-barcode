@@ -17,9 +17,9 @@ export class Transfers extends Home {
 
     async more() {
         try {
-            const { transfers, total } = await callServer("transfers", [this.props.typeId, this.state.transfers.length]);
-            this.state.transfers.push(...transfers);
-            this.state.total = total;
+            const { transfers, total, batches = [] } = await callServer("transfers", [this.props.typeId, this.state.transfers.filter((other) => !other.batch).length]);
+            this.state.transfers.push(...batches.map((batch) => ({ ...batch, batch: true })), ...transfers);
+            this.state.total = total + this.state.transfers.filter((other) => other.batch).length;
         } catch (error) {
             this.say("wrong", error.data?.message || _t("Not connected. Try again."));
         }
