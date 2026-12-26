@@ -147,6 +147,7 @@ export class Transfer extends Lines {
 
     scanned(ops, product, lotName, { placed = false, packed = false, name = "" } = {}) {
         const uids = ops.map((op) => op.uid);
+        this.drop(product);
         this.waiting = null;
         this.current = product;
         this.lotName = lotName;

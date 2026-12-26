@@ -167,6 +167,12 @@ msgstr "%s is geen locatie om te tellen."
 
 #. module: pan_barcode
 #. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode.py:0
+msgid "%s is not a quantity."
+msgstr "%s is geen hoeveelheid."
+
+#. module: pan_barcode
+#. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_validate.py:0
 msgid "%s is not done yet, so there is nothing to return."
 msgstr "%s is nog niet gereed, er is dus niets te retourneren."
@@ -616,6 +622,12 @@ msgstr "Niet geteld. Een moment."
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/app.xml:0
+msgid "Not counted:"
+msgstr "Niet geteld:"
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Not everything was scanned"
 msgstr "Niet alles is gescand"
@@ -670,7 +682,8 @@ msgstr "Niets te doen"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/core/work.js:0
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_undo.py:0 code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Nothing to undo. Change the quantity on the line."
 msgstr "Niets ongedaan te maken. Wijzig de hoeveelheid op de regel."
 

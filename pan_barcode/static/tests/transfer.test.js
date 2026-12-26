@@ -124,6 +124,17 @@ describe("lots", () => {
         expect(picked(work)).toEqual(["Glue NEW-1 Vendors>Stock 2 Units", "Glue NEW-2 Vendors>Stock 1 Units"]);
     });
 
+    test("another product while one waits for its lot: that one is not counted, and named", () => {
+        const work = receipt([[GLUE, 9], [NUT, 1]]);
+        scan(work, "GLUE", "GLUE", "L1", "NUT");
+        expect(work.takeDropped()).toBe(null);
+        scan(work, "GLUE", "NUT");
+        scan(work, "DRILL"); // a question first: more NUT than asked was not answered yet
+        expect(work.takeDropped()).toBe(GLUE);
+        expect(work.takeDropped()).toBe(null);
+        expect(work.picked(GLUE)).toBe(1);
+    });
+
     test("a package or a shelf of somebody else is not a new lot", () => {
         const work = receipt([[GLUE, 9]]);
         expect(scan(work, "GLUE", "PACK-9").message).toBe("Scan the lot or serial number first");

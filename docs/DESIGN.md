@@ -70,12 +70,17 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
   too, and only of that user. A code is written down before it is handled. When the storage is full the screen says so.
 - **A package without a location yet takes the next one that is scanned**, for all that is in it.
 - **The number pad goes by what it showed when it was opened**, per transfer: when somebody changed it since, the typed total is refused.
-- **The big line is about the scan that was just made.** News about an earlier one has its own red bar.
+- **The big line is about the scan that was just made.** News about an earlier one has its own red bar. Green is for what was counted: a product that
+  still needs its lot is amber, and when another product is scanned instead, the line says under it which one was not counted.
+- **Who leaves a document while a code is looked up scanned it all the same**: the closed screen books it, and the document opens again after that. What
+  needs an answer waits on the device for who opens the document next. A button that was pressed is too late.
+- **An answer at Validate or Apply is for what the question showed** (`sig`). When somebody changed the document meanwhile, it is asked again.
 - **A document is opened with the scans that still wait for it**: the server sends the products, packages and places they name, as far as the user may see them.
 - **Scans of another user on the same device** wait for that user and are named on the screen. Nobody sends them for somebody else.
 - **A serial number is in stock once**: refused where Odoo does not have it when it has it somewhere else (the screen says where), checked again at Validate, and asked in a count when Odoo has it somewhere else. On the same
   location it is counted where Odoo has it (its package, or loose), and the screen says that.
 - **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
+  Our own part of a scan is about 20 ms of that; the slowest scans are the browser that draws (the first one) or cleans its memory.
 - Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.
 
 ## Open

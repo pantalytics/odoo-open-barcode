@@ -29,26 +29,29 @@ function addRow(rows, key, product, location) {
 function transferRows(work) {
     const rows = new Map();
     const byLocation = work.takesFromStock && work.settings.locations;
-    const total = new Map();
+    // Per product in one go: asking the work for each row looks at every line again, three hundred times.
+    const [demand, picked, total] = [new Map(), new Map(), new Map()];
+    const count = (sums, product, qty) => sums.set(product, (sums.get(product) || 0) + qty);
+    work.moves.forEach((move) => count(demand, move.product, move.demand));
     for (const line of work.lines) {
         const row = addRow(rows, byLocation ? `${line.product}-${line.location}` : `${line.product}`, line.product, byLocation && line.location);
         row.lines.push(line);
         row.done += line.picked ? line.base : 0;
         row.asked += line.base;
-        total.set(line.product, (total.get(line.product) || 0) + line.base);
+        count(total, line.product, line.base);
+        line.picked && count(picked, line.product, line.base);
     }
     // What is asked and has no line: nothing in stock for it, or never reserved.
-    for (const product of new Set(work.moves.map((move) => move.product))) {
-        const missing = work.round(work.demand(product) - (total.get(product) || 0));
+    const first = new Map([...rows.values()].reverse().map((row) => [row.product, row]));
+    for (const product of demand.keys()) {
+        const missing = work.round(demand.get(product) - (total.get(product) || 0));
         if (missing > 0 || !total.has(product)) {
-            const own = [...rows.values()].find((row) => row.product === product);
-            const row = own || addRow(rows, `${product}-`, product, false);
+            const row = first.get(product) || addRow(rows, `${product}-`, product, false);
             row.asked += Math.max(missing, 0);
         }
     }
     for (const row of rows.values()) {
-        const asked = work.demand(row.product);
-        const more = work.round(work.picked(row.product) - asked);
+        const more = work.round((picked.get(row.product) || 0) - (demand.get(row.product) || 0));
         row.asked = work.document.planned ? work.round(row.asked) : 0;
         if (work.document.planned && more > 0) {
             row.asked = work.round(Math.max(row.asked - more, 0));

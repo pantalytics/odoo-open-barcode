@@ -84,6 +84,7 @@ export class Count extends Work {
         }
         const op = { kind: "add", ...this.piece(item, line), qty: item.qty, expected: line?.expected || 0, yes: this.answered(reasons) };
         const ops = this.commit([op]);
+        this.drop(item.product);
         this.waiting = null;
         this.current = item.product;
         this.lotName = item.lotName;

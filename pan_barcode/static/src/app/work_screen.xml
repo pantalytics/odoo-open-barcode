@@ -5,7 +5,7 @@
         <header class="o_pan_header d-flex align-items-center gap-2 p-2 border-bottom">
             <button type="button" class="btn btn-light" t-on-click="back" aria-label="Back"><i class="fa fa-arrow-left"/></button>
             <div class="flex-grow-1 overflow-hidden">
-                <h1 class="fs-4 m-0 text-truncate" ><t t-if="work" t-out="work.document.name"/><t t-else="">Barcode</t></h1>
+                <h1 class="fs-5 m-0 text-break"><t t-if="work" t-out="work.document.name"/><t t-else="">Barcode</t></h1>
                 <div class="text-muted text-truncate" t-if="work and !counting and (work.document.partner or work.document.origin or work.document.state !== 'assigned')">
                     <span t-if="work.document.state !== 'assigned'" class="badge text-bg-warning me-1" t-out="work.document.state_name"/>
                     <t t-out="work.document.partner"/> <t t-out="work.document.origin"/>

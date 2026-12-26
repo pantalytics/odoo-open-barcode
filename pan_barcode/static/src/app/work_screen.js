@@ -383,7 +383,10 @@ export class WorkScreen extends Component {
         } else if (!result.ok) {
             this.say("wrong", result.message);
         } else {
-            this.say("ok", result.message, result.complete ? "done" : result.hold ? "ask" : "ok");
+            // Amber while the lot is missing: green is for what was counted.
+            this.say(result.hold ? "more" : "ok", result.message, result.complete ? "done" : result.hold ? "ask" : "ok");
+            const dropped = this.work.takeDropped();
+            this.state.message.dropped = dropped ? this.work.product(dropped).name : "";
         }
         this.last = { uids: (result.ops || []).map((op) => op.uid), at: Date.now() };
         if (result.ops?.length) {
@@ -508,7 +511,7 @@ export class WorkScreen extends Component {
         }
         const target = this.work.target(id, place);
         if (this.work.isTracked(product) && !target.lotName) {
-            this.work.waiting = { product: id, qty: 1, uom: product.uom };
+            this.work.waiting = { product: id, qty: 1, uom: product.uom, tapped: true };
             this.draw();
             return this.say("", _t("Scan the lot or serial number of %s", product.name));
         }

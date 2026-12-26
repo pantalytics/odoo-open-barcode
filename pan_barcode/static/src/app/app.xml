@@ -56,10 +56,12 @@
         <div class="o_pan_message px-3 py-2 fs-4 fw-bold" role="status" aria-live="assertive" t-att-class="{
             'text-bg-success': props.message.type === 'ok' and !props.waiting,
             'text-bg-danger': props.message.type === 'wrong',
+            'text-bg-warning': props.message.type === 'more',
             'text-bg-light': !props.message.type or (props.message.type === 'ok' and props.waiting),
         }" t-att-data-count="props.message.count" t-att-data-waiting="props.waiting or 0">
-            <i t-if="props.message.type" class="fa me-2" t-att-class="props.message.type === 'ok' ? 'fa-check' : 'fa-exclamation-triangle'"/>
+            <i t-if="props.message.type" class="fa me-2" t-att-class="{ ok: 'fa-check', more: 'fa-barcode' }[props.message.type] || 'fa-exclamation-triangle'"/>
             <span data-text="1" t-out="props.message.text"/>
+            <small t-if="props.message.dropped" class="o_pan_dropped d-block fs-6"><i class="fa fa-exclamation-triangle me-1"/>Not counted: <t t-out="props.message.dropped"/></small>
             <small t-if="props.waiting" class="d-block fs-6"><t t-out="props.waiting"/> scans waiting</small>
         </div>
     </t>

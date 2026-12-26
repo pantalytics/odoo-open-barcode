@@ -38,6 +38,7 @@ export class Work {
         this.current = null; // the product that was scanned last
         this.lotName = ""; // its lot
         this.waiting = null; // {product, qty, uom}: scanned, its lot is not yet
+        this.dropped = null; // a product of which the lot never came
         this.undoable = []; // [{uids, product, lotName}]
         this.refused = []; // numbers of refused scans that were taken off here
         this.booked = new Map();
@@ -174,6 +175,19 @@ export class Work {
         return [...new Set(reasons.filter((reason) => this.allowed.has(reason.key)).map((reason) => reason.kind))];
     }
 
+    /** Another product was scanned while this one waited for its lot: it is not counted, and somebody has to know. */
+    drop(product) {
+        if (this.waiting && !this.waiting.tapped && this.waiting.product !== product) {
+            this.dropped = this.waiting.product;
+        }
+    }
+
+    takeDropped() {
+        const { dropped } = this;
+        this.dropped = null;
+        return dropped;
+    }
+
     undo() {
         if (this.waiting) {
             this.waiting = null;
@@ -298,6 +312,7 @@ export class Work {
             if (!isSerial && this.current === id && this.lotName && !waiting) {
                 lotName = this.lotName;
             } else {
+                this.drop(id);
                 this.current = id;
                 this.lotName = "";
                 this.waiting = { product: id, qty, uom };

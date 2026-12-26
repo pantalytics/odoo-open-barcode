@@ -27,6 +27,15 @@ export class Sound {
         this.storage.setItem("pan_barcode.muted", this.muted ? "1" : "0");
     }
 
+    /** Making the first one takes a phone a tenth of a second: not while somebody waits for a scan. */
+    prepare() {
+        try {
+            this.context ||= window.AudioContext && new window.AudioContext();
+        } catch {
+            this.context = null;
+        }
+    }
+
     play(name) {
         this.last = name;
         navigator.vibrate?.(BUZZ[name]);

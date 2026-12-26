@@ -138,6 +138,9 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | T08 | Two people | Log in after each other on one device while scans wait | The next one sees whose scans wait; they are booked once, when their own user is back | must | browser T08, unit, js |
 | T09 | Receiver | Scans of one company wait, goes on in another | Each goes to its own company; one document that fails does not hold up another | must | browser T09, unit, js |
 | T17 | Receiver | The storage of the device is full | Said; the scans are still sent while the page is open | | browser T17, js |
+| T22 T23 | Receiver | Goes back while a scan is still looked up or booked, with or without opening the transfer again | Counted once; the screen shows what was booked | must | browser T22 T23 |
+| | Two people | One answers "Set to 0", "No Backorder" or "Take Everything" while the other changed the document | Asked again with what is there now | must | unit |
+| | Receiver | Scans a product with a serial number, forgets the number and scans the next product | Amber, not green; then it says which product was not counted | | js, looked at on 360 and 390 px |
 | N10 | Receiver | 300 lines, scans on | Under 100 ms from the last key to the screen * | must | browser N10: with the processor slowed 4 times the middle of 60 scans is 51 to 61 ms in six runs and 100 ms in one, on a busy machine; the slowest single scan 166 to 418 ms |
 
 ## Rights and companies
@@ -147,7 +150,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | A01 A02 | Employee without Inventory | Opens the app or calls it over RPC; a portal user too | No menu; refused | must | browser A01 A02, unit (each method, also over RPC) |
 | A03 | Inventory user | Receives, picks, counts | Can, without being Administrator; settings are for managers | must | browser (every check is done as an Inventory user), unit |
 | A04 | User of company A | Scans a transfer of company B | Not opened, and not told what it is; who may work in B is told to switch * | must | unit |
-| A05 | Attacker | Sends a line, lot or location of another transfer with the scan | Refused | must | unit |
+| A05 | Attacker | Sends a line, lot or location of another transfer with the scan; endless quantities, made-up numbers and ids | Refused, one by one | must | unit |
 
 ## Settings, coming from Enterprise
 
@@ -164,4 +167,4 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
-| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead network; on receipts, deliveries, moves, batches, counts and in two companies | Stock is what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference |
+| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead or slow network, answers lost after booking, scans in a row, leaving and coming back; on receipts, deliveries, moves, batches, counts and in two companies | Stock, the rows and the big line are what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference |

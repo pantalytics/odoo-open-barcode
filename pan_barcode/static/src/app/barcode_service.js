@@ -74,6 +74,7 @@ export const panBarcodeService = {
             queue.flush();
         }
         const closing = new Map(); // per document: what a closed screen still has to handle
+        const sound = new Sound(browser.localStorage);
         return {
             closing,
             /** Waits while the page goes away. */
@@ -81,11 +82,12 @@ export const panBarcodeService = {
             bus,
             queue,
             memory,
-            sound: new Sound(browser.localStorage),
+            sound,
             /** The screen that takes scans now. Gives a function to stop. */
             take(callback) {
                 handler = callback;
                 opening = false;
+                sound.prepare();
                 const waiting = early;
                 early = [];
                 waiting.forEach((code) => handler(code));
