@@ -19,7 +19,7 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 | Module | What | Licence |
 |---|---|---|
 | `pan_barcode` | The scanning screens. Depends on `stock`, `barcodes`, `barcodes_gs1_nomenclature` | LGPL-3 |
-| `pan_barcode_batch`, `pan_barcode_mrp` | Install themselves: batches; components and finished products of a manufacturing order | LGPL-3 |
+| `pan_barcode_batch`, `pan_barcode_mrp` | Install themselves: batches and waves; components and finished products of a manufacturing order | LGPL-3 |
 
 ## Decisions
 
@@ -37,6 +37,30 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 7. **Rights** are those of Inventory; the app opens nothing extra, also not over RPC.
 8. Barcodes for commands (validate, cancel, next, print) can be printed on one sheet.
 9. The camera uses what Odoo Community already ships; if it does not work on a browser, say so.
+
+## Decided while building
+
+- **A package or location after products is for those products**, a location before products for what comes. The next products start again.
+- **A product scanned by itself on an unplanned transfer** needs no question: nothing was asked. New opens an empty transfer of yours again if there is one.
+- **A lot number goes before a product only while a product waits for its lot.** The same number on two products: the product scanned last.
+- **Questions are not answered by a scan** of a product: that sounds the alarm. Only Yes and No, on the screen or from the sheet.
+- **The scans the server took are kept 90 days** by their number (`pan.barcode.scan`), refusals too: a scan sent again gets the same answer.
+- **Undo puts the quantity back on a line that waits**, as it was reserved. It does not reserve again, so it never takes another transfer's goods.
+- **A batch is one document.** Each piece says for which transfer; one package is for one transfer; a product nobody asked for is refused. A transfer
+  of which nothing was scanned is named first and then leaves the batch, as Odoo does.
+- **A count is applied by the counter**, per location; what somebody moved since is counted again. Blind count is a setting of the company.
+- **A transfer of another company** is not named; who may work in that company is told which one to switch to.
+- **The scan counts in the unit of what was scanned** (a box, a piece). Odoo rounds units to their decimals: 17 pieces of an order in dozens leave a
+  rest of 0.58 dozen.
+- **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
+- Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.
+
+## Open
+
+- `pan_barcode_mrp` is not built.
+- Migrate (done 4): barcodes, packagings and nomenclatures are Community's own fields and stay. The settings per operation type of an Enterprise
+  backup are not carried over to the `pan_barcode_` fields yet: that mapping belongs in Migrate.
+- The camera was tried with a film of a label in Chromium, not on a real phone. No rugged scanner was tried either.
 
 ## Rules
 
