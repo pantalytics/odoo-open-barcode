@@ -138,7 +138,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | T08 | Two people | Log in after each other on one device while scans wait | The next one sees whose scans wait; they are booked once, when their own user is back | must | browser T08, unit, js |
 | T09 | Receiver | Scans of one company wait, goes on in another | Each goes to its own company; one document that fails does not hold up another | must | browser T09, unit, js |
 | T17 | Receiver | The storage of the device is full | Said; the scans are still sent while the page is open | | browser T17, js |
-| N10 | Receiver | 300 lines, scans on | Under 100 ms from the last key to the screen * | must | browser N10: the middle of 60 scans 51 to 86 ms in four runs with the processor slowed 4 times; the slowest one 166 to 387 ms |
+| N10 | Receiver | 300 lines, scans on | Under 100 ms from the last key to the screen * | must | browser N10: with the processor slowed 4 times the middle of 60 scans is 51 to 61 ms in six runs and 100 ms in one, on a busy machine; the slowest single scan 166 to 418 ms |
 
 ## Rights and companies
 
