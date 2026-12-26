@@ -371,8 +371,10 @@ module.exports = async ({w}) => {
         if (!asked && result.ops.length !== times) {
             floor.fail(`${times} scans of ${p.name} in a row, ${result.ops.length} counted, "${text}"`);
         }
+        // The first of them can be refused before the last is scanned: then the line counts without those.
+        const refused = await who.page.locator(".o_pan_problems").count();
         for (const op of result.ops) {
-            floor.item(who, p, 1, {text: asked ? `${p.name}: ` : text, ops: [op], good: true}, op !== result.ops.at(-1));
+            floor.item(who, p, 1, {text: asked ? `${p.name}: ` : text, ops: [op], good: true}, refused || op !== result.ops.at(-1));
         }
     }
 
