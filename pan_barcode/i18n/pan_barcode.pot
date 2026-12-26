@@ -91,6 +91,18 @@ msgid "%s does not fit one transfer. Scan what is in it."
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s goes as a whole."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s goes as a whole. Type 0 to take it off."
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "%s is a lot of several products. Scan the product first."
@@ -205,6 +217,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%s was already scanned."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s was scanned by somebody else."
 msgstr ""
 
 #. module: pan_barcode
@@ -604,6 +622,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Not for a count"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/count.js:0
+msgid "Not in a package"
 msgstr ""
 
 #. module: pan_barcode

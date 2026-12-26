@@ -93,6 +93,18 @@ msgid "%s does not fit one transfer. Scan what is in it."
 msgstr "%s past niet op één verplaatsing. Scan wat erin zit."
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+msgid "%s goes as a whole."
+msgstr "%s gaat als geheel."
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s goes as a whole. Type 0 to take it off."
+msgstr "%s gaat als geheel. Typ 0 om hem eraf te halen."
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "%s is a lot of several products. Scan the product first."
@@ -208,6 +220,12 @@ msgstr "%s was al gereed"
 #: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%s was already scanned."
 msgstr "%s is al gescand."
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "%s was scanned by somebody else."
+msgstr "%s is door iemand anders gescand."
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -607,6 +625,12 @@ msgstr "Niet alles is gescand"
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Not for a count"
 msgstr "Niet voor een telling"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/count.js:0
+msgid "Not in a package"
+msgstr "Niet in een verpakking"
 
 #. module: pan_barcode
 #. odoo-python
