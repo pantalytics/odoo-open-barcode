@@ -118,6 +118,11 @@ export class Home extends Component {
         return this.barcode.open(`stock.location-${id}`);
     }
 
+    /** What waits for a code that was scanned: [{title, cards}]. */
+    get lists() {
+        return [{ title: _t("Transfers"), cards: this.state.found.transfers }];
+    }
+
     get soundLabel() {
         return this.state.muted ? _t("Sound On") : _t("Sound Off");
     }

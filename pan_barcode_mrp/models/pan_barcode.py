@@ -205,7 +205,10 @@ class PanBarcode(models.AbstractModel):
             "used": document.move_raw_ids.filtered(
                 lambda move: move.state != "cancel"
             ).product_id.ids,
-            "lots": document.lot_producing_ids.mapped("name"),
+            # The lot of somebody else; that of a scan is on its line.
+            "lots": document.lot_producing_ids.filtered(
+                lambda lot: lot.pan_barcode_production_id != document
+            ).mapped("name"),
             "consumption": self._consumption(document),
         }
 

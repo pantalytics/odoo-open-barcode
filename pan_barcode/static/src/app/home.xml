@@ -69,11 +69,13 @@
                 </span>
             </div>
         </t>
-        <t t-if="state.found.transfers.length">
-            <h2 class="fs-5 mt-3">Transfers</h2>
-            <div class="o_pan_cards">
-                <TransferCard t-foreach="state.found.transfers" t-as="transfer" t-key="transfer.id" transfer="transfer" onClick="() => this.openWork(transfer)"/>
-            </div>
+        <t t-foreach="lists" t-as="list" t-key="list.title">
+            <t t-if="list.cards.length">
+                <h2 class="fs-5 mt-3" t-out="list.title"/>
+                <div class="o_pan_cards">
+                    <TransferCard t-foreach="list.cards" t-as="transfer" t-key="transfer.model + transfer.id" transfer="transfer" onClick="() => this.openWork(transfer)"/>
+                </div>
+            </t>
         </t>
     </t>
 
