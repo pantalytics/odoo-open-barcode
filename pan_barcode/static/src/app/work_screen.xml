@@ -13,7 +13,7 @@
             </div>
             <t t-if="state.ready and !state.finished">
                 <span t-if="!counting and progress.all" class="o_pan_progress fs-4 fw-bold flex-shrink-0"><t t-out="progress.done"/>/<t t-out="progress.all"/></span>
-                <button t-if="work.document.open" type="button" class="btn btn-light" name="type" t-on-click="() => this.openHand('code')" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
+                <button t-if="work.document.open or work.scraps" type="button" class="btn btn-light" name="type" t-on-click="() => this.openHand('code')" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
                 <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
                 <button type="button" class="btn btn-light" name="menu" t-on-click="() => state.menu = !state.menu" aria-label="Menu"><i class="fa fa-ellipsis-v"/></button>
             </t>

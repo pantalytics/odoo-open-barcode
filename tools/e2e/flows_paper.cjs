@@ -115,7 +115,10 @@ module.exports = async ({w, u, picker, shot, press, finish, open}) => {
         const back = await page.locator("button[name=home]").count();
         await press("scrap");
         await says("Scan the product to scrap");
-        await scanned(page, vase.barcode);
+        // The label is broken too: typed.
+        await press("type");
+        await page.locator(".o_pan_field").first().fill(vase.barcode);
+        await page.locator(".o_pan_panel [name=ok]").click();
         await type(2);
         await question().waitFor();
         await choose("Scrap");

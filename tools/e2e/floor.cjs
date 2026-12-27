@@ -141,6 +141,12 @@ class Floor {
             }
         }
     }
+    // Whose a counted piece is: nobody's, unless all that is known there of this lot is of the owner.
+    ownerHere(p, lot, pack) {
+        const cells = (this.stock.get(p.id) || []).filter((cell) => cell.place === "Shelf A" && cell.qty && cell.lot === lot && cell.pack === pack);
+        const counted = [...this.workers.values()].flatMap((one) => one.pieces).some((piece) => piece.p === p && piece.lot === lot && piece.from.pack === pack && !piece.from.owner);
+        return cells.length && !counted && cells.every((cell) => cell.owner) ? this.owner : "";
+    }
     // One code with several in it, items: [[product, lot], ...], one of each. A serial number is in one place.
     several(who, items, {text, ops, good}) {
         Floor.scans++;
@@ -156,7 +162,7 @@ class Floor {
         const pieces = items.map(([p, lot], at) => {
             const cell = (this.stock.get(p.id) || []).find((other) => other.lot === lot);
             const isNew = this.mode === "in" || p.made;
-            const from = this.mode === "count" ? {place: "Shelf A", pack: worker.pack, owner: ""} : {place: isNew ? "" : cell.place, pack: "", owner: ""};
+            const from = this.mode === "count" ? {place: "Shelf A", pack: worker.pack, owner: this.ownerHere(p, lot, worker.pack)} : {place: isNew ? "" : cell.place, pack: "", owner: ""};
             const transfer = this.transfers.get(scans[at].picking) || "";
             const box = scans[at].box ? this.boxOf(text, transfer) : "";
             return {uid, p, lot, qty: 1, from, dest: worker.there, result: box, planned: box, picking: scans[at].picking, transfer};
