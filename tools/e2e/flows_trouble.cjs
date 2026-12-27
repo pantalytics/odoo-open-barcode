@@ -78,6 +78,23 @@ module.exports = async ({w, u, shot, press, finish, open}) => {
         const menu = await page.locator(".o_pan_menu").count();
         return same([menu, await booked(t, {[x.id]: 2})], [0, true]);
     });
+    await check("X19", "a double tap on OK does not press the button that was under the number pad", async () => {
+        const x = await w.product("Double Tap");
+        const t = await w.transfer("in", [[x, 5]]);
+        await open(t);
+        await scanned(page, x.barcode);
+        await page.click(".o_pan_current button");
+        await page.click('.o_pan_panel [data-key="5"]');
+        const ok = await page.locator(".o_pan_panel [name=ok]").boundingBox();
+        const validate = await page.locator("button[name=validate]").boundingBox();
+        const spot = [ok.x + ok.width - 20, validate.y + validate.height / 2];
+        const isOver = spot[0] > validate.x && spot[1] > ok.y && spot[1] < ok.y + ok.height;
+        await page.mouse.dblclick(...spot, {delay: 30});
+        await u.settle(800);
+        const after = [isOver, await w.state(t), await page.locator("button[name=home]").count()];
+        await finish();
+        return same([after, await w.total(x)], [[true, "assigned", 0], 5]);
+    });
     await check("X05", "390 pixels: buttons of 48 and more, nothing off the screen", async () => {
         const x = await w.product("An uncommonly long name of a product that does not fit on one line of a telephone, stainless");
         const t = await w.transfer("in", [[x, 12345]]);

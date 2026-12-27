@@ -111,7 +111,7 @@
             </footer>
         </t>
 
-        <div t-if="state.question" class="o_pan_panel" role="alertdialog">
+        <div t-if="state.question" t-key="state.message.count" class="o_pan_panel" role="alertdialog">
             <div class="o_pan_sheet p-3">
                 <h2 t-if="state.question.title" class="fs-3" t-out="state.question.title"/>
                 <ul class="list-unstyled fs-5 o_pan_reasons"><li t-foreach="state.question.lines" t-as="line" t-key="line_index" t-out="line"/></ul>
