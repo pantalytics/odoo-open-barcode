@@ -147,3 +147,24 @@ class TestBox(BarcodeCase):
         for code, record in ((self.batch.name, self.batch), (other.name, other)):
             found = self.app.scan([code], self.warehouse.out_type_id.id)
             self.assertEqual((found["model"], found["id"]), (record._name, record.id))
+
+    def test_scrap(self):
+        """Odoo reserves somewhere else what was there: the box that was planned stays."""
+        shelves = self.shelf_a | self.shelf_b
+        for shelf in shelves:
+            self._put(self.product, 4, shelf)
+        [scrapped] = self._scan(
+            self.batch,
+            {
+                "kind": "scrap",
+                "product": self.product.id,
+                "qty": 9,
+                "location": self.stock.id,
+            },
+        )
+        self.assertTrue(scrapped["ok"])
+        lines = self.batch.move_line_ids
+        self.assertTrue(lines.location_id & shelves)
+        self.assertEqual(
+            self._boxes(False), {(self.one, "BOX-1"): 3, (self.two, "BOX-2"): 3}
+        )
