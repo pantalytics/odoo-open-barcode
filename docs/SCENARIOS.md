@@ -136,6 +136,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | C11 | Counter | A request with and without Show Expected Quantity | Without it no answer of the server has the quantity, and not the screen | must | browser C11, unit, js |
 | C12 | Shopkeeper | A requested count without storage locations | The button opens the request on the stock location, or all of it when there is none | must | browser C12 (the setting only in the answer to the screen) |
 | C13 | Office | A new year: every product is due by itself | Not a request, also when the company chose another day | must | unit |
+| C14 | Hasty | A scan is refused, but that answer is lost; it is sent again | Refused again, and taken off the screen | must | unit, random |
 | T16 | Counter | Start Again, while a colleague counted there too | Asked, with the names; No keeps their count * | must | browser T16, unit |
 
 ## GS1 and nomenclature

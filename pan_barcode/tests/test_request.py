@@ -388,3 +388,17 @@ class TestRequest(BarcodeCase):
                 [result] = self._scan(self.shelf_a, {**scan, "seen": made_up})
                 self.assertFalse(result["ok"])
         self.assertFalse(self._quant(self.product).inventory_quantity_set)
+
+    def test_refused_and_the_answer_lost(self):
+        """Sent again it is refused again, and the screen is told what is there: it still shows
+        the scan as counted, and nothing else changed."""
+        self._put(self.product, 10, self.shelf_a)
+        shelf = self.shelf_a.id
+        scan = {"uid": "lost", "kind": "add", "product": self.product.id, "qty": 0}
+        sig = self.app.open_document("stock.location", shelf)["sig"]
+        for again in (False, True):
+            with self.subTest(again=again):
+                answer = self.app.save("stock.location", shelf, [scan], sig)
+                self.assertFalse(answer["results"][0]["ok"])
+                self.assertEqual(answer["part"]["only"], [self.product.id])
+                self.assertEqual(len(answer["part"]["lines"]), 1)
