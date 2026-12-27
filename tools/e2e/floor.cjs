@@ -204,6 +204,12 @@ class Floor {
         }
         this.log.set(ops[0].uid, {worker, kind: "place", targets, place});
     }
+    // What was scrapped from exactly there: the package that goes after that has so much less.
+    offOf(p, cell) {
+        const gone = [...this.log].filter(([uid]) => this.alive(uid)).flatMap(([, op]) => op.scrapped || []);
+        const at = ({place, pack, owner}, lot) => this.key(place, lot, pack, owner);
+        return gone.filter((piece) => piece.p === p && at(piece.from, piece.lot) === at(cell, cell.lot)).reduce((all, piece) => all + piece.qty, 0);
+    }
     package(who, code, {text, ops, good}) {
         Floor.scans++;
         const worker = this.workers.get(who);
@@ -216,8 +222,9 @@ class Floor {
             const pieces = [];
             for (const p of this.products) {
                 for (const cell of this.stock.get(p.id) || []) {
-                    if (cell.pack && (cell.pack === code || this.packs.get(cell.pack).parent === code)) {
-                        pieces.push({uid: op.uid, p, lot: cell.lot, qty: cell.qty, from: cell, dest: worker.there, result: this.mode === "mrp" ? "" : cell.pack, picking: op.picking, transfer: whom});
+                    const qty = round(cell.qty - this.offOf(p, cell));
+                    if (qty > 0 && cell.pack && (cell.pack === code || this.packs.get(cell.pack).parent === code)) {
+                        pieces.push({uid: op.uid, p, lot: cell.lot, qty, from: cell, dest: worker.there, result: this.mode === "mrp" ? "" : cell.pack, picking: op.picking, transfer: whom});
                     }
                 }
             }
