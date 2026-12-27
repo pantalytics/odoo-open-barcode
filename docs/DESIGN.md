@@ -193,6 +193,13 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
 - Migrate (done 4): barcodes, packagings and nomenclatures are Community's own fields and stay. What the settings per operation type mean here is in
   PARITY.md under For Migrate; carrying them over from a backup belongs in Migrate.
 - The camera was tried with a film of a label in Chromium, not on a real phone. No rugged scanner was tried either.
+- Known and left, small:
+  - A device that stands still for more than 150 ms in the middle of a scan makes two codes of it: that is Odoo's own reader. A long code with
+    several in it can then be cut inside a number; the app asks about the rest. `barcode.max_time_between_keys_in_ms` in the system parameters makes it wait longer.
+  - Undo right after a scrap takes back the scan before the scrap. The message names the product. A scrap itself has no undo, as in Odoo.
+  - Print and Return on a transfer that was deleted meanwhile end in an error of Odoo, not in "does not exist any more".
+  - A blind count hides amounts on every screen; what the browser receives still has them, for who opens the developer tools.
+  - A tab that stays open on the old version during an update has to be reloaded before it scans where the source location is required.
 
 ## Rules
 
