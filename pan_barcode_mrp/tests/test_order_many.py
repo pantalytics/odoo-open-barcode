@@ -19,7 +19,9 @@ class TestOrderMany(OrderCase):
         machine = self._product("Machine", tracking="serial")
         self._bom(machine, (self.serial, 1))
         order = self._order(machine, qty=2)
-        used = [self._add(self.serial, lot_name=f"PART-{at}") for at in (0, 2)]
+        used = [
+            self._add(self.serial, lot_name=f"PART-{at}", yes=["lot"]) for at in (0, 2)
+        ]
         made = [self._add(machine, lot_name=f"MADE-{at}") for at in range(2)]
         [wrong] = self._scan(order, self._many(*used, *made, made[0]))
         self.assertFalse(wrong["ok"])

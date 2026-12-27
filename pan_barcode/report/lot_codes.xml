@@ -3,7 +3,7 @@
     <template id="lot_codes_page">
         <div class="page">
             <h2 t-if="title" class="mb-4" t-out="title"/>
-            <div t-foreach="doc._pan_barcode_codes()" t-as="group" class="mb-4">
+            <div t-foreach="lots_of._pan_barcode_codes()" t-as="group" class="mb-4">
                 <h4 t-out="group['product'].display_name"/>
                 <div t-foreach="group['codes']" t-as="one" class="d-inline-block align-top me-4 mb-3" style="width: 60mm; page-break-inside: avoid;">
                     <div t-out="one['code']" t-options="{'widget': 'barcode', 'symbology': 'QR', 'width': 800, 'height': 800, 'img_style': 'width: 48mm; height: 48mm'}"/>
@@ -21,7 +21,7 @@
     <template id="report_lots">
         <t t-call="web.html_container">
             <t t-call="web.basic_layout">
-                <t t-set="doc" t-value="docs"/>
+                <t t-set="lots_of" t-value="docs"/>
                 <t t-call="pan_barcode.lot_codes_page"/>
             </t>
         </t>
@@ -32,6 +32,7 @@
             <t t-foreach="docs" t-as="doc">
                 <t t-call="web.basic_layout">
                     <t t-set="title" t-value="doc.name"/>
+                    <t t-set="lots_of" t-value="doc"/>
                     <t t-call="pan_barcode.lot_codes_page"/>
                 </t>
             </t>
