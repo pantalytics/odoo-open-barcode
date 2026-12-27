@@ -50,6 +50,9 @@ class PanBarcode(models.AbstractModel):
                 name: line[name]
                 for name in ("lot_id", "package_id", "owner_id", "location_id")
             }
+            if piece.get("box"):
+                # It waits for the box that was planned, also when it went in another one.
+                back["result_package_id"] = piece["box"]
             dest = (
                 move.location_dest_id
                 if line.pan_barcode_placed

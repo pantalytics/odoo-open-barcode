@@ -19,6 +19,7 @@
                             <field name="pan_barcode_over" widget="radio" options="{'horizontal': true}"/>
                             <field name="pan_barcode_extra" widget="radio" options="{'horizontal': true}"/>
                             <field name="pan_barcode_lot" widget="radio" options="{'horizontal': true}" groups="stock.group_production_lot" invisible="code == 'incoming'"/>
+                            <field name="pan_barcode_hide_lots" groups="stock.group_production_lot" invisible="code == 'incoming'"/>
                         </group>
                     </group>
                 </page>

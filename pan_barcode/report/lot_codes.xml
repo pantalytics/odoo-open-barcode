@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="lot_codes_page">
+        <div class="page">
+            <h2 t-if="title" class="mb-4" t-out="title"/>
+            <div t-foreach="doc._pan_barcode_codes()" t-as="group" class="mb-4">
+                <h4 t-out="group['product'].display_name"/>
+                <div t-foreach="group['codes']" t-as="one" class="d-inline-block align-top me-4 mb-3" style="width: 60mm; page-break-inside: avoid;">
+                    <div t-out="one['code']" t-options="{'widget': 'barcode', 'symbology': 'QR', 'width': 800, 'height': 800, 'img_style': 'width: 48mm; height: 48mm'}"/>
+                    <strong><t t-out="len(one['names'])"/> lots/serial numbers</strong>
+                    <div class="small" style="overflow-wrap: anywhere;" t-out="', '.join(one['names'])"/>
+                </div>
+                <div t-if="group['apart']">
+                    <strong>Not in a code</strong>
+                    <div t-foreach="group['apart']" t-as="lot"><t t-out="lot['name']"/> (<t t-out="lot['qty']"/>)</div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="report_lots">
+        <t t-call="web.html_container">
+            <t t-call="web.basic_layout">
+                <t t-set="doc" t-value="docs"/>
+                <t t-call="pan_barcode.lot_codes_page"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_transfer_lots">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.basic_layout">
+                    <t t-set="title" t-value="doc.name"/>
+                    <t t-call="pan_barcode.lot_codes_page"/>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <record id="action_report_lots" model="ir.actions.report">
+        <field name="name">Lot/Serial Numbers in One Barcode</field>
+        <field name="model">stock.lot</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">pan_barcode.report_lots</field>
+        <field name="binding_model_id" ref="stock.model_stock_lot"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_transfer_lots" model="ir.actions.report">
+        <field name="name">Lot/Serial Numbers in One Barcode</field>
+        <field name="model">stock.picking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">pan_barcode.report_transfer_lots</field>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[Command.link(ref('stock.group_production_lot'))]"/>
+    </record>
+</odoo>

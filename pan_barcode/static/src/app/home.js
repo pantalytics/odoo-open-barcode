@@ -76,7 +76,7 @@ export class Home extends Component {
         this.state.busy = true;
         let found;
         try {
-            found = await callServer("scan", [this.codes(code)]);
+            found = await callServer("scan", [this.codes(code), this.props.typeId || false]);
         } catch (error) {
             return this.say("wrong", error.data?.message || _t("Not connected. Scan again."));
         } finally {

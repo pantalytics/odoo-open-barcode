@@ -83,6 +83,25 @@
         }
     }
 
+    // A transfer of a batch: its colour beside its name, never instead of it. No green, amber or red: those say how far it is.
+    $transfers: #1565c0, #7b1fa2, #00838f, #6d4c41, #c2185b, #37474f, #5c6bc0, #9e6c00;
+
+    .o_pan_transfer {
+        border-left: 8px solid;
+        margin-top: 4px;
+        padding-left: 8px;
+    }
+
+    .o_pan_transfer_name {
+        font-weight: 600;
+    }
+
+    @for $at from 1 through length($transfers) {
+        .o_pan_transfer_#{$at} {
+            border-left-color: nth($transfers, $at);
+        }
+    }
+
     .o_pan_camera {
         height: 34vh;
         flex-shrink: 0;

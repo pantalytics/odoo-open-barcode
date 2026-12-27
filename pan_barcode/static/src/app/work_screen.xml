@@ -132,9 +132,9 @@
                     <small class="fs-6 fw-normal ms-1" t-out="props.row.unit"/>
                 </span>
             </span>
-            <span t-foreach="details" t-as="line" t-key="line.id" class="o_pan_detail d-flex justify-content-between gap-3" t-att-class="{ 'text-muted': !line.picked }">
+            <span t-foreach="details" t-as="line" t-key="line.id" class="o_pan_detail d-flex justify-content-between gap-3" t-attf-class="{{line.picked ? '' : 'text-muted'}} {{line.colour ? 'o_pan_transfer o_pan_transfer_' + line.colour : ''}}">
                 <span class="text-break">
-                    <span t-if="line.picking" class="me-3"><i class="fa fa-truck me-1"/><t t-out="line.picking"/></span>
+                    <span t-if="line.picking" class="me-3 o_pan_transfer_name" t-att-class="{ 'text-success': line.complete }"><i class="fa me-1" t-att-class="line.complete ? 'fa-check' : 'fa-truck'"/><t t-out="line.picking"/></span>
                     <span t-if="line.lot" class="me-3"><i class="fa fa-barcode me-1"/><t t-out="line.lot"/></span>
                     <span t-if="line.package" class="me-3"><i class="fa fa-archive me-1"/><t t-out="line.package"/></span>
                     <span t-if="line.result" class="me-3"><i class="fa fa-sign-in me-1"/><t t-out="line.result"/></span>

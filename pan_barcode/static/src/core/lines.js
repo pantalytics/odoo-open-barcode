@@ -103,8 +103,9 @@ export class Lines extends Work {
         };
         switch (op.kind) {
             case "add":
+            case "many":
             case "take": {
-                const pieces = op.show || [{ ...only(op), lot_name: op.lot_name || "", uom: op.uom, qty: op.qty, placed: op.placed }];
+                const pieces = op.show || (op.scans || [op]).map((one) => ({ ...only(one), lot_name: one.lot_name || "", uom: one.uom, qty: one.qty, placed: one.placed, box: one.box, outer: one.outer }));
                 this.now.set(op.uid, pieces);
                 return pieces.filter(mine).forEach((piece) => this.applyAdd(piece, piece.qty));
             }
@@ -122,7 +123,7 @@ export class Lines extends Work {
                 const outer = pack && (this.goesWith(pack)?.outer || parseInt(pack.path) || pack.id);
                 const change = { result: op.package || op.name || true, outer, ...(op.home ? { dest: op.home } : {}), ...(op.settled ? { placed: true } : {}) };
                 if (op.of) {
-                    return move(op.of, (piece) => (piece.result ? {} : change));
+                    return move(op.of, (piece) => (piece.result && piece.result !== piece.box ? {} : change));
                 }
                 this.lines = this.lines.map((line) => (line.picked && !line.result && this.canPut(line.product) && mine(line) ? { ...line, ...change } : line));
                 for (const [uid, pieces] of this.now) {
@@ -141,14 +142,14 @@ export class Lines extends Work {
 
     /** A typed quantity: all pieces of one place, lot, package and transfer are of this scan from now on. */
     applySet(op, mine) {
-        const typed = { ...only(op), lot_name: op.lot_name || "", uom: this.product(op.product).uom, placed: op.placed };
+        const typed = { ...only(op), lot_name: op.lot_name || "", uom: this.product(op.product).uom, placed: op.placed, outer: op.outer };
         const piece = { ...typed, ...this.whereIs(typed, op.like) };
         for (const [uid, pieces] of this.now) {
             if (pieces.some((other) => same(other, piece))) {
                 this.now.set(uid, pieces.filter((other) => !same(other, piece)));
             }
         }
-        this.now.set(op.uid, op.qty ? [{ ...piece, qty: op.qty }] : []);
+        this.now.set(op.uid, op.qty ? [{ ...piece, qty: op.qty, box: op.box }] : []);
         if (mine(piece)) {
             const more = this.round(op.qty - op.base);
             this.free(piece, more);
@@ -176,7 +177,7 @@ export class Lines extends Work {
     /** Take scanned pieces off what still waits, or put them back. The server does it exactly. */
     free(piece, base) {
         const fits = (line) =>
-            Number(line.location === piece.location) * 2 + Number(!line.lot_name || line.lot_name === (piece.lot_name || ""));
+            Number(Boolean(piece.box) && line.result === piece.box) * 4 + Number(line.location === piece.location) * 2 + Number(!line.lot_name || line.lot_name === (piece.lot_name || ""));
         const waiting = this.linesOf(piece.product, piece.picking)
             .filter((line) => !line.picked)
             .sort((one, two) => fits(two) - fits(one));

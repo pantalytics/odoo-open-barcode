@@ -12,7 +12,8 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Lots, serial numbers, packages, owners, units, packagings | Scan them | there | L, P, R10, M08 | |
 | GS1 and default nomenclature, weights | As the nomenclature says | there | G01 to G07 | |
 | What is where | Scan a product, lot, package or location on the first screen | there | H04 | |
-| Batch and wave | One screen for all transfers | there | M09, T02 | |
+| Batch and wave | One screen for all transfers | there | M09, T02; one row for a product and place over all transfers. A batch is made in Inventory, as there | |
+| Filter a list | Scan a product, package or transfer on the list of an operation type | there | H11 | |
 | Manufacturing orders | Components, product, by-products, new orders | there | W01 to W25 | |
 | Returns | Return slip and return code | there | M11 | |
 | Commands | Validate, cancel, put in pack, print, main menu | there | X06 | |
@@ -29,15 +30,15 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Sheet with operation types | Printed with the commands | missing | | 4 |
 | Print | Operations, delivery slip, labels of products, lots and packages | partly | One report | 5 |
 | Scrap | A command on a transfer | partly | On manufacturing orders only | 6 |
-| Several serial numbers in one code | A code with all numbers of a box | missing | | 7 |
+| Several serial numbers in one code | A code with all numbers of a box | there | Q01 to Q07: all of it or nothing, on transfers, batches, counts and orders; printed for lots and for a transfer | |
 | Instructions | Description of the product for receipts, deliveries and internal transfers; the note of the transfer | missing | | 8 |
 | Lot details | Expiration date and properties, view and edit | partly | Date is taken from the code, not shown | 8 |
 | Packaging on the keypad | A button for a box of 6 | missing | | 9 |
 | Create a product from an unknown barcode | On a receipt, filled in by a paid lookup service | missing | The product with name and barcode; the paid lookup is not built | 10 |
 | Who is on it | The first one who scans is the responsible of the transfer | missing | | 11 |
 | Signature at delivery | Signed on the scanner | missing | Odoo's own signature field | 12 |
-| Batch: a colour per transfer, the box to put it in | On each line | partly | The name of the transfer, no colour and no suggested box | 13 |
-| Hide reserved lots | The picker has to look | missing | | 14 |
+| Batch: a colour per transfer, the box to put it in | On each line | there | M15 | |
+| Hide reserved lots | The picker has to look | there | H10 | |
 | List of product barcodes | Fill in many at once | missing | | 15 |
 | Install as an app on a phone | From the browser | missing | | 16 |
 | RFID and EPC | A reader reads all tags at once | not doing | Needs special readers; few small companies have them | |

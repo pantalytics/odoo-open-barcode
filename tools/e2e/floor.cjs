@@ -7,11 +7,15 @@ const round = (qty) => Math.round(qty * 100) / 100;
 class Floor {
     static scans = 0;
     static refused = 0;
+    static several = 0;
+    static boxed = 0;
 
     constructor(n, mode, owner, products) {
         Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set(), known: new Set()});
         this.stock = new Map(); // "place|lot|pack|owner" per product id
         this.packs = new Map(); // name: {place, parent}
+        this.boxes = new Map(); // transfer of a batch: the box that the office put on its lines
+        this.transfers = new Map(); // id: name
         this.scrapped = []; // pieces that were off the stock at once
     }
     // On a manufacturing order only what is made goes somewhere; a component is used up.
@@ -47,7 +51,7 @@ class Floor {
         return [...this.log.keys()];
     }
     isNamed(pack) {
-        return this.packs.has(pack) || pack.startsWith("PACK-N");
+        return this.packs.has(pack) || [...this.boxes.values()].includes(pack) || pack.startsWith("PACK-N");
     }
     // What a package goes with: the pallet it is on, or itself when it was taken off that. Nothing else is on it.
     goesWith(now, pack) {
@@ -74,8 +78,22 @@ class Floor {
         const pack = names.find((name) => name !== place && name !== owner) || "";
         return {place, pack, owner};
     }
+    // The box the screen says it goes to, when that is the one of this transfer.
+    boxOf(text, transfer) {
+        const said = text.split(" · ").find((part) => part.startsWith("To PACK")) || "";
+        const box = this.boxes.get(transfer);
+        return box && said.slice(3).split(", ").includes(box) ? box : "";
+    }
     add(who, ops, pieces) {
         const worker = this.workers.get(who);
+        // On with another box: the last one is closed.
+        const boxes = pieces.map((piece) => piece.planned).filter(Boolean);
+        for (const uid of new Set(worker.pieces.map((piece) => piece.uid))) {
+            const before = worker.pieces.filter((piece) => piece.uid === uid && piece.planned);
+            if (!before.some((piece) => boxes.includes(piece.planned))) {
+                before.forEach((piece) => (piece.closed = true));
+            }
+        }
         for (const op of ops) {
             this.log.set(op.uid, {worker, kind: "add", pieces: pieces.filter((piece) => piece.uid === op.uid)});
         }
@@ -98,7 +116,7 @@ class Floor {
         if (lot ? !p.lots.includes(lot) : p.lots.length) {
             return this.fail(`${p.name} has no lot "${lot}"`);
         }
-        const from = this.where(parts[at + 1]);
+        const from = this.where(parts.slice(at + 1).find((part) => !part.startsWith("To PACK")));
         from.pack = from.pack === "Not in a package" ? "" : from.pack || worker.pack;
         from.place ||= this.mode === "in" || p.made ? "" : this.mode === "count" ? "Shelf A" : worker.here || "Stock";
         const whom = at ? parts[0].split(", ") : [];
@@ -106,7 +124,11 @@ class Floor {
         if (ops.length > 1 && round(ops.reduce((sum, op) => sum + op.qty, 0)) !== qty) {
             this.fail(`${qty} of ${p.name} went out as ${ops.map((op) => op.qty)}`);
         }
-        const piece = (op) => ({uid: op.uid, p, lot, qty: ops.length > 1 ? op.qty : qty, from, dest: worker.there, result: "", picking: op.picking, transfer: this.transferOf(whom, op, ops)});
+        const piece = (op) => {
+            const transfer = this.transferOf(whom, op, ops);
+            const box = this.boxOf(text, transfer);
+            return {uid: op.uid, p, lot, qty: ops.length > 1 ? op.qty : qty, from, dest: worker.there, result: box, planned: box, picking: op.picking, transfer};
+        };
         this.add(who, ops, ops.map(piece));
         // "Bolt: 3 / 5 Units": alone and with nothing refused, a worker can count along.
         const count = /: ([\d.]+)/.exec(parts[at]);
@@ -116,6 +138,29 @@ class Floor {
                 this.fail(`"${text}", and ${total} were scanned`);
             }
         }
+    }
+    // One code with several in it, items: [[product, lot], ...], one of each. A serial number is in one place.
+    several(who, items, {text, ops, good}) {
+        Floor.scans++;
+        Floor.several++;
+        if (!good) {
+            return this.nothing({text, ops});
+        }
+        if (ops.length !== 1 || ops[0].kind !== "many" || ops[0].scans.length !== items.length) {
+            return this.fail(`one code with ${items.length} in it, sent ${ops.map((op) => `${op.kind} ${op.scans?.length}`)}`);
+        }
+        const worker = this.workers.get(who);
+        const [{uid, scans}] = ops;
+        const pieces = items.map(([p, lot], at) => {
+            const cell = (this.stock.get(p.id) || []).find((other) => other.lot === lot);
+            const isNew = this.mode === "in" || p.made;
+            const from = this.mode === "count" ? {place: "Shelf A", pack: worker.pack, owner: ""} : {place: isNew ? "" : cell.place, pack: "", owner: ""};
+            const transfer = this.transfers.get(scans[at].picking) || "";
+            const box = scans[at].box ? this.boxOf(text, transfer) : "";
+            return {uid, p, lot, qty: 1, from, dest: worker.there, result: box, planned: box, picking: scans[at].picking, transfer};
+        });
+        this.add(who, ops, pieces);
+        this.log.get(uid).several = true;
     }
     transferOf(whom, op, ops) {
         return whom.length === 1 ? whom[0] : whom[ops.indexOf(op)] || "";
@@ -175,7 +220,11 @@ class Floor {
         if (!/^Packed/.test(text)) {
             return this.fail(`scanned ${code}, "${text}"`);
         }
-        const targets = this.open(worker).filter((item) => !item.packed && !item.result && this.goesSomewhere(item.piece)).map((item) => item.piece.uid);
+        // A box that was planned is not chosen yet: another one takes its place. Itself, it takes what was for it.
+        const open = this.open(worker).filter((item) => !item.packed && (!item.result || !item.piece.closed) && this.goesSomewhere(item.piece));
+        const own = (uid) => open.filter((item) => item.piece.uid === uid && item.piece.planned).map((item) => item.piece.planned);
+        const isPlanned = open.some((item) => item.piece.planned === code);
+        const targets = open.map((item) => item.piece.uid).filter((uid) => !isPlanned || !own(uid).length || own(uid).includes(code));
         const [{uid, of}] = ops;
         if (Boolean(of) !== Boolean(targets.length) && !this.known.size && !this.refusals.size && this.workers.size === 1) {
             this.fail(`"${text}": ${of ? "nothing new was scanned" : "it took everything, not what was scanned"}`);
@@ -200,7 +249,9 @@ class Floor {
             this.fail(`"${text}": that is not the last scan`);
         }
         const [piece] = worker.pieces.filter((other) => of.includes(other.uid));
-        const names = piece && (this.log.get(piece.uid).took ? [this.log.get(piece.uid).took] : [piece.p.name, piece.lot]);
+        const about = piece && this.log.get(piece.uid);
+        const kinds = about?.several ? new Set(about.pieces.map((other) => other.p)).size : 0;
+        const names = piece && (about.took ? [about.took] : kinds ? [kinds > 1 ? `${kinds} products` : `${about.pieces.length} × ${piece.p.name}`] : [piece.p.name, piece.lot]);
         if (!names?.every((name) => text.includes(name))) {
             this.fail(`"${text}" is about another scan`);
         }
@@ -238,8 +289,11 @@ class Floor {
         }
         const worker = this.workers.get(who);
         for (const op of ops) {
-            const piece = {uid: op.uid, ...cell, qty: ops.length === 1 && this.mode !== "batch" ? qty : op.qty, picking: op.picking};
-            this.log.set(op.uid, {worker, kind: "set", cell, picking: op.picking, pieces: [piece]});
+            const transfer = this.transfers.get(op.picking) || "";
+            const planned = cell.result ? "" : this.boxOf(text, transfer);
+            const into = {...cell, result: cell.result || planned};
+            const piece = {uid: op.uid, ...into, planned, qty: ops.length === 1 && this.mode !== "batch" ? qty : op.qty, picking: op.picking, transfer};
+            this.log.set(op.uid, {worker, kind: "set", cell: into, picking: op.picking, pieces: [piece]});
             worker.pieces.push(piece);
         }
         if (this.mode === "batch" && ops.length && round(ops.reduce((sum, op) => sum + op.qty - op.base, 0)) !== round(qty - shown)) {
@@ -274,7 +328,7 @@ class Floor {
             const targets = new Set(op.targets);
             const mine = [...now.keys()].filter((piece) => targets.has(piece.uid));
             if (op.kind === "add") {
-                op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result), outer: this.goesSomewhere(piece) ? op.took : undefined}));
+                op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result && !piece.planned), outer: this.goesSomewhere(piece) ? op.took || piece.planned || undefined : undefined}));
             } else if (op.kind === "undo") {
                 mine.forEach((piece) => now.delete(piece));
             } else if (op.kind === "place") {
@@ -289,7 +343,7 @@ class Floor {
                 const outer = inside ? inside.outer : this.packs.get(op.name)?.parent || op.name;
                 const home = inside ? inside.place : this.packs.get(op.name)?.place;
                 const loose = targets.size ? mine : [...now.keys()];
-                for (const piece of loose.filter((other) => !now.get(other).result && this.goesSomewhere(other))) {
+                for (const piece of loose.filter((other) => (!now.get(other).result || (targets.size && now.get(other).result === other.planned)) && this.goesSomewhere(other))) {
                     const at = now.get(piece);
                     now.set(piece, {...at, result: op.name, outer, packed: true, place: home ?? at.place, placed: at.placed || (inside ? inside.placed : home !== undefined)});
                 }
@@ -298,7 +352,7 @@ class Floor {
                 const [piece] = op.pieces;
                 const outer = op.cell.result && (this.goesWith(now, op.cell.result)?.outer || op.cell.result);
                 if (piece.qty || this.mode === "count") {
-                    now.set(piece, {qty: piece.qty, place: op.cell.dest, result: op.cell.result, placed: Boolean(op.cell.dest), packed: Boolean(op.cell.result), typed: true, outer});
+                    now.set(piece, {qty: piece.qty, place: op.cell.dest, result: op.cell.result, placed: Boolean(op.cell.dest), packed: Boolean(op.cell.result && !piece.planned), typed: true, outer});
                 }
             }
         }
@@ -393,6 +447,18 @@ class Floor {
             all[piece.transfer] = round((all[piece.transfer] || 0) + at.qty);
         }
         return all;
+    }
+    // What each transfer of a batch sent, per lot and per box: "WH/OUT/1 product lot box".
+    perBox() {
+        if (this.mode !== "batch" || [...this.now.keys()].some((piece) => !piece.transfer)) {
+            return null;
+        }
+        const all = {};
+        for (const [piece, at] of this.now) {
+            const key = this.key(piece.transfer, piece.p.id, piece.lot, at.result);
+            all[key] = round((all[key] || 0) + at.qty);
+        }
+        return Object.fromEntries(Object.entries(all).filter(([, qty]) => qty));
     }
     // Boxes that went along with their pallet: they are still on it.
     nested() {

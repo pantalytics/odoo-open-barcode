@@ -94,6 +94,7 @@ class PanBarcode(models.AbstractModel):
     def _named_products(self, document, scan):
         """What the screen showed as scanned and has to show as before: the scan was refused."""
         ids = [scan.get("product"), *(scan.get("products") or [])]
+        ids += [part.get("product") for part in self._many(scan)]
         for earlier in self._scans(document, scan):
             ids += [piece["product"] for piece in earlier.booked or []]
         products = (
@@ -122,9 +123,13 @@ class PanBarcode(models.AbstractModel):
                 ),
             )
         kind = scan.get("kind")
+        if kind == "many":
+            return self._take_many(document, scan)
         if document._name == "stock.location":
             return self._apply_count(document, kind, scan)
         if kind == "add":
+            # Only the box that was planned: another one is scanned (`pack`).
+            scan = {**scan, "result": scan.get("box")}
             piece, booked = self._add(document, scan)
             return piece["product_id"], booked, {}
         if kind == "set":
@@ -183,6 +188,7 @@ class PanBarcode(models.AbstractModel):
             "picking": picking,
             "expiry": scan.get("expiry"),
             "placed": bool(scan.get("placed")),
+            "box": self._readable("stock.package", scan.get("box")),
         }
 
     @api.model
@@ -294,6 +300,7 @@ class PanBarcode(models.AbstractModel):
         base = self._to_base(piece["product_uom_id"], qty, product)
         if product.uom_id.compare(base, 0) <= 0:
             raise Refused("zero", _("A quantity of 0 was not booked."))
+        self._check_box(document, piece)
         self._check_serial(document, piece, base)
         self._check_asked(document, piece, base, scan.get("yes") or [])
         return piece, self._divide(document, piece, qty, base)

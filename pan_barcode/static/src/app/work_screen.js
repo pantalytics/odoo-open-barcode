@@ -319,7 +319,7 @@ export class WorkScreen extends Component {
         if (scan.command) {
             return this.command(scan.command);
         }
-        if (scan.offline) {
+        if (scan.offline && !scan.many) {
             // A lot number that nobody knows yet needs no server when the product waits for one.
             const lot = this.work.waiting && !this.counting && this.work.createsLots(this.work.waiting.product);
             if (!lot) {

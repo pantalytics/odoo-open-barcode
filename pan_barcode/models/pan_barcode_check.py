@@ -78,6 +78,9 @@ class PanBarcode(models.AbstractModel):
         refuse = self._rule(document, "lot", piece["product_id"]) == "refuse"
         if refuse and reserved and name not in reserved:
             raise Refused("lot", _("%s is not the lot that was reserved.", name))
+        if self._hides_lots(document):
+            # Nobody was shown which one, so there is nothing to say yes to.
+            return
         if waiting and name not in reserved and "lot" not in yes:
             raise Refused("lot", _("%s is not the lot that was reserved.", name))
 

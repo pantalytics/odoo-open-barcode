@@ -48,6 +48,11 @@ class StockPickingType(models.Model):
         help="With nothing scanned, take all quantities as asked, after a question.",
     )
 
+    pan_barcode_hide_lots = fields.Boolean(
+        "Hide Reserved Lots",
+        help="Do not show which lot or serial number was reserved.",
+    )
+
     def _pan_barcode_settings(self):
         """What the screen has to know of an operation type."""
         self.ensure_one()
@@ -62,6 +67,7 @@ class StockPickingType(models.Model):
                 "pan_barcode_lot",
                 "pan_barcode_typing",
                 "pan_barcode_all",
+                "pan_barcode_hide_lots",
             )
         }
         return {

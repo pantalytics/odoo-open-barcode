@@ -190,6 +190,22 @@ class PanBarcode(models.AbstractModel):
         return result
 
     @api.model
+    def _waiting_with(self, codes, type_id):
+        """The batches first, as on the list: by their own name, or that of a transfer in them, or by
+        what is in a transfer."""
+        cards = super()._waiting_with(codes, type_id)
+        open_ones = Domain("picking_type_id", "=", type_id) & Domain(
+            "state", "=", "in_progress"
+        )
+        batches = self.env[BATCH].search(open_ones & Domain("name", "in", codes))
+        if not batches:
+            pickings = self._waiting_pickings(codes, type_id)
+            batches = self.env[BATCH].search(
+                open_ones & Domain("picking_ids", "in", pickings.ids)
+            )
+        return self._batch_values(batches) + cards
+
+    @api.model
     def _scan_document(self, codes):
         batch = self.env[BATCH].search([("name", "in", codes)], limit=1)
         return (

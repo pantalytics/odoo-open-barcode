@@ -35,7 +35,7 @@ class PanBarcode(models.AbstractModel):
             piece
             for scan in scans[:500]
             if isinstance(scan, dict)
-            for piece in [scan, *(scan.get("show") or [])]
+            for piece in [scan, *(scan.get("show") or scan.get("scans") or [])]
         ]
 
         def named(model, *keys):

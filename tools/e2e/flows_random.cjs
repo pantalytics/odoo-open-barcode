@@ -158,6 +158,17 @@ module.exports = async ({w}) => {
             const id = await a.create("stock.picking.batch", {picking_ids: [[6, 0, ids]], picking_type_id: w.out});
             await a.call("stock.picking.batch", "action_confirm", [[id]]);
             floor.code = (await a.call("stock.picking.batch", "read", [[id], ["name"]]))[0].name;
+            all.forEach((transfer) => floor.transfers.set(transfer.id, transfer.name));
+            if (random() < 0.6) {
+                // The office said which box each of them goes in.
+                for (const [i, transfer] of all.entries()) {
+                    const name = `PACK-P${floor.n}x${i}${tag}`;
+                    const box = await a.create("stock.package", {name});
+                    const lines = await a.call("stock.move.line", "search", [[["picking_id", "=", transfer.id]]]);
+                    await a.call("stock.move.line", "write", [lines, {result_package_id: box}]);
+                    floor.boxes.set(transfer.name, name);
+                }
+            }
             return {ids, names: all.map((transfer) => transfer.name), path: `odoo/barcode?screen=stock.picking.batch-${id}`};
         }
         if (mode === "mrp") {
@@ -440,6 +451,14 @@ module.exports = async ({w}) => {
         if (mode === "mrp" && !p.made && p.kind !== "serial" && dice > 0.5 && dice < 0.55) {
             return scrap(floor, who, p);
         }
+        if (dice < 0.22) {
+            const items = several(mode, p, products);
+            if (items) {
+                const front = mode === "in" || mode === "count" || random() < 0.7;
+                const code = items.flatMap(([q, lot], at) => [...(lot && (at ? items[at - 1][0] === q : !front) ? [] : [q.barcode]), ...(lot ? [lot] : [])]);
+                return floor.several(who, items, await go(floor, who, code.join(",")));
+            }
+        }
         if (dice < 0.55) {
             const boxed = p.box && random() < 0.25;
             let result = await go(floor, who, boxed ? p.box : p.barcode);
@@ -488,6 +507,22 @@ module.exports = async ({w}) => {
         await who.page.waitForSelector(".o_pan_footer");
         await who.page.evaluate(() => window.pushed.splice(0));
         floor.note(`${who.name} ${leaves ? "leaves and comes back" : "reloads"}`);
+    }
+
+    // What is in one code: serial numbers, and what comes in or is counted also with other products. Sometimes one twice.
+    function several(mode, p, products) {
+        const mixed = mode === "in" || mode === "count";
+        if (p.kind !== "serial" && !(mixed && !p.made)) {
+            return null;
+        }
+        const list = [];
+        for (const q of mixed && random() < 0.5 ? products : [p]) {
+            const from = q.kind === "serial" ? int(0, 2) : 0;
+            for (let i = 0; i < int(2, 4); i++) {
+                list.push([q, q.kind === "serial" ? q.lots[(from + i) % q.lots.length] : q.lots.length ? pick(q.lots) : ""]);
+            }
+        }
+        return random() < 0.1 ? [...list, list.at(-1)] : list;
     }
 
     // As fast as a scanner goes, without looking. When a question comes, what is scanned after it does not count.
@@ -651,6 +686,11 @@ module.exports = async ({w}) => {
                 const lines = await a.call("stock.move.line", "search_read", [[["picking_id.name", "=", name], ["state", "=", "done"]], ["quantity_product_uom"]]);
                 expect(name, same(lines.reduce((sum, line) => sum + line.quantity_product_uom, 0), qty));
             }
+            const boxes = floor.perBox();
+            if (boxes) {
+                Floor.boxed += floor.boxes.size ? 1 : 0;
+                expect("boxes", same(await sent(floor, doc.ids), boxes));
+            }
             for (const [name, parent] of floor.nested()) {
                 const [pack] = await a.call("stock.package", "search_read", [[["name", "=", name]], ["parent_package_id"]]);
                 expect(`${name} is on`, same(pack.parent_package_id && pack.parent_package_id[1].split(" > ").at(-1), parent));
@@ -698,6 +738,18 @@ module.exports = async ({w}) => {
         }
     }
 
+    // What left with each transfer, and in which box.
+    async function sent(floor, ids) {
+        const domain = [["picking_id", "in", ids], ["state", "=", "done"], ["quantity", "!=", 0]];
+        const all = {};
+        for (const line of await a.call("stock.move.line", "search_read", [domain, ["picking_id", "product_id", "lot_id", "result_package_id", "quantity_product_uom"]])) {
+            const pack = line.result_package_id ? line.result_package_id[1].split(" > ").at(-1) : "";
+            const key = floor.key(floor.transfers.get(line.picking_id[0]), line.product_id[0], line.lot_id && line.lot_id[1], pack && (floor.isNamed(pack) ? pack : "new"));
+            all[key] = Math.round(((all[key] || 0) + line.quantity_product_uom) * 100) / 100;
+        }
+        return all;
+    }
+
     // What is in stock; packages that the worker gave no name are "new".
     async function stockOf(floor, p, mode) {
         const top = mode === "company" ? other.lot_stock_id[0] : w.stock;
@@ -717,7 +769,7 @@ module.exports = async ({w}) => {
         for (let n = 0; n < total; n++) {
             bad += await sequence(n);
             if (n % 25 === 24 || process.env.VERBOSE) {
-                console.log(`     ${n + 1} documents, ${Floor.scans} scans, ${Floor.refused} refused later, ${bad} wrong`);
+                console.log(`     ${n + 1} documents, ${Floor.scans} scans (${Floor.several} with several in one code), ${Floor.refused} refused later, ${Floor.boxed} batches with boxes, ${bad} wrong`);
             }
         }
         for (const {u} of people) {

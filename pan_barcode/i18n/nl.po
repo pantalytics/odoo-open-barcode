@@ -19,6 +19,12 @@ msgstr "%(count)s scans gelegd op %(name)s"
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%(count)s × %(product)s"
+msgstr "%(count)s × %(product)s"
+
+#. module: pan_barcode
+#. odoo-javascript
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_save.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%(location)s is not in %(parent)s."
@@ -172,6 +178,12 @@ msgid "%s is not a location to count."
 msgstr "%s is geen locatie om te tellen."
 
 #. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%s is not a product or a lot."
+msgstr "%s is geen product of partij."
+
+#. module: pan_barcode
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode.py:0
 msgid "%s is not a quantity."
@@ -222,6 +234,18 @@ msgstr "%s is de barcode van een soort bewerking, geen partijnummer."
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%s numbers"
+msgstr "%s nummers"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%s products"
+msgstr "%s producten"
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "%s was already done"
 msgstr "%s was al gereed"
@@ -252,6 +276,18 @@ msgid "%s: no quantity in this barcode."
 msgstr "%s: geen hoeveelheid in deze barcode."
 
 #. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%s: one number or several?"
+msgstr "%s: één nummer of meer?"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "%s: the lot or serial number is missing."
+msgstr "%s: het partij- of serienummer ontbreekt."
+
+#. module: pan_barcode
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "A quantity cannot be negative."
@@ -274,6 +310,12 @@ msgstr "Een scan zonder nummer."
 #: code:addons/pan_barcode/static/src/app/work_screen.xml:0
 msgid "All"
 msgstr "Alle"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "And %s more."
+msgstr "En nog %s."
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -436,6 +478,11 @@ msgid "Do not show the expected quantity while counting in the Barcode app."
 msgstr "Toon de verwachte hoeveelheid niet tijdens het tellen in de Barcode-app."
 
 #. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_hide_lots
+msgid "Do not show which lot or serial number was reserved."
+msgstr "Toon niet welk partij- of serienummer gereserveerd is."
+
+#. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__res_id
 msgid "Document"
 msgstr "Document"
@@ -461,6 +508,11 @@ msgstr "Uitzonderingen"
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "From %s"
 msgstr "Van %s"
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_hide_lots
+msgid "Hide Reserved Lots"
+msgstr "Gereserveerde partijen verbergen"
 
 #. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__id model:ir.model.fields,field_description:pan_barcode.field_res_company__id model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__id model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__id
@@ -518,6 +570,12 @@ msgstr "Laten zoals ze zijn"
 #: code:addons/pan_barcode/static/src/app/work_screen.xml:0
 msgid "Less"
 msgstr "Minder"
+
+#. module: pan_barcode
+#: model:ir.actions.report,name:pan_barcode.action_report_lots
+#: model:ir.actions.report,name:pan_barcode.action_report_transfer_lots
+msgid "Lot/Serial Numbers in One Barcode"
+msgstr "Partij-/serienummers in één barcode"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -645,6 +703,11 @@ msgid "Not for a count"
 msgstr "Niet voor een telling"
 
 #. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.lot_codes_page
+msgid "Not in a code"
+msgstr "Niet in een code"
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/count.js:0
 msgid "Not in a package"
@@ -679,6 +742,13 @@ msgstr "Hier is nog niets"
 #: code:addons/pan_barcode/static/src/app/home.xml:0
 msgid "Nothing in stock"
 msgstr "Niets op voorraad"
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_many.py:0 code:addons/pan_barcode/static/src/core/work.js:0
+msgid "Nothing of this barcode was counted."
+msgstr "Niets van deze barcode is geteld."
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -758,6 +828,12 @@ msgstr "Een moment"
 #: code:addons/pan_barcode/static/src/app/home.js:0
 msgid "One moment, the last scan is still being looked up"
 msgstr "Een moment, de laatste scan wordt nog opgezocht"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/work.js:0
+msgid "One: %s"
+msgstr "Eén: %s"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -977,6 +1053,12 @@ msgstr "Scan eerst waar deze heen gaan: %s"
 #: model_terms:ir.ui.view,arch_db:pan_barcode.view_picking_type_form
 msgid "Scanning"
 msgstr "Scannen"
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_label.py:0
+msgid "Set a Separator in the settings of Inventory first."
+msgstr "Vul eerst een scheidingsteken in bij de instellingen van Voorraad."
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -1348,6 +1430,11 @@ msgstr "geteld"
 #: code:addons/pan_barcode/static/src/app/home.xml:0
 msgid "late"
 msgstr "te laat"
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.lot_codes_page
+msgid "lots/serial numbers"
+msgstr "partij-/serienummers"
 
 #. module: pan_barcode
 #. odoo-javascript

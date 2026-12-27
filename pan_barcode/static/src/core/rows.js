@@ -1,6 +1,8 @@
 /** The list on the screen: one row per product, and per location when goods are taken from several. */
 
-function detail(work, line, counting) {
+const COLOURS = 8;
+
+function detail(work, line, counting, done) {
     const parts = {
         id: line.id,
         lot: line.lot_name || "",
@@ -15,8 +17,10 @@ function detail(work, line, counting) {
     }
     const result = typeof line.result === "string" ? line.result : work.records.name("packages", line.result);
     const dest = line.dest !== work.endOf(line.product) ? work.records.name("locations", line.dest) : "";
-    const picking = work.document.pickings?.find((other) => other.id === line.picking)?.name || "";
-    return { ...parts, picking, result: result || (line.result ? "…" : ""), dest };
+    const at = (work.document.pickings || []).findIndex((other) => other.id === line.picking);
+    // Of a batch: which transfer, always in the same colour, and whether it has all it asked of this product.
+    const transfer = at < 0 ? { picking: "" } : { picking: work.document.pickings[at].name, colour: (at % COLOURS) + 1, complete: done.has(`${line.product}-${line.picking}`) };
+    return { ...parts, ...transfer, result: result || (line.result ? "…" : ""), dest };
 }
 
 function addRow(rows, key, product, location) {
@@ -92,6 +96,17 @@ function status(row, work, counting) {
     return row.done >= row.asked ? "done" : row.done ? "part" : "open";
 }
 
+/** `product-transfer` of a batch that has everything it asked. */
+function complete(work) {
+    const left = new Map();
+    const count = ({ product, picking }, qty) => left.set(`${product}-${picking}`, (left.get(`${product}-${picking}`) || 0) + qty);
+    if (work.document.pickings) {
+        work.moves.forEach((move) => count(move, move.demand));
+        work.lines.filter((line) => line.picked).forEach((line) => count(line, -line.base));
+    }
+    return new Set([...left].filter(([, qty]) => work.round(qty) <= 0).map(([key]) => key));
+}
+
 const ORDER = { over: 1, part: 0, open: 0, done: 2 };
 
 /**
@@ -101,6 +116,7 @@ const ORDER = { over: 1, part: 0, open: 0, done: 2 };
 export function buildRows(work, before = new Map()) {
     const counting = work.document.model === "stock.location";
     const built = counting ? countRows(work) : transferRows(work);
+    const done = complete(work);
     const rows = [...built.values()].map((row) => {
         const product = work.product(row.product);
         const values = {
@@ -118,7 +134,7 @@ export function buildRows(work, before = new Map()) {
             showAsked: counting ? !work.settings.blind : work.document.planned,
             status: status(row, work, counting),
             part: counting ? "" : work.partOf(row.product),
-            details: row.lines.map((line) => detail(work, line, counting)),
+            details: row.lines.map((line) => detail(work, line, counting, done)),
         };
         const stamp = JSON.stringify(values);
         const old = before.get(row.key);

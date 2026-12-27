@@ -147,11 +147,16 @@ class PanBarcode(models.AbstractModel):
     # -- what is this code ---------------------------------------------------------------------
 
     @api.model
-    def scan(self, codes):
+    def scan(self, codes, type_id=None):
         """What a code is, from the most to the least specific. `codes`: the code itself, and what
-        the nomenclature made of it."""
+        the nomenclature made of it. On the list of an operation type (`type_id`) first what waits
+        there with it."""
         self._check_user()
         codes = [code for code in codes if isinstance(code, str) and code][:10]
+        if type_id and (cards := self._waiting_with(codes, type_id)):
+            if len(cards) == 1:
+                return {"kind": "document", **{k: cards[0][k] for k in ("model", "id")}}
+            return {"kind": "list", "name": codes[0], "transfers": cards}
         for look in (
             self._scan_document,
             self._scan_type,
@@ -237,8 +242,11 @@ class PanBarcode(models.AbstractModel):
             )
         lots = self._find_lots(codes, company)
         if lots:
-            waiting = Domain("move_line_ids.lot_id", "in", lots.ids) | Domain(
-                "move_line_ids.lot_name", "in", codes
+            waiting = Domain(
+                "move_line_ids",
+                "any",
+                self._telling()
+                & (Domain("lot_id", "in", lots.ids) | Domain("lot_name", "in", codes)),
             )
             return self._info(
                 lots[:1],

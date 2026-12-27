@@ -81,6 +81,18 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **Scans of another user on the same device** wait for that user and are named on the screen. Nobody sends them for somebody else.
 - **A serial number is in stock once**: refused where Odoo does not have it when it has it somewhere else (the screen says where), checked again at Validate, and asked in a count when Odoo has it somewhere else. On the same
   location it is counted where Odoo has it (its package, or loose), and the screen says that.
+- **One code with several in it** (Odoo's setting Separator) is one scan: all of it is booked or nothing, once, and it is undone in one go. What is wrong
+  is named, at most three of them. Only products, lots, quantities and dates can be in it: a package, location or command in it refuses the code.
+- **A separator can be part of an ordinary barcode.** What is a product, lot, package or location as a whole stays that, and so does one GS1 code. A new
+  number with a comma for a product in hand: one lot, or a question once when the product has serial numbers.
+- **Odoo prints the contents of a package in one code**; ours prints the lots of a transfer or a selection. Every code starts with the product, so it can be
+  scanned by itself. A number that would be read as something else is printed next to it.
+- **The box that is on the lines before picking** gets what is scanned, for its own transfer. It is only a proposal: another package that is scanned takes its
+  place, until the picker goes on with the next box. Undo brings the proposal back.
+- **A batch shows one row for a product and place**, with a line under it for each transfer in its own colour. That is what grouping a batch by product
+  does in Enterprise, so there is no setting. The colours are no green, amber or red, and the name is always there; a check says a transfer has all of it.
+- **Hide Reserved Lots** leaves the reserved lot out of what the server sends. Another lot is then no question. When other lots are refused the server says so
+  without naming the right one; in a batch a lot is refused until it is the turn of the transfer it was reserved for.
 - **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
   Our own part of a scan is about 20 ms of that; the slowest scans are the browser that draws (the first one) or cleans its memory.
 - Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.

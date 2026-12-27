@@ -2,6 +2,9 @@ import { _t } from "@web/core/l10n/translation";
 import { Lines, only, SAME, same, sum } from "./lines";
 import { ok, works, wrong } from "./work";
 
+/** Not in a package, or in the one Odoo planned and nobody scanned. */
+const isLoose = (piece) => !piece.result || piece.result === piece.box;
+
 /** A receipt, delivery, internal transfer or batch while it is scanned. */
 export class Transfer extends Lines {
     constructor(payload) {
@@ -60,6 +63,9 @@ export class Transfer extends Lines {
     scan(scan) {
         if (!this.document.open) {
             return wrong(_t("%s is already done or cancelled.", this.document.name));
+        }
+        if (scan.many) {
+            return this.scanMany(scan);
         }
         if (scan.missing) {
             return wrong(_t("Unknown barcode: %s", scan.missing), { unknown: true });
@@ -120,7 +126,7 @@ export class Transfer extends Lines {
             return refusal;
         }
         const parts = this.divide(item);
-        // They come from one place, also when they are for two transfers.
+        // They come from one place, also when they are for two transfers or boxes.
         const piece = this.piece(item, parts[0].picking);
         if (scan.dest && this.canPut(product.id)) {
             Object.assign(piece, { dest: scan.dest, placed: true });
@@ -131,12 +137,12 @@ export class Transfer extends Lines {
             return question;
         }
         const yes = this.answered(reasons);
-        const ops = parts.map((part) => {
+        const ops = parts.flatMap((part) => {
             const dest = piece.placed ? piece.dest : this.destOf(item, part.picking);
-            return { kind: "add", ...piece, ...part, dest, yes, expiry: scan.expiry };
+            return this.perBox(part, { ...piece, dest }).map((one) => ({ kind: "add", ...piece, dest, ...one, yes, expiry: scan.expiry }));
         });
         this.commit(ops);
-        this.scanned(ops, item.product, item.lotName, { placed: piece.placed });
+        this.scanned(ops, item.product, item.lotName, { placed: ops.every((op) => op.placed) });
         if (scan.package || scan.packageName) {
             const pack = scan.package ? this.records.packages.get(scan.package) : null;
             const packed = this.pack({ pack, name: scan.packageName, uids: ops.map((op) => op.uid) });
@@ -145,14 +151,18 @@ export class Transfer extends Lines {
             }
             ops.push(...packed.ops);
         }
-        const now = this.picked(item.product);
-        const asked = this.document.planned && this.demand(item.product);
-        const whom = this.forWhom(ops);
+        const { text, complete } = this.progressOf(item.product, item.lotName);
+        const message = [this.forWhom(ops), text, this.fromWhere(piece), this.boxesOf(ops)].filter(Boolean).join(" · ");
+        return ok(message, { ops, complete, product: item.product });
+    }
+
+    progressOf(id, lotName = "") {
+        const product = this.product(id);
+        const now = this.picked(id);
+        const asked = this.document.planned && this.demand(id);
         // No template in a template: Odoo's minifier takes the spaces out of the inner one.
-        const name = [product.name, item.lotName].filter(Boolean).join(" ");
-        const text = `${name}: ${asked ? now + " / " + asked : now} ${this.unit(product.uom)}`;
-        const message = [whom, text, this.fromWhere(piece)].filter(Boolean).join(" · ");
-        return ok(message, { ops, complete: asked && now >= asked, product: item.product });
+        const name = [product.name, lotName].filter(Boolean).join(" ");
+        return { text: `${name}: ${asked ? now + " / " + asked : now} ${this.unit(product.uom)}`, complete: asked && now >= asked };
     }
 
     /** Where it was taken, as far as nobody scanned that: the app chose it. */
@@ -172,7 +182,60 @@ export class Transfer extends Lines {
         this.current = product;
         this.lotName = lotName;
         this.undoable.push({ uids, product, lotName, name });
-        this.canPut(product) && this.recent.push(...uids.map((uid) => ({ uid, placed: Boolean(placed), packed })));
+        const boxesOf = (uid) => [...new Set(this.piecesOf([uid]).map((piece) => piece.box).filter(Boolean))];
+        const boxes = uids.flatMap(boxesOf);
+        // On with another box: what went in the last one is in it.
+        this.recent.filter((entry) => entry.boxes?.length && !entry.boxes.some((box) => boxes.includes(box))).forEach((entry) => (entry.packed = true));
+        this.recent = this.recent.filter((entry) => !entry.packed || !entry.placed);
+        this.canPut(product) && this.recent.push(...uids.map((uid) => ({ uid, placed: Boolean(placed), packed, boxes: boxesOf(uid) })));
+    }
+
+    // -- the box Odoo planned --------------------------------------------------------------------
+
+    /**
+     * What goes where: into the boxes that the lines have already, each what is asked there. Until a package is
+     * scanned (`box` stays on the piece) another one can still be chosen.
+     */
+    perBox(part, piece) {
+        const near = (line) => Number(line.lot_name === piece.lot_name) * 2 + Number(line.location === piece.location);
+        const waiting = this.linesOf(piece.product, this.document.pickings && part.picking)
+            .filter((line) => !line.picked && (!line.lot_name || !piece.lot_name || line.lot_name === piece.lot_name))
+            .sort((one, two) => near(two) - near(one));
+        const planned = waiting.map((line) => ({ box: line.result !== line.package && line.result, base: line.base }));
+        if (!this.canPut(piece.product) || !planned.some(({ box }) => box)) {
+            return [part];
+        }
+        const uom = this.product(piece.product).uom;
+        const base = this.round(this.records.convert(part.qty, part.uom, uom));
+        const boxes = new Map();
+        let left = base;
+        planned.forEach((line, at) => {
+            const qty = at === planned.length - 1 ? left : Math.min(left, line.base);
+            const into = this.intoBox(line.box, part, piece);
+            if (qty > 0) {
+                boxes.set(into.box, { ...into, qty: this.round((boxes.get(into.box)?.qty || 0) + qty) });
+            }
+            left = this.round(left - qty);
+        });
+        return boxes.size === 1 ? [{ ...part, ...[...boxes.values()][0], qty: part.qty }] : [...boxes.values()].map((one) => ({ ...part, ...one, uom }));
+    }
+
+    /** What putting it in this box says of a piece; nothing when the box is somewhere else or for another transfer. */
+    intoBox(id, { picking }, piece) {
+        const pack = id && this.records.packages.get(id);
+        const inside = pack && this.goesWith(pack);
+        const home = pack && this.homeOf(pack);
+        const elsewhere = home && home !== piece.dest && (piece.placed || !this.records.within(home, this.document.dest));
+        if (!pack || elsewhere || (inside && inside.picking !== picking)) {
+            return { box: false };
+        }
+        const outer = inside?.outer || parseInt(pack.path) || pack.id;
+        return { box: id, result: id, outer, dest: home || piece.dest, placed: piece.placed || Boolean(home && this.isSettled(pack)) };
+    }
+
+    boxesOf(ops) {
+        const names = [...new Set(ops.map((op) => op.box && this.records.name("packages", op.box)))].filter(Boolean);
+        return names.length ? _t("To %s", names.join(", ")) : "";
     }
 
     /** Odoo has this serial number, but not where it is taken now: it cannot be in both. */
@@ -303,6 +366,9 @@ export class Transfer extends Lines {
 
     checkLot(item, product) {
         const reserved = this.reservedLots(product.id);
+        if (this.settings.type.hide_lots) {
+            return null; // the screen does not know them: the server refuses
+        }
         const refuse = this.document.planned && this.takes(item.product) && this.rule("lot", item.product) === "refuse";
         if (refuse && item.lotName && reserved.length && !reserved.includes(item.lotName)) {
             return wrong(this.lotText(item.lotName, reserved));
@@ -322,7 +388,7 @@ export class Transfer extends Lines {
         } else if (this.round(this.picked(id) + item.base) > asked) {
             reasons.push({ kind: "over", key: `over-${id}`, text: this.overText(product, asked) });
         }
-        const waiting = this.reservedLots(id, true);
+        const waiting = this.settings.type.hide_lots ? [] : this.reservedLots(id, true);
         if (this.takes(id) && item.lotName && waiting.length && !this.reservedLots(id).includes(item.lotName)) {
             reasons.push({ kind: "lot", key: `lot-${id}-${item.lotName}`, text: this.lotText(item.lotName, waiting) });
         }
@@ -538,9 +604,11 @@ export class Transfer extends Lines {
      */
     pack({ pack = null, name = "", type = false, uids } = {}) {
         name = pack ? pack.name : name;
-        const loose = (uid) => this.piecesOf([uid]).some((piece) => !piece.result);
-        const of = this.recent.filter((entry) => !entry.packed && (!uids || uids.includes(entry.uid)) && loose(entry.uid)).map((entry) => entry.uid);
-        const pieces = of.length ? this.piecesOf(of).filter((piece) => !piece.result) : this.lines.filter((line) => line.picked && !line.result && this.canPut(line.product));
+        // A box that was planned is not chosen yet; scanning it is only about what goes in it.
+        const open = this.recent.filter((entry) => !entry.packed && (!uids || uids.includes(entry.uid)) && this.piecesOf([entry.uid]).some(isLoose));
+        const isPlanned = open.some((entry) => entry.boxes?.includes(pack?.id));
+        const of = open.filter((entry) => !isPlanned || !entry.boxes?.length || entry.boxes.includes(pack.id)).map((entry) => entry.uid);
+        const pieces = of.length ? this.piecesOf(of).filter(isLoose) : this.lines.filter((line) => line.picked && !line.result && this.canPut(line.product));
         const home = pack && this.homeOf(pack);
         const settled = Boolean(pack && this.isSettled(pack));
         if (pack?.location && !(this.putsInStock && this.records.within(pack.location, this.document.dest))) {
@@ -671,7 +739,9 @@ export class Transfer extends Lines {
             }
             yes = this.answered(reasons);
         }
-        const parts = this.divideTyped({ ...target, piece }, qty).filter((part) => part.qty !== part.base);
+        const typed = this.divideTyped({ ...target, piece }, qty).filter((part) => part.qty !== part.base);
+        const fresh = !target.qty && !piece.result;
+        const parts = !fresh ? typed : typed.flatMap((part) => this.perBox({ ...part, uom: product.uom }, piece));
         const before = this.recent.map((entry) => ({ ...entry }));
         const ops = this.commit(parts.map((part) => ({ kind: "set", ...piece, ...part, yes, like: target.like })));
         this.current = id;
@@ -682,11 +752,11 @@ export class Transfer extends Lines {
         const left = new Set(this.recent.map((entry) => entry.uid));
         ops.forEach((op) => (op.before = before.filter((entry) => !left.has(entry.uid))));
         for (const op of ops.filter((other) => other.qty)) {
-            this.canPut(id) && this.recent.push({ uid: op.uid, placed: Boolean(piece.placed), packed: Boolean(piece.result) });
+            this.canPut(id) && this.recent.push({ uid: op.uid, placed: Boolean(op.placed), packed: Boolean(piece.result), boxes: op.box ? [op.box] : [] });
         }
         const name = [product.name, lotName].filter(Boolean).join(" ");
         const text = `${name}: ${this.picked(id)} ${this.unit(product.uom)}`;
-        return ok(target.place ? `${text} · ${target.place}` : text, { ops, product: id });
+        return ok([text, target.place, this.boxesOf(ops)].filter(Boolean).join(" · "), { ops, product: id });
     }
 
     /** A package goes as a whole: other than that it can only be taken off, with everything in it. */
