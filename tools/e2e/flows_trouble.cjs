@@ -113,6 +113,21 @@ module.exports = async ({w, u, shot, press, finish, open}) => {
             return document.documentElement.scrollWidth > innerWidth ? "the page is wider than the screen" : wrong.join(", ") || true;
         });
     });
+    await check("X20", "scrap of a product with a long name, at 390 pixels: Stop is whole", async () => {
+        const x = await w.product("An uncommonly long name of a product that does not fit on one line of a telephone, stainless");
+        await w.put(x, 3);
+        await open(await w.transfer("out", [[x, 3]]));
+        await scanned(page, x.barcode);
+        await scan(page, "OBTSCRA");
+        await page.waitForSelector("button[name=stop_scrap]");
+        await shot("scrap-long");
+        return page.locator("button[name=stop_scrap]").evaluate((button) => {
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            const [inner, outer] = [text.getBoundingClientRect(), button.getBoundingClientRect()];
+            return (inner.left > outer.left && inner.right < outer.right && outer.right < innerWidth) || `${inner.right} in ${outer.right}`;
+        });
+    });
     await check("X06", "the sheet: next, previous, pack, undo, print, cancel, validate", async () => {
         const [x, y] = [await w.product("Alto"), await w.product("Bass")];
         const t = await w.transfer("in", [[x, 1], [y, 1]]);

@@ -16,7 +16,7 @@
     <t t-name="pan_barcode.ScrapBar">
         <div class="o_pan_scrap px-3 py-2 border-bottom d-flex gap-2">
             <button t-if="now and !work.waiting" type="button" class="btn btn-light border btn-lg flex-grow-1 text-truncate" name="scrap_current" t-on-click="scrapCurrent"><i class="fa fa-trash-o me-2"/>Scrap <t t-out="now.name"/></button>
-            <button type="button" class="btn btn-light border btn-lg" t-att-class="{ 'flex-grow-1': !now or work.waiting }" name="stop_scrap" t-on-click="() => this.press('undo')">Stop</button>
+            <button type="button" class="btn btn-light border btn-lg flex-shrink-0" t-att-class="{ 'flex-grow-1': !now or work.waiting }" name="stop_scrap" t-on-click="() => this.press('undo')">Stop</button>
         </div>
     </t>
 </templates>
