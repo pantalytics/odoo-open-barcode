@@ -78,6 +78,23 @@ module.exports = async ({w, u, shot, press, finish, open}) => {
         const menu = await page.locator(".o_pan_menu").count();
         return same([menu, await booked(t, {[x.id]: 2})], [0, true]);
     });
+    await check("X19", "a double tap on OK does not press the button that was under the number pad", async () => {
+        const x = await w.product("Double Tap");
+        const t = await w.transfer("in", [[x, 5]]);
+        await open(t);
+        await scanned(page, x.barcode);
+        await page.click(".o_pan_current button");
+        await page.click('.o_pan_panel [data-key="5"]');
+        const ok = await page.locator(".o_pan_panel [name=ok]").boundingBox();
+        const validate = await page.locator("button[name=validate]").boundingBox();
+        const spot = [ok.x + ok.width - 20, validate.y + validate.height / 2];
+        const isOver = spot[0] > validate.x && spot[1] > ok.y && spot[1] < ok.y + ok.height;
+        await page.mouse.dblclick(...spot, {delay: 30});
+        await u.settle(800);
+        const after = [isOver, await w.state(t), await page.locator("button[name=home]").count()];
+        await finish();
+        return same([after, await w.total(x)], [[true, "assigned", 0], 5]);
+    });
     await check("X05", "390 pixels: buttons of 48 and more, nothing off the screen", async () => {
         const x = await w.product("An uncommonly long name of a product that does not fit on one line of a telephone, stainless");
         const t = await w.transfer("in", [[x, 12345]]);
@@ -94,6 +111,21 @@ module.exports = async ({w, u, shot, press, finish, open}) => {
                 }
             }
             return document.documentElement.scrollWidth > innerWidth ? "the page is wider than the screen" : wrong.join(", ") || true;
+        });
+    });
+    await check("X20", "scrap of a product with a long name, at 390 pixels: Stop is whole", async () => {
+        const x = await w.product("An uncommonly long name of a product that does not fit on one line of a telephone, stainless");
+        await w.put(x, 3);
+        await open(await w.transfer("out", [[x, 3]]));
+        await scanned(page, x.barcode);
+        await scan(page, "OBTSCRA");
+        await page.waitForSelector("button[name=stop_scrap]");
+        await shot("scrap-long");
+        return page.locator("button[name=stop_scrap]").evaluate((button) => {
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            const [inner, outer] = [text.getBoundingClientRect(), button.getBoundingClientRect()];
+            return (inner.left > outer.left && inner.right < outer.right && outer.right < innerWidth) || `${inner.right} in ${outer.right}`;
         });
     });
     await check("X06", "the sheet: next, previous, pack, undo, print, cancel, validate", async () => {

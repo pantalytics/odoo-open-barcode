@@ -85,6 +85,26 @@ function done() {
     process.exitCode = failed ? 1 : 0;
 }
 
+// Somebody sees what a tap did before the next one. A tap on the same spot at once is the second of a double tap, and
+// the app does not take that: X19. The keys of the number pad are next to each other, not under it.
+const LOOK = 450;
+function atEase(page) {
+    let last = 0;
+    const calm = (click, isKey) => async (...args) => {
+        await page.waitForTimeout(isKey(args) ? 0 : Math.max(0, last + LOOK - Date.now()));
+        await click(...args);
+        last = Date.now();
+    };
+    page.click = calm(page.click.bind(page), ([selector]) => selector.includes("[data-key="));
+    const {prototype} = page.locator("body").constructor;
+    prototype.pan_click ||= prototype.click;
+    prototype.click = async function (...args) {
+        const own = this.page();
+        return own.calm ? own.calm(() => this.pan_click(...args)) : this.pan_click(...args);
+    };
+    page.calm = (click) => calm(click, () => false)();
+}
+
 // One browser, a clean session per person. phone: 390 pixels wide.
 let browser = null;
 async function open(login, {password = login, phone = false} = {}) {
@@ -92,6 +112,7 @@ async function open(login, {password = login, phone = false} = {}) {
     const size = phone ? {width: 390, height: 844} : {width: 1440, height: 900};
     const context = await browser.newContext({viewport: size, hasTouch: phone, isMobile: phone});
     const page = await context.newPage();
+    atEase(page);
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error).slice(0, 200)));
     page.on("console", (line) => line.type() === "error" && errors.push(line.text().slice(0, 200)));

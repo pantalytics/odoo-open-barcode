@@ -106,6 +106,9 @@ describe("one scan", () => {
             expect(result.ok).toBe(false);
             expect(result.message).toInclude("Nothing of this barcode was counted.");
         }
+        expect(scan(work, "DRILL,N2,LOC-A").message).toBe("LOC-A is not a product or a lot. Nothing of this barcode was counted.");
+        const strict = comma(delivery([[BOLT, 2], [NUT, 2]], { type: { source: "required" } }));
+        expect(scan(strict, "NUT,4006381333931").message).toBe("Scan the location first. Nothing of this barcode was counted.");
         expect(scan(work, "DRILL,N2,N1").message).toBe("N1 was already scanned. Nothing of this barcode was counted.");
         expect(scan(work, "GLUE,NUT").message).toInclude("Glue: the lot or serial number is missing.");
         expect(JSON.stringify([work.lines, work.remember(), work.pending])).toBe(before);

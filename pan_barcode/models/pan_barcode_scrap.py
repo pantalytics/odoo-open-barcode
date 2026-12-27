@@ -107,7 +107,7 @@ class PanBarcode(models.AbstractModel):
                 _("%s is a serial number: it is one piece.", piece["lot_id"].name),
             )
         try:
-            self._check_stock(document, piece, qty, [])
+            self._check_stock(document, piece, qty + self._others(document, piece), [])
         except Refused as refused:
             if refused.code != "stock":
                 raise
@@ -128,6 +128,7 @@ class PanBarcode(models.AbstractModel):
         )
         picked = moves.move_line_ids.filtered("picked")
         containers = self._containers(document)
+        lines, boxes = self._planned_boxes(piece)
         self.env["stock.scrap"].create(
             {
                 "product_id": product.id,
@@ -149,7 +150,60 @@ class PanBarcode(models.AbstractModel):
         for package, container in containers.items():
             if package.package_dest_id != container:
                 package.package_dest_id = container
+        self._plan_boxes(lines, boxes)
         return product, [], {}
+
+    @api.model
+    def _others(self, document, piece):
+        """What was scanned of it for other documents: it is still in stock, and not here any more."""
+        domain = [
+            ("state", "not in", ("done", "cancel")),
+            ("picked", "=", True),
+            ("id", "not in", self._open_moves(document).move_line_ids.ids),
+        ]
+        names = ("product_id", "location_id", "package_id", "owner_id", "lot_id")
+        domain += [(name, "=", piece[name].id) for name in names]
+        lines = self.env["stock.move.line"].search(domain)
+        return sum(lines.mapped("quantity_product_uom"))
+
+    @api.model
+    def _planned_boxes(self, piece):
+        """The lines of what waits here, and {move: {box: quantity}} of them. Odoo can reserve it
+        somewhere else after a scrap, on a new line that has no box; also of another transfer."""
+        domain = [
+            ("state", "not in", ("done", "cancel")),
+            ("picked", "=", False),
+            ("result_package_id", "!=", False),
+        ]
+        names = ("product_id", "location_id")
+        domain += [(name, "=", piece[name].id) for name in names]
+        moves, boxes = self.env["stock.move.line"].search(domain).move_id, {}
+        for line in moves.move_line_ids.filtered(self._waits_for_box):
+            own = boxes.setdefault(line.move_id, {})
+            box = line.result_package_id
+            own[box] = own.get(box, 0) + line.quantity_product_uom
+        return moves.move_line_ids, boxes
+
+    @api.model
+    def _waits_for_box(self, line):
+        box = line.result_package_id
+        return not line.picked and box and box != line.package_id
+
+    @api.model
+    def _plan_boxes(self, before, boxes):
+        for move, planned in boxes.items():
+            lines = move.exists().move_line_ids.filtered(lambda line: not line.picked)
+            left = dict(planned)
+            for line in lines.filtered(self._waits_for_box):
+                box = line.result_package_id
+                left[box] = left.get(box, 0) - line.quantity_product_uom
+            for line in (lines - before).filtered(
+                lambda line: not line.result_package_id
+            ):
+                box = max(left, key=left.get)
+                if left[box] > 0:
+                    line.result_package_id = box
+                    left[box] -= line.quantity_product_uom
 
     @api.model
     def _containers(self, document):

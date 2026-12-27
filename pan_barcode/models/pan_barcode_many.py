@@ -47,4 +47,5 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _none_of(self, message):
-        return f"{message} {_('Nothing of this barcode was counted.')}"
+        stop = "" if message.endswith((".", "?", "!")) else "."
+        return f"{message}{stop} {_('Nothing of this barcode was counted.')}"

@@ -276,10 +276,7 @@ class PanBarcode(models.AbstractModel):
         waiting = self.env["stock.picking"].search(
             waiting_domain & Domain("state", "in", WAITING), limit=PAGE
         )
-        # A location is scanned to count it: no quantities before a blind count.
-        hidden = quants.browse()
-        if record._name == "stock.location":
-            hidden = self._count_hidden(quants)
+        hidden = self._count_hidden(quants)
         return {
             "kind": "info",
             "what": record._description,

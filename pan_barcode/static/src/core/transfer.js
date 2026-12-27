@@ -347,6 +347,11 @@ export class Transfer extends Scraps {
         return (this.records.stock.get(piece.product) || []).filter((quant) => this.isAt(piece, quant, this.records.name("lots", quant.lot)));
     }
 
+    /** A count does not tell how many there are: then this does not either. */
+    isHidden(piece) {
+        return this.quantsAt(piece).some((quant) => quant.hidden);
+    }
+
     isAt(piece, other, lotName) {
         const lot = !this.isTracked(this.product(piece.product)) || (lotName || "") === (piece.lot_name || "");
         return lot && same(other, piece, ["location", "package", "owner"]);
@@ -442,7 +447,10 @@ export class Transfer extends Scraps {
         const { there, taken } = this.stockAt(piece);
         if (this.round(taken + item.base) > there) {
             const key = ["stock", item.product, location, piece.package, owner, item.lotName].join("-");
-            reasons.push({ kind: "stock", key, text: _t("Odoo has %(there)s of %(product)s in %(place)s.", { there, product: name, place }) });
+            const text = this.isHidden(piece)
+                ? _t("Odoo has less of %(product)s in %(place)s.", { product: name, place })
+                : _t("Odoo has %(there)s of %(product)s in %(place)s.", { there, product: name, place });
+            reasons.push({ kind: "stock", key, text });
         }
         return reasons;
     }

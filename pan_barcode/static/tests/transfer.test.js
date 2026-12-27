@@ -666,6 +666,15 @@ describe("scrap", () => {
         expect(work.setQuantity(keypad, 6).message).toBe("Bolt: not that many to scrap. From A");
     });
 
+    test("what a count hides is not told in a question either", () => {
+        for (const [hidden, text] of [[false, "Odoo has 5 of Bolt in A."], [true, "Odoo has less of Bolt in A."]]) {
+            const work = delivery([[BOLT, 40]], { stock: [quant(BOLT, A, 5, hidden ? { hidden } : {})] });
+            scan(work, "LOC-A");
+            const [first] = ["BOX-BOLT"].map((code) => scan(work, code));
+            expect(first.ask).toEqual([text]);
+        }
+    });
+
     test("after Validate: where the goods went, and only with them here", () => {
         const done = { open: false, state: "done" };
         const work = move([[BOLT, 2]], { ...done, dest: B, stock: [quant(BOLT, B, 2)] });

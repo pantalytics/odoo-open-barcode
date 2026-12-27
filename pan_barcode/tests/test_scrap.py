@@ -256,3 +256,20 @@ class TestScrap(BarcodeCase):
                 )
                 self.assertEqual(refused["code"], "stock")
                 self.assertNotIn("41739", refused["message"])
+
+    def test_not_what_a_colleague_has(self):
+        """What was scanned for another delivery is in stock until that is validated, and not on the
+        shelf any more. Before, the scrap took it and the stock went under zero."""
+        self._put(self.product, 6, self.shelf_a)
+        mine, other = (
+            self._transfer("outgoing", (self.product, qty)) for qty in (1, 5)
+        )
+        place = {"location": self.shelf_a.id}
+        self._scan(other, {"product": self.product.id, "qty": 5, **place})
+        results = [
+            *self._scrap(mine, self.product, 2, **place),
+            *self._scrap(mine, self.product, 1, **place),
+        ]
+        self.assertEqual(self._codes(results), ["stock", "ok"])
+        self.assertTrue(self.app.validate(other._name, other.id)["done"])
+        self.assertEqual(self._there(self.product, self.shelf_a), 0)

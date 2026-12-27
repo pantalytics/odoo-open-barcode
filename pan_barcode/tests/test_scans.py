@@ -458,3 +458,30 @@ class TestScans(BarcodeCase):
         runpy.run_path(str(script))["migrate"](self.env.cr, "19.0.1.0.0")
         scans.invalidate_model()
         self.assertEqual((first.uid, later.uid), ("twice", f"twice#{later.id}"))
+
+    def test_box_off_its_pallet_and_goods_in_the_other(self):
+        """Odoo checks the pallet for the other box first, and then this one was on it still."""
+        pallet = self.env["stock.package"].create({"name": "PALLET"})
+        boxes = self.env["stock.package"].create(
+            [{"name": name, "parent_package_id": pallet.id} for name in ("B1", "B2")]
+        )
+        self._put(self.product, 7, self.shelf_a)
+        for box, qty in zip(boxes, (2, 6), strict=True):
+            self._put(self.product, qty, self.shelf_b, package_id=box)
+        picking = self._transfer("internal")
+        [added] = self._scan(
+            picking,
+            {"product": self.product.id, "qty": 7, "location": self.shelf_a.id},
+        )
+        results = self._scan(
+            picking,
+            {"kind": "pack", "package": boxes[1].id, "of": [added["uid"]]},
+            {"kind": "take", "package": boxes[0].id},
+        )
+        self.assertEqual(self._codes(results), ["ok", "ok"])
+        self.assertTrue(self.app.validate(picking._name, picking.id).get("done"))
+        self.assertEqual(
+            [(box.location_id, box.parent_package_id) for box in boxes],
+            [(self.stock, pallet.browse()), (self.shelf_b, pallet)],
+        )
+        self.assertEqual(sum(boxes[1].quant_ids.mapped("quantity")), 13)

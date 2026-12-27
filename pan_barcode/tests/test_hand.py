@@ -252,6 +252,18 @@ class TestHand(BarcodeCase):
         )
         self.assertEqual(self._named("LAMP-1").name, "Lamp")
 
+    def test_create_product_archived(self):
+        """The barcode is of a product that was archived: that one is named, there is no second."""
+        picking = self._transfer("incoming")
+        lamp = self.env["product.product"].create(
+            {"name": "Old Lamp", "barcode": "LAMP-1", "active": False}
+        )
+        refused = self._create(picking, name="Lamp", barcode="LAMP-1")
+        self.assertEqual(refused["refused"], "barcode")
+        self.assertIn("Old Lamp", refused["message"])
+        everything = self.env["product.product"].with_context(active_test=False)
+        self.assertEqual(everything.search([("barcode", "=", "LAMP-1")]), lamp)
+
     def test_create_product_refused(self):
         """Not by who may not in Odoo, not where it could not be counted, not with a code in use."""
         receipt = self._transfer("incoming", (self.product, 1))

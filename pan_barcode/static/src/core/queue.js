@@ -56,6 +56,11 @@ export class ScanQueue {
                     others.set(name, (others.get(name) || 0) + (entry.problem ? 0 : 1));
                 } else {
                     (entry.problem ? this.problems : this.entries).push(entry);
+                    // Of a version that checked on the screen only that the location was scanned.
+                    const { op } = entry;
+                    if (op.location && !("hand" in op) && !("here" in op)) {
+                        op.here = op.location;
+                    }
                 }
             } catch {
                 this.storage.removeItem(key);

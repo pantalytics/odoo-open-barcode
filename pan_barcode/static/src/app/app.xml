@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="pan_barcode.App">
-        <div class="o_pan_barcode d-flex flex-column h-100 bg-view">
+        <div class="o_pan_barcode d-flex flex-column h-100 bg-view" t-on-click.capture="onTap">
             <Home t-if="screen.screen === 'home'"/>
             <Transfers t-elif="screen.screen === 'type'" typeId="screen.id"/>
             <WorkScreen t-else="" model="screen.model" id="screen.id" requested="screen.requested" rename="rename"/>

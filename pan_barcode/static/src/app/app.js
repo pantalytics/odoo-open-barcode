@@ -2,6 +2,7 @@ import { Component, onMounted, onWillUnmount } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { useService } from "@web/core/utils/hooks";
+import { Taps } from "../core/tap";
 import { Home } from "./home";
 import { Transfers } from "./transfers";
 import { WorkScreen } from "./work_screen";
@@ -23,6 +24,7 @@ export class BarcodeApp extends Component {
     static target = "fullscreen";
 
     setup() {
+        this.taps = new Taps();
         const barcode = useService("pan_barcode");
         const name = this.props.action.params?.screen;
         this.screen = readScreen(name);
@@ -39,6 +41,15 @@ export class BarcodeApp extends Component {
             clearTimeout(this.timer);
             document.removeEventListener("click", letGo);
         });
+    }
+
+    /** Before anything else hears of it. A key that presses a button is no tap. */
+    onTap(ev) {
+        const on = ev.target.closest("label") || ev.target.closest("button, a, input, select") || ev.target;
+        if (ev.detail && this.taps.isStray({ x: ev.clientX, y: ev.clientY, at: ev.timeStamp, on })) {
+            ev.preventDefault();
+            ev.stopPropagation();
+        }
     }
 }
 

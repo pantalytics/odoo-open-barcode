@@ -402,3 +402,31 @@ class TestRequest(BarcodeCase):
                 self.assertFalse(answer["results"][0]["ok"])
                 self.assertEqual(answer["part"]["only"], [self.product.id])
                 self.assertEqual(len(answer["part"]["lines"]), 1)
+
+    def test_blind_on_other_screens(self):
+        """Not on the first screen, however it is looked up, and not in a question on a transfer."""
+        lot = self.env["stock.lot"].create(
+            {"name": "LOT-BLIND", "product_id": self.lotted.id}
+        )
+        pack = self.env["stock.package"].create({"name": "PACK-BLIND"})
+        self._put(self.lotted, 41739, self.shelf_a, lot_id=lot)
+        self._put(self.product, 41739, self.shelf_a, package_id=pack)
+        picking = self._transfer("internal", (self.product, 1))
+        codes = (self.shelf_a.barcode, self.product.barcode, lot.name, pack.name)
+        for blind in (False, True):
+            self.env.company.pan_barcode_blind = blind
+            told = [json.dumps(self.app.scan([code])) for code in codes]
+            [refused] = self._scan(
+                picking,
+                {
+                    "product": self.product.id,
+                    "qty": 50000,
+                    "location": self.shelf_a.id,
+                    "package": pack.id,
+                    "yes": ["over"],
+                },
+            )
+            self.assertEqual(refused["code"], "stock")
+            for text in (*told, refused["message"]):
+                with self.subTest(blind=blind, text=text):
+                    self.assertEqual("41739" in text, not blind)

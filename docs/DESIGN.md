@@ -110,6 +110,8 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **Scrap is not a scan of the document:** it asks what, where, how many and yes, cannot be undone, and is Odoo's own scrap, linked to the transfer. On an open
   document it is about goods that were not taken yet; on one that is done about where they went. A receipt is validated first. Never more than there is, where Odoo's form only warns.
   Its moves are not lines of the document. How many there are is not said of what a count hides.
+- **What was scanned for another document is not there to scrap.** The server knows that, the screen does not: it is refused after yes.
+- **A second tap on the same spot** within 0.4 seconds that hits something else is not taken: the number pad closed, and Validate was under OK.
 - **Print offers only what gives something on paper.** The Print command of the sheet keeps printing Picking Operations at once.
 - **The first who scans is the responsible** of a transfer or batch without one. Opening is only looking.
 - **A signature is never replaced** from the scanner.
