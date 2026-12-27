@@ -108,8 +108,8 @@ class PanBarcode(models.AbstractModel):
                 )
                 if picking.scheduled_date
                 else "",
-                "lines": len(picking.move_ids),
-                "started": any(line.picked for line in picking.move_line_ids)
+                "lines": len(self._all_moves(picking)),
+                "started": any(line.picked for line in self._all_lines(picking))
                 and picking.state != "done",
                 "user": picking.user_id.name or "",
                 "type": picking.picking_type_id.name,
@@ -170,14 +170,26 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _scan_type(self, codes):
-        picking_type = self.env["stock.picking.type"].search(
-            [("barcode", "in", codes)], limit=1
+        # Two companies can have the same one: that of the company somebody works in goes first.
+        company = self.env.company
+        picking_type = (
+            self.env["stock.picking.type"]
+            .search([("barcode", "in", codes)])
+            .sorted(lambda one: one.company_id != company)[:1]
         )
         return picking_type and {
             "kind": "type",
             "id": picking_type.id,
             "name": picking_type.name,
+            "code": picking_type.code,
+            "new": picking_type.code in self._new_codes(),
         }
+
+    @api.model
+    def _new_codes(self):
+        """The kinds of operation of which the barcode opens a new one. A delivery is made for
+        somebody: that one opens the list."""
+        return ["incoming", "internal"]
 
     @api.model
     def _scan_origin(self, codes):

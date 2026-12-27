@@ -18,7 +18,7 @@ msgstr ""
 #. module: pan_barcode
 #. odoo-javascript
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_save.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0 code:addons/pan_barcode/models/pan_barcode_scrap.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%(location)s is not in %(parent)s."
 msgstr ""
 
@@ -45,6 +45,18 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%(name)s is in %(location)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "%(name)s is not in %(location)s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "%(name)s: only %(qty)s %(unit)s to scrap. %(place)s"
 msgstr ""
 
 #. module: pan_barcode
@@ -92,6 +104,13 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0 code:addons/pan_barcode/static/src/app/work_actions.js:0
+msgid "%s cannot be signed."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%s does not fit one transfer. Scan what is in it."
 msgstr ""
@@ -123,7 +142,7 @@ msgstr ""
 #. module: pan_barcode
 #. odoo-javascript
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/models/pan_barcode_scrap.py:0 code:addons/pan_barcode/static/src/core/count.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%s is a serial number: it is one piece."
 msgstr ""
 
@@ -182,6 +201,12 @@ msgid "%s is not done yet, so there is nothing to return."
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_scrap.py:0
+msgid "%s is not in stock any more."
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%s is not on this batch."
@@ -198,6 +223,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_check.py:0
 msgid "%s is not the lot that was reserved."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_actions.js:0
+msgid "%s is signed"
 msgstr ""
 
 #. module: pan_barcode
@@ -256,8 +287,9 @@ msgid "A quantity cannot be negative."
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-javascript
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0 code:addons/pan_barcode/models/pan_barcode_scrap.py:0 code:addons/pan_barcode/static/src/core/scrap.js:0
 msgid "A quantity of 0 was not booked."
 msgstr ""
 
@@ -368,6 +400,11 @@ msgid "Config Settings"
 msgstr ""
 
 #. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+msgid "Configure Product Barcodes"
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Count Again"
@@ -414,6 +451,12 @@ msgid "Created on"
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0
+msgid "Delivery Slip"
+msgstr ""
+
+#. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__pan_barcode_placed
 msgid "Destination Scanned"
 msgstr ""
@@ -456,8 +499,26 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+#: code:addons/pan_barcode/static/src/app/lot_info.xml:0
+msgid "Expired on"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/lot_info.xml:0
+msgid "Expires on"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/scrap.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "From %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "How many to scrap?"
 msgstr ""
 
 #. module: pan_barcode
@@ -486,6 +547,12 @@ msgstr ""
 #. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Install App"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
 msgid "Inventory Count"
 msgstr ""
 
@@ -493,6 +560,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Keep my Count"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/lot_info.xml:0
+msgid "Label"
 msgstr ""
 
 #. module: pan_barcode
@@ -515,6 +588,17 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.xml:0
 msgid "Less"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0
+msgid "Lot/SN Labels"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.lot_properties_form
+msgid "Lot/Serial Number"
 msgstr ""
 
 #. module: pan_barcode
@@ -553,9 +637,20 @@ msgid "Next Transfers"
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_details.py:0
+msgid "No"
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "No Backorder"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.product_barcode_search
+msgid "No Barcode"
 msgstr ""
 
 #. module: pan_barcode
@@ -638,7 +733,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+#: code:addons/pan_barcode/static/src/app/work_actions.js:0 code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Not for a count"
 msgstr ""
 
@@ -770,6 +865,11 @@ msgid "Open in Inventory"
 msgstr ""
 
 #. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.command_sheet
+msgid "Operation Types"
+msgstr ""
+
+#. module: pan_barcode
 #: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__optional
 msgid "Optional"
 msgstr ""
@@ -783,6 +883,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Others counted here too"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0
+msgid "Package Labels"
 msgstr ""
 
 #. module: pan_barcode
@@ -804,14 +910,36 @@ msgid "Packed, one package per transfer"
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0
+msgid "Picking Operations"
+msgstr ""
+
+#. module: pan_barcode
 #: model:ir.model,name:pan_barcode.model_stock_picking_type
 msgid "Picking Type"
 msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.xml:0 model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+#: code:addons/pan_barcode/static/src/app/work_actions.js:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0 model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
 msgid "Print"
+msgstr ""
+
+#. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.product_barcode_list model_terms:ir.ui.view,arch_db:pan_barcode.product_barcode_search
+msgid "Product"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.actions.act_window,name:pan_barcode.action_product_barcodes model_terms:ir.ui.view,arch_db:pan_barcode.product_barcode_list model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+msgid "Product Barcodes"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0
+msgid "Product Labels"
 msgstr ""
 
 #. module: pan_barcode
@@ -828,6 +956,12 @@ msgstr ""
 #. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_extra
 msgid "Products Not on the Transfer"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/lot_info.js:0 code:addons/pan_barcode/static/src/app/lot_info.xml:0
+msgid "Properties"
 msgstr ""
 
 #. module: pan_barcode
@@ -930,8 +1064,13 @@ msgid "Scan a transfer, product, lot, package or location"
 msgstr ""
 
 #. module: pan_barcode
+#: model_terms:ir.ui.view,arch_db:pan_barcode.res_config_settings_view_form
+msgid "Scan or type the barcodes of products in a list"
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/core/transfer.js:0
+#: code:addons/pan_barcode/static/src/core/scrap.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "Scan the location first"
 msgstr ""
 
@@ -955,8 +1094,14 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_count.py:0
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_scrap.py:0
 msgid "Scan the lot or serial number of %s."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "Scan the product to scrap"
 msgstr ""
 
 #. module: pan_barcode
@@ -978,8 +1123,44 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/notes.xml:0 code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0 code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "Scrap"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "Scrap %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "Scrap %s?"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "Scrapped: %s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Set to 0"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Sign"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_actions.js:0
+msgid "Signing…"
 msgstr ""
 
 #. module: pan_barcode
@@ -1074,6 +1255,12 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/notes.xml:0
+msgid "Stop"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "Take %s"
 msgstr ""
@@ -1141,6 +1328,19 @@ msgstr ""
 #. module: pan_barcode
 #. odoo-javascript
 #. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0 code:addons/pan_barcode/static/src/app/work_actions.js:0
+msgid "There is nothing to print."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_actions.js:0 code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "There is nothing to scrap"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "These are for different transfers. Put each in a package of its own."
 msgstr ""
@@ -1166,7 +1366,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode.py:0
+#: code:addons/pan_barcode/models/pan_barcode.py:0 code:addons/pan_barcode/models/pan_barcode_print.py:0
 msgid "This cannot be opened in the Barcode app."
 msgstr ""
 
@@ -1196,6 +1396,12 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_print.py:0
+msgid "This is not a signature."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "This product cannot be moved."
 msgstr ""
@@ -1207,7 +1413,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+#: code:addons/pan_barcode/models/pan_barcode_save.py:0 code:addons/pan_barcode/models/pan_barcode_scrap.py:0
 msgid "This transfer is not on the document."
 msgstr ""
 
@@ -1247,7 +1453,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/core/work.js:0
+#: code:addons/pan_barcode/static/src/core/scrap.js:0 code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Undone"
 msgstr ""
 
@@ -1291,8 +1497,14 @@ msgid "Validate Without Scanning"
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_scrap.py:0
+msgid "Validate first. Then scrap %s."
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/scrap.js:0
 msgid "Validate the transfer first"
 msgstr ""
 
@@ -1314,6 +1526,12 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "Where is %s?"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "Which package?"
 msgstr ""
@@ -1321,6 +1539,12 @@ msgstr ""
 #. module: pan_barcode
 #: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_all
 msgid "With nothing scanned, take all quantities as asked, after a question."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_details.py:0
+msgid "Yes"
 msgstr ""
 
 #. module: pan_barcode

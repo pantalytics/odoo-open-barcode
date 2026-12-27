@@ -25,21 +25,21 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Add Product | Choose product, quantity and location without a barcode | missing | Products without a barcode cannot be booked | 2 |
 | Location and lot by hand | Choose the source or destination, type the lot | missing | | 2 |
 | Settings per operation type | What must be scanned: source, product, lot, package, destination; extra products | partly | Product and lot are not a setting; comes with entering by hand | 3 |
-| Barcode of an operation type | On a receipt or internal transfer: a new one; on deliveries: the list | partly | Always the list | 4 |
-| Sheet with operation types | Printed with the commands | missing | | 4 |
-| Print | Operations, delivery slip, labels of products, lots and packages | partly | One report | 5 |
-| Scrap | A command on a transfer | partly | On manufacturing orders only | 6 |
+| Barcode of an operation type | On a receipt or internal transfer: a new one; on deliveries: the list | there | H05, W26: also a new manufacturing order | |
+| Sheet with operation types | Printed with the commands | there | S03 | |
+| Print | Operations, delivery slip, labels of products, lots and packages | there | P20, P25: with the reports of Community | |
+| Scrap | A command on a transfer | there | P21, P22, W14: also after Validate | |
 | Several serial numbers in one code | A code with all numbers of a box | missing | | 7 |
-| Instructions | Description of the product for receipts, deliveries and internal transfers; the note of the transfer | missing | | 8 |
-| Lot details | Expiration date and properties, view and edit | partly | Date is taken from the code, not shown | 8 |
+| Instructions | Description of the product for receipts, deliveries and internal transfers; the note of the transfer | there | P24, with the reference of the vendor | |
+| Lot details | Expiration date and properties, view and edit | there | P25 | |
 | Packaging on the keypad | A button for a box of 6 | missing | | 9 |
 | Create a product from an unknown barcode | On a receipt, filled in by a paid lookup service | missing | The product with name and barcode; the paid lookup is not built | 10 |
-| Who is on it | The first one who scans is the responsible of the transfer | missing | | 11 |
-| Signature at delivery | Signed on the scanner | missing | Odoo's own signature field | 12 |
+| Who is on it | The first one who scans is the responsible of the transfer | there | P26: a batch too | |
+| Signature at delivery | Signed on the scanner | there | P23: Odoo's own signature, with its setting on | |
 | Batch: a colour per transfer, the box to put it in | On each line | partly | The name of the transfer, no colour and no suggested box | 13 |
 | Hide reserved lots | The picker has to look | missing | | 14 |
-| List of product barcodes | Fill in many at once | missing | | 15 |
-| Install as an app on a phone | From the browser | missing | | 16 |
+| List of product barcodes | Fill in many at once | there | P27 | |
+| Install as an app on a phone | From the browser | there | P28: Community's own page for it | |
 | RFID and EPC | A reader reads all tags at once | not doing | Needs special readers; few small companies have them | |
 | Barcode Lookup | A paid database fills in a new product | not doing | American, paid, needs a contract. A lookup of our own is for later | |
 | Demo barcodes to print | A sheet with test products | not doing | It is for trying the app out, not for work | |

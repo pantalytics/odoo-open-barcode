@@ -32,14 +32,7 @@ export class Transfers extends Home {
     }
 
     async create() {
-        this.state.busy = true;
-        try {
-            await this.openWork(await callServer("new_transfer", [this.props.typeId]));
-        } catch (error) {
-            this.say("wrong", error.data?.message || _t("Not connected. Try again."));
-        } finally {
-            this.state.busy = false;
-        }
+        return this.openNew({ id: this.props.typeId });
     }
 
     back() {

@@ -1,3 +1,15 @@
+/* An instruction keeps its lines. In the list it is two of them at most: all of it is with the current product. */
+.o_pan_text,
+.o_pan_note_text {
+    white-space: pre-line;
+}
+.o_pan_row .o_pan_text {
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 // For a phone in a gloved hand, in the sun: large, high contrast, nothing that needs a careful finger.
 .o_pan_barcode {
     font-size: 1rem;

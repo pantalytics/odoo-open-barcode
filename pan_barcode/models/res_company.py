@@ -11,6 +11,17 @@ class ResCompany(models.Model):
         help="Do not show the expected quantity while counting in the Barcode app.",
     )
 
+    def _pan_barcode_types(self):
+        """The operation types on the sheet: those the app opens, that have a barcode."""
+        codes = self.env["pan.barcode"]._type_codes()
+        return self.env["stock.picking.type"].search(
+            [
+                ("company_id", "in", self.ids),
+                ("barcode", "!=", False),
+                ("code", "in", codes),
+            ]
+        )
+
 
 class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"

@@ -1,9 +1,10 @@
 import { _t } from "@web/core/l10n/translation";
-import { Lines, only, SAME, same, sum } from "./lines";
+import { only, SAME, same, sum } from "./lines";
+import { Scraps } from "./scrap";
 import { ok, works, wrong } from "./work";
 
 /** A receipt, delivery, internal transfer or batch while it is scanned. */
-export class Transfer extends Lines {
+export class Transfer extends Scraps {
     constructor(payload) {
         super(payload);
         this.here = null; // the location scanned to take from
@@ -58,7 +59,7 @@ export class Transfer extends Lines {
     // -- a scan --------------------------------------------------------------------------------
 
     scan(scan) {
-        if (!this.document.open) {
+        if (!this.document.open && !this.scraps) {
             return wrong(_t("%s is already done or cancelled.", this.document.name));
         }
         if (scan.missing) {
@@ -66,6 +67,9 @@ export class Transfer extends Lines {
         }
         if (scan.product || scan.lotName || scan.serialName) {
             return this.item(scan);
+        }
+        if (this.scraps && (scan.dest || scan.location || scan.package)) {
+            return this.scrapFrom({ location: scan.dest || scan.location, package: scan.package });
         }
         if (scan.dest) {
             return this.scanDestination(scan.dest);
@@ -93,6 +97,9 @@ export class Transfer extends Lines {
     }
 
     item(scan) {
+        if (this.scraps) {
+            return this.scrapItem(scan);
+        }
         const item = this.complete(scan);
         if ("ok" in item) {
             return item;
@@ -641,6 +648,9 @@ export class Transfer extends Lines {
     }
 
     setQuantity(target, qty) {
+        if (target.scrap) {
+            return this.scrap(target, qty);
+        }
         const { product: id, lotName } = target;
         const piece = { ...target.piece, ...this.whereIs(target.piece, target.like) };
         const product = this.product(id);

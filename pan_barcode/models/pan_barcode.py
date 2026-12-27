@@ -78,11 +78,16 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def _all_moves(self, document):
-        return self._pickings(document).move_ids
+        """What was scrapped is on the transfer too: it was not asked, and it is done."""
+        return self._pickings(document).move_ids.filtered(
+            lambda move: not move.scrap_id
+        )
 
     @api.model
     def _all_lines(self, document):
-        return self._pickings(document).move_line_ids
+        return self._pickings(document).move_line_ids.filtered(
+            lambda line: not line.move_id.scrap_id
+        )
 
     @api.model
     def _picking_type(self, document):

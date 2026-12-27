@@ -1,4 +1,4 @@
-import { Component, onMounted, onWillStart, onWillUnmount, toRaw, useState } from "@odoo/owl";
+import { onMounted, onWillStart, onWillUnmount, toRaw, useState } from "@odoo/owl";
 import { BarcodeParser } from "@barcodes/js/barcode_parser";
 import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
@@ -11,9 +11,11 @@ import { Transfer } from "../core/transfer";
 import { works } from "../core/work";
 import { callServer } from "./barcode_service";
 import { Camera } from "./camera";
+import { Notes } from "./notes";
 import { Numpad } from "./numpad";
 import { Message, QueueStatus, TransferCard } from "./parts";
 import { Row } from "./row";
+import { WorkActions } from "./work_actions";
 
 const LOOK = 5000; // how often to look what others did
 const LONG = 120000; // validating three hundred lines takes a while
@@ -22,14 +24,15 @@ const LEFT = "left"; // a code that needs somebody, while nobody looks at its sc
 const isLost = (error) => error instanceof ConnectionLostError || error instanceof ConnectionAbortedError;
 
 /** One document: a transfer, a batch or a location that is counted. */
-export class WorkScreen extends Component {
+export class WorkScreen extends WorkActions {
     static template = "pan_barcode.WorkScreen";
-    static components = { Camera, Message, Numpad, QueueStatus, Row, TransferCard };
+    static components = { Camera, Message, Notes, Numpad, QueueStatus, Row, TransferCard };
     static props = { model: String, id: Number };
 
     setup() {
         this.barcode = useService("pan_barcode");
         this.action = useService("action");
+        this.dialog = useService("dialog");
         this.state = useState({
             ready: false,
             failed: "",
@@ -393,7 +396,11 @@ export class WorkScreen extends Component {
             const { name, company } = this.work.document;
             this.barcode.queue.push({ ...this.props, name, company }, result.ops);
         }
+        if (result.keypad) {
+            this.state.keypad = result.keypad;
+        }
         this.saveScreen();
+        this.endScrap();
         if (result.open) {
             this.barcode.open(`${result.open.model}-${result.open.id}`, { stackPosition: "replaceCurrentAction" });
         }
@@ -404,6 +411,7 @@ export class WorkScreen extends Component {
         this.state.question = null;
         this.state.choose = null;
         this.say("", _t("Nothing changed"));
+        this.endScrap();
     }
 
     command(name) {
@@ -416,6 +424,12 @@ export class WorkScreen extends Component {
                 return this.show(this.work.undo());
             case "print":
                 return this.print();
+            case "slip":
+                return this.printSlip();
+            case "scrap":
+                return this.scrapNow();
+            case "sign":
+                return this.sign();
             case "cancel":
                 return this.counting ? this.say("wrong", _t("Not for a count")) : this.askCancel();
             case "next":
@@ -433,7 +447,15 @@ export class WorkScreen extends Component {
     }
 
     async scanAfter(code) {
-        const actions = { OBTPRIN: () => this.print(), OBTRETU: () => this.makeReturn(), OBTHOME: () => this.back(), OCDDISC: () => this.back() };
+        const actions = {
+            OBTPRIN: () => this.print(),
+            OBTSLIP: () => this.printSlip(),
+            OBTSCRA: () => this.scrapNow(),
+            OBTSIGN: () => this.sign(),
+            OBTRETU: () => this.makeReturn(),
+            OBTHOME: () => this.back(),
+            OCDDISC: () => this.back(),
+        };
         if (actions[code]) {
             return actions[code]();
         }
@@ -471,6 +493,11 @@ export class WorkScreen extends Component {
         if (this.counting) {
             return work.inPackage ? _t("In %s", work.records.name("packages", work.inPackage)) : "";
         }
+        if (work.scraps) {
+            const { here, pack } = work.scrapping || work.waiting.scrap;
+            const from = here ? name(here) : work.records.name("packages", pack);
+            return [_t("Scrap"), from && _t("From %s", from)].filter(Boolean).join(" · ");
+        }
         return [work.here && _t("From %s", name(work.here)), work.there && _t("To %s", name(work.there))].filter(Boolean).join(" · ");
     }
 
@@ -489,6 +516,10 @@ export class WorkScreen extends Component {
     }
 
     select(product, place, keypad = true) {
+        if (this.work.scraps && keypad) {
+            this.work.current = product;
+            return this.scrapCurrent();
+        }
         if (!this.work.document.open || this.state.busy || this.state.question) {
             return;
         }
@@ -652,6 +683,7 @@ export class WorkScreen extends Component {
             if (!payload.document.open && !this.state.finished) {
                 this.finish({});
             }
+            return true;
         } catch {
             this.say("wrong", _t("Not connected. Try again."));
         }

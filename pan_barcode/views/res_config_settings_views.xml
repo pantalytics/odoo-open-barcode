@@ -12,6 +12,9 @@
                 <setting id="pan_barcode_sheet" string="Barcode Commands" help="Validate, put in pack, undo and more, by scanning a sheet">
                     <button name="%(pan_barcode.action_command_sheet)d" type="action" string="Print" class="btn-link" icon="fa-print"/>
                 </setting>
+                <setting id="pan_barcode_products" string="Product Barcodes" help="Scan or type the barcodes of products in a list">
+                    <button name="%(pan_barcode.action_product_barcodes)d" type="action" string="Configure Product Barcodes" class="btn-link" icon="oi-arrow-right"/>
+                </setting>
             </block>
         </field>
     </record>

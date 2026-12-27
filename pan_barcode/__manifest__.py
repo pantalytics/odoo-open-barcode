@@ -3,7 +3,7 @@
 {
     "name": "Open Barcode",
     "summary": "Receive, pick, move and count with a barcode scanner or a phone",
-    "version": "19.0.1.3.1",
+    "version": "19.0.1.4.0",
     "category": "Supply Chain/Inventory",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-barcode",
@@ -15,6 +15,7 @@
         "views/barcode_menus.xml",
         "views/stock_picking_type_views.xml",
         "views/stock_picking_views.xml",
+        "views/product_views.xml",
         "views/res_config_settings_views.xml",
     ],
     "assets": {

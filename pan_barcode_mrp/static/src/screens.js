@@ -5,33 +5,13 @@ import { Home } from "@pan_barcode/app/home";
 import { Numpad } from "@pan_barcode/app/numpad";
 import { Transfers } from "@pan_barcode/app/transfers";
 import { WorkScreen } from "@pan_barcode/app/work_screen";
+import { COMMANDS } from "@pan_barcode/core/meaning";
 import { newUid } from "@pan_barcode/core/work";
 import { ORDER } from "./order";
 
 patch(WorkScreen.prototype, {
     get making() {
         return this.props.model === ORDER;
-    },
-
-    get place() {
-        return this.making && this.work.scraps ? _t("Scrap") : super.place;
-    },
-
-    /** Of a component to scrap somebody has to say how many. */
-    show(result) {
-        super.show(result);
-        if (result.keypad) {
-            this.state.keypad = result.keypad;
-        }
-    },
-
-    startScrap() {
-        this.state.menu = false;
-        return this.enqueue(() => {
-            if (!this.closed && !this.state.busy && !this.state.question && !this.state.keypad) {
-                this.show(this.work.startScrap());
-            }
-        });
     },
 
     /** The next lot or serial number of Odoo, as if it was scanned. */
@@ -54,7 +34,7 @@ patch(Home.prototype, {
     setup() {
         super.setup();
         this.state.make = null; // the product of a new order, while its quantity is asked
-        this.state.choosing = false; // the next scan is the product of a new order
+        this.state.choosing = false; // the operation type of a new order, while its product is scanned
     },
 
     get lists() {
@@ -75,7 +55,33 @@ patch(Home.prototype, {
         if (this.state.make) {
             return this.say("wrong", _t("Not counted. Finish the quantity first."));
         }
-        return super.onScan(code);
+        if (!this.state.choosing || this.state.busy || COMMANDS[code.trim()]) {
+            return super.onScan(code);
+        }
+        const type = this.state.choosing;
+        this.state.busy = true;
+        try {
+            const product = await callServer("product_to_make", [this.codes(code.trim()), type]);
+            return product.refused ? this.say("wrong", product.message) : this.askHowMany({ ...product, type });
+        } catch (error) {
+            this.say("wrong", error.data?.message || _t("Not connected. Scan again."));
+        } finally {
+            this.state.busy = false;
+        }
+    },
+
+    openNew(type) {
+        if (type.code !== "mrp_operation") {
+            return super.openNew(type);
+        }
+        this.state.found = null;
+        this.state.choosing = type.id;
+        this.say("more", _t("Scan the product to make"));
+    },
+
+    reset() {
+        this.state.choosing = false;
+        return super.reset();
     },
 
     async makeOrder(qty) {
@@ -117,24 +123,7 @@ patch(Transfers.prototype, {
         if (!this.makes) {
             return super.create();
         }
-        this.state.found = null;
-        this.state.choosing = true;
-        this.say("more", _t("Scan the product to make"));
-    },
-
-    async onScan(code) {
-        if (!this.state.choosing || this.state.busy || this.state.make) {
-            return super.onScan(code);
-        }
-        this.state.busy = true;
-        try {
-            const product = await callServer("product_to_make", [this.codes(code.trim()), this.props.typeId]);
-            return product.refused ? this.say("wrong", product.message) : this.askHowMany(product);
-        } catch (error) {
-            this.say("wrong", error.data?.message || _t("Not connected. Scan again."));
-        } finally {
-            this.state.busy = false;
-        }
+        return this.openNew({ id: this.props.typeId, code: "mrp_operation" });
     },
 
     back() {

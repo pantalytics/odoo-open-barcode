@@ -136,3 +136,42 @@ class TestBatch(BarcodeCase):
                 [{"uid": "x" * 16, "kind": "add", **self._piece(self.one), "qty": 1}],
             )
         self.assertEqual(self.batch.state, "in_progress")
+
+    def test_responsible(self):
+        """The first who scans a batch does it, and Odoo puts that on its transfers."""
+        self.batch.user_id = False
+        self._scan(self.batch, self._piece(self.one))
+        self.assertEqual(self.batch.user_id, self.user)
+        self.assertEqual((self.one | self.two).user_id, self.user)
+        self._scan(self.batch, self._piece(self.two), user=self.mate)
+        self.assertEqual(self.batch.user_id, self.user)
+
+    def test_scrap(self):
+        """Linked to the transfer that has the product; the batch keeps what it asks."""
+        scrap = {"kind": "scrap", "product": self.product.id, "qty": 3}
+        results = self._scan(
+            self.batch,
+            {**scrap, "location": self.stock.id},
+            {**scrap, "location": self.stock.id, "qty": 8},
+        )
+        self.assertEqual(self._codes(results), ["ok", "stock"])
+        [found] = self.env["stock.scrap"].search([("product_id", "=", self.product.id)])
+        self.assertEqual((found.picking_id, found.scrap_qty), (self.one, 3))
+        quants = self.env["stock.quant"].search(
+            [
+                ("product_id", "=", self.product.id),
+                ("location_id", "=", self.stock.id),
+            ]
+        )
+        self.assertEqual(sum(quants.mapped("quantity")), 7)
+        self.assertEqual((self._waiting(self.one), self._waiting(self.two)), (2, 2))
+
+    def test_print(self):
+        names = [
+            choice["name"]
+            for choice in self.app.print_choices(self.batch._name, self.batch.id)
+        ]
+        self.assertEqual(names, ["batch", "operations", "slip", "products"])
+        for name in names[:3]:
+            action = self.app.print_choice(self.batch._name, self.batch.id, name)
+            self.assertEqual(action["type"], "ir.actions.report")

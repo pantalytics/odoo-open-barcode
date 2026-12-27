@@ -88,6 +88,21 @@ module.exports = async ({w, u: other, shot: shoot}) => {
         return same([one.picking_type_id[0] === m.type, first, wrong, await m.orders(table)], [true, ["Foot 0", "Desk 0"], `wrong: ${leg.name} has no bill of materials.`, [[3, "confirmed"], [5, "confirmed"]]]);
     });
 
+    await check("W26", "scan the barcode of Manufacturing, the product, how many: a new order", async () => {
+        const [table, leg] = [await w.product("Stool"), await w.product("Peg")];
+        await w.put(leg, 40);
+        await m.bom(table, [[leg, 3]]);
+        const barcode = `${w.code}-MAKE`;
+        await a.call("stock.picking.type", "write", [[m.type], {barcode}]);
+        await u.go("odoo/barcode");
+        const asks = await scanned(page, barcode);
+        await scan(page, table.barcode);
+        await page.waitForSelector(".o_pan_panel [name=ok]");
+        await type(2);
+        await page.waitForSelector(".o_pan_footer");
+        return same([asks, await m.orders(table)], ["Scan the product to make", [[2, "confirmed"]]]);
+    });
+
     await check("W02b", "the answer of a new order gets lost: asked again, still one order", async () => {
         const [table, leg] = [await w.product("Shelf"), await w.product("Bracket")];
         await w.put(leg, 40);

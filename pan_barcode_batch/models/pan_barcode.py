@@ -156,6 +156,29 @@ class PanBarcode(models.AbstractModel):
             return self._document(model, res_id).action_print()
         return super().print_document(model, res_id)
 
+    @api.model
+    def _prints(self, document):
+        prints = super()._prints(document)
+        return (
+            {"batch": _("Batch"), **prints}
+            if document._name == BATCH and prints
+            else prints
+        )
+
+    @api.model
+    def _print(self, document, name):
+        if name == "batch":
+            return document.action_print()
+        return super()._print(document, name)
+
+    @api.model
+    def _responsible(self, document):
+        """That of the batch, which Odoo puts on its transfers: none of them can have another."""
+        if document._name != BATCH:
+            return super()._responsible(document)
+        others = document.user_id | document.picking_ids.user_id
+        return document if others <= self.env.user else document.browse()
+
     # -- the first screen ----------------------------------------------------------------------
 
     @api.model
@@ -170,8 +193,8 @@ class PanBarcode(models.AbstractModel):
                 "state": "assigned",
                 "state_name": _("Wave") if batch.is_wave else _("Batch"),
                 "date": "",
-                "lines": len(batch.move_ids),
-                "started": any(batch.move_line_ids.mapped("picked")),
+                "lines": len(self._all_moves(batch)),
+                "started": any(self._all_lines(batch).mapped("picked")),
                 "user": batch.user_id.name or "",
                 "type": batch.picking_type_id.name,
             }

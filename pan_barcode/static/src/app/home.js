@@ -1,21 +1,25 @@
 import { Component, onMounted, onWillStart, onWillUnmount, useState } from "@odoo/owl";
 import { BarcodeParser } from "@barcodes/js/barcode_parser";
+import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { COMMANDS } from "../core/meaning";
 import { callServer } from "./barcode_service";
 import { Camera } from "./camera";
+import { LotInfo } from "./lot_info";
 import { Message, QueueStatus, TransferCard } from "./parts";
 
 /** What waits, and one place to scan anything. */
 export class Home extends Component {
     static template = "pan_barcode.Home";
-    static components = { Camera, Message, QueueStatus, TransferCard };
+    static components = { Camera, LotInfo, Message, QueueStatus, TransferCard };
     static props = {};
 
     setup() {
         this.barcode = useService("pan_barcode");
         this.action = useService("action");
+        // Only a browser on https installs an app; the app itself has nothing to install.
+        this.installs = window.isSecureContext && !useService("pwa").isScopedApp;
         this.state = useState({
             data: null,
             found: null,
@@ -27,6 +31,11 @@ export class Home extends Component {
         onWillStart(() => this.load());
         onMounted(() => (this.release = this.barcode.take((code) => this.onScan(code))));
         onWillUnmount(() => this.release());
+    }
+
+    /** The page of Odoo that puts an app on the phone, as its own user menu opens it. */
+    install() {
+        browser.open(`/scoped_app?app_id=pan_barcode&path=${encodeURIComponent("scoped_app/barcode")}`);
     }
 
     async load() {
@@ -87,7 +96,7 @@ export class Home extends Component {
                 return this.openWork(found);
             case "type":
                 this.barcode.sound.play("ok");
-                return this.barcode.open(`type-${found.id}`);
+                return found.new ? this.openNew(found) : this.openType(found.id);
             case "info":
             case "list":
                 this.state.found = found;
@@ -112,6 +121,35 @@ export class Home extends Component {
 
     openType(id) {
         return this.barcode.open(`type-${id}`);
+    }
+
+    async openNew({ id }) {
+        this.state.busy = true;
+        try {
+            await this.openWork(await callServer("new_transfer", [id]));
+        } catch (error) {
+            this.say("wrong", error.data?.message || _t("Not connected. Try again."));
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    /** The label of one lot or package. */
+    async printLabel(model, id) {
+        try {
+            const action = await callServer("print_label", [model, id]);
+            return action.refused ? this.say("wrong", action.message) : await this.action.doAction(action);
+        } catch (error) {
+            this.say("wrong", error.data?.message || _t("Not connected. Try again."));
+        }
+    }
+
+    /** What was scanned, once more: somebody changed it. */
+    async lookAgain() {
+        const found = await callServer("scan", [[this.state.found.name]]);
+        if (found.kind === "info") {
+            this.state.found = found;
+        }
     }
 
     count(id) {

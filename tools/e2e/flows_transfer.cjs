@@ -47,13 +47,22 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         await shot("info");
         return (/Shelf A/.test(text) && /7 Units/.test(text) && /5 available/.test(text) && /OUT/.test(text)) || text;
     });
-    await check("H05", "scanning an operation type shows its transfers", async () => {
-        const code = await w.admin.get("stock.picking.type", w.in, "barcode");
+    await check("H05", "scanning an operation type: a new receipt, but the list of the deliveries", async () => {
+        const [receipts, deliveries] = await w.admin.call("stock.picking.type", "read", [[w.in, w.out], ["barcode"]]);
         await u.go("odoo/barcode");
-        await scan(page, code);
+        await scan(page, receipts.barcode);
+        await page.waitForSelector(".o_pan_footer");
+        const [name, lines] = [await page.locator("h1").innerText(), await page.locator(".o_pan_row").count()];
+        await u.go("odoo/barcode");
+        await scan(page, deliveries.barcode);
         await page.waitForSelector("button[name=new]");
+        const list = (await page.locator(".o_pan_footer").count()) === 0;
+        await u.go(`odoo/barcode?screen=type-${w.in}`);
         await shot("transfers");
-        return (await page.locator("main .o_pan_card").count()) >= 4;
+        const many = (await page.locator("main .o_pan_card").count()) >= 4;
+        await scan(page, receipts.barcode);
+        await page.waitForSelector(".o_pan_footer");
+        return same([lines, list, many, await page.locator("h1").innerText()], [0, true, true, name]);
     });
     await check("H06", "an unknown code: wrong, with the code on the screen", async () => {
         await u.go("odoo/barcode");

@@ -11,7 +11,7 @@ export class Row extends Component {
 
     get details() {
         return this.props.row.details.filter(
-            (line) => line.picking || line.lot || line.result || line.dest || line.package || line.owner || line.user
+            (line) => line.picking || line.lot || line.expires || line.result || line.dest || line.package || line.owner || line.user
         );
     }
 }

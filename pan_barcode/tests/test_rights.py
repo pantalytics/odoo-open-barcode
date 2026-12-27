@@ -16,6 +16,9 @@ class TestRights(BarcodeCase):
     def _calls(self, picking):
         scan = {"uid": uuid4().hex, "kind": "add", "product": self.product.id, "qty": 1}
         document = (picking._name, picking.id)
+        lot = self.env["stock.lot"].create(
+            {"name": "OF-RIGHTS", "product_id": self.lotted.id}
+        )
         return {
             "home": (),
             "transfers": (picking.picking_type_id.id,),
@@ -28,6 +31,10 @@ class TestRights(BarcodeCase):
             "validate": (*document, {"all": True}),
             "cancel": document,
             "print_document": document,
+            "print_choices": document,
+            "print_choice": (*document, "products"),
+            "print_label": (lot._name, lot.id),
+            "sign": (*document, "iVBORw0KGgo="),
             "make_return": (picking.id,),
             "apply_count": (self.stock.id, {"rest": "zero"}),
             "clear_count": (self.stock.id,),

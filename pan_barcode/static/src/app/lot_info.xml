@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pan_barcode.LotInfo">
+        <section class="o_pan_lot border rounded p-3 mb-3" t-att-data-lot="props.lot.id">
+            <strong class="d-block" t-out="props.lot.product"/>
+            <span t-if="props.lot.expires" class="d-block" t-att-class="{ 'text-danger fw-bold': props.lot.expired }"><i class="fa fa-calendar me-1"/><t t-if="props.lot.expired">Expired on</t><t t-else="">Expires on</t> <t t-out="props.lot.expires"/></span>
+            <div t-foreach="props.lot.properties" t-as="property" t-key="property_index" class="d-flex justify-content-between gap-3">
+                <span class="text-muted" t-out="property.label"/>
+                <span class="text-end text-break" t-out="property.text or '-'"/>
+            </div>
+            <div class="d-flex gap-2 mt-2">
+                <button type="button" class="btn btn-light border btn-lg flex-grow-1" name="print_lot" t-on-click="() => props.onPrint('stock.lot', props.lot.id)"><i class="fa fa-print me-2"/>Label</button>
+                <button t-if="props.lot.edit" type="button" class="btn btn-light border btn-lg flex-grow-1" name="edit_lot" t-on-click="edit"><i class="fa fa-pencil me-2"/>Properties</button>
+            </div>
+        </section>
+    </t>
+</templates>

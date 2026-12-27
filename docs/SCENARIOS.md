@@ -21,7 +21,8 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
 | H01 | Receiver | Opens the app | The operation types with how many wait, inventory count; ready to scan | must | browser H01 |
-| H02 H05 | Receiver | Scans the number on a delivery note (WH/IN/00012); or the barcode of an operation type | That transfer opens; or its transfers | must | browser H02 H05 |
+| H02 | Receiver | Scans the number on a delivery note (WH/IN/00012) | That transfer opens | must | browser H02 |
+| H05 | Receiver | Scans the barcode of an operation type, on the first screen or in the list of a type | Receipts, internal transfers and picks: a new one, or the empty one of theirs; deliveries: the list * | must | browser H05, unit |
 | H03 | Picker | Scans the source of a transfer, such as the order number | The transfer opens; with several, a list of them | | browser H03 |
 | H04 G05 | Picker | Scans a product, lot, package or location; or the SSCC (00) of a pallet | What is where, and the transfers that wait for it; the pallet is the package | | browser H04 G05 G08 |
 | H06 | Picker | Scans something nobody knows | Wrong sound, the code is on the screen, nothing opens | must | browser H06 |
@@ -88,6 +89,18 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | T02 T16 | Picker | Batch: scans a package that is for two deliveries; or presses All on the keypad | Refused, scan what is in it; or divided over the deliveries * | must | browser T02 T16b, unit, js |
 | T03 | Picker | Taps the row of one location and types a quantity | Taken from that location; the keypad says from where and to where; of a package that went whole only 0 can be typed * | must | browser T03, unit, js |
 | M11 | Picker | Scans the return slip of a delivery and its return code | A return, ready to scan | | browser M11 |
+| P21 | Picker | Drops 3 of a delivery: Scrap, the product, the place, how many, yes | Off the stock there, once; on the transfer as scrap; the reservation is made up again; the customer gets the full number from the rest * | must | browser P21 Z01, unit, js |
+| P22 | Receiver | Finds broken goods after Validate, with the Scrap code of the sheet; types more than there is | Off the stock where they went; refused with what there is; before Validate it says to validate first * | must | browser P22 Z01, unit, js |
+
+## Paper, notes and signature
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| P20 | Receiver | Presses Print, while it is open and after Validate | Only what gives something on paper: operations, slip, labels of products, lots and packages; layouts in Odoo's own dialog * | | browser P20, unit |
+| P23 | Driver | Has a delivery signed, after Validate or before, by the button or the sheet | The signature is on the transfer and the signed slip in its chatter; no button without Odoo's setting, or when it is signed * | | browser P23, unit |
+| P24 | Receiver | Opens a transfer with a note, and a product with a text for receipts | One line that opens; the text is under the product, on 390 pixels too | | browser P24, unit |
+| P25 | Picker | Scans a lot on the first screen | Its date (with Expiration Dates installed), red when it is over, and its properties; may change them with the rights for it; prints its label | | browser P25, unit |
+| P26 | Picker | Opens a transfer nobody is responsible for; then scans | Is the responsible from the first scan; one that is there stays; a batch too * | | browser P26, unit |
 
 ## Manufacturing
 
@@ -121,6 +134,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | W23 | Maker | Two companies open: New on Manufacturing of the second one | The order is of the second company | must | unit |
 | W24 | Warehouse worker | Receives goods of a subcontractor | On the stock, off the subcontracting location; the subcontractor's order is not in a list here | must | unit |
 | W25 | Admin | Uninstalls Open Barcode for Manufacturing while orders are half scanned | Odoo alone finishes them with what was scanned; the shelf that was scanned is lost | must | unit; by hand on 27-12-2026 |
+| W26 | Maker | Scans the barcode of Manufacturing, on the first screen | Asks for the product and how many: a new order | | browser W26, unit |
 
 ## Counting
 
@@ -152,7 +166,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | X03 | Hasty | Same transfer in two tabs, validates in both | Booked once; the second one says it is done | must | browser X03 |
 | X04 | Hasty | Presses a button and scans on | The scan does not press the button again | must | browser X04 |
 | X05 | Hasty | Works with gloves on a phone of 390 pixels | Every button at least 48 pixels high, nothing off the screen | must | browser X05 |
-| X06 | Hasty | Uses the sheet: validate, cancel, next, print, put in pack | Does what the button does | must | browser X06 |
+| X06 | Hasty | Uses the sheet: validate, cancel, next, print, put in pack; scrap, delivery slip and sign are P20, P22 and P23 | Does what the button does | must | browser X06 |
 | X07 | Hasty | Has no scanner | The camera reads the code; without https or a camera the screen says why | must | browser X07 X07b, with a film of a label as camera, not a real phone |
 | X08 C04 T13 T14 T15 T20 | Hasty | Reloads, or the browser is killed, half way; also in a count | Everything scanned is there, also a code that was still looked up; a location after it is for what was scanned before it; also without a network, with products the transfer did not have; the count is kept, not applied | must | browser X08 C04 T13 T14 T15 T20 |
 
@@ -194,7 +208,9 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 |---|---|---|---|---|---|
 | S01 | Warehouse manager | Changes nothing | Works; safe defaults | must | hand, on a new database with nothing set |
 | S02 C07 | Warehouse manager | Sets the order of scanning, extra products, too many, packing per operation type, blind count | Does it on the next open; a blind count hides the expected quantity | must | browser S02 S02b C07 |
-| S03 | Warehouse manager | Prints the command sheet | One page with the codes | | browser S03, looked at the PDF; not scanned from paper |
+| S03 | Warehouse manager | Prints the command sheet | A page with the codes and one with the operation types of the company that have a barcode | | browser S03, looked at the PDF; not scanned from paper |
+| P28 | Picker | Presses Install App on the first screen | Odoo's own page installs it; the app starts at Barcode and stays there after a reload; no button without https or in the app | | browser P28, in a window of Chromium without a browser around it; not on a real phone |
+| P27 | Warehouse manager | Presses Configure Product Barcodes in Settings | A list of products; barcodes are typed in it | | browser P27 |
 | S04 | Warehouse manager | Comes from Enterprise with barcodes and nomenclatures | They are standard fields, and work | must | browser (all checks use the standard fields); no Enterprise backup tried |
 | S05 | Warehouse manager | Comes with settings per operation type | They do what they did | | ✗: not mapped yet, see DESIGN.md |
 | S06 | Administrator | Uninstalls, also while scans wait on a device | Transfers, lots and stock stay; the scans stay on the device and are booked once when the app is back | | hand: transfers, quants and lines the same before and after; two scans waited, and were booked after installing again |
@@ -203,4 +219,4 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
-| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead or slow network, answers lost after booking, scans in a row, leaving and coming back; on receipts, deliveries, moves, batches, counts, manufacturing orders and in two companies | Stock, the rows, the big line and what an order used and made per lot are what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference; on 27-12-2026 200 manufacturing orders (seeds 2 to 5), about 2,300 scans, no difference; and 85 (seeds 4101, 4201) in which the office also changes the quantity to make and the backorder is checked, no difference |
+| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead or slow network, answers lost after booking, scans in a row, leaving and coming back; on receipts, deliveries, moves, batches, counts, manufacturing orders and in two companies; scrap before and after Validate | Stock, the rows, the big line and what an order used and made per lot are what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference; on 27-12-2026 200 manufacturing orders (seeds 2 to 5), about 2,300 scans, no difference; and 85 (seeds 4101, 4201) in which the office also changes the quantity to make and the backorder is checked, no difference |

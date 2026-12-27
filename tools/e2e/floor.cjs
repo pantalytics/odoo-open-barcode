@@ -7,6 +7,7 @@ const round = (qty) => Math.round(qty * 100) / 100;
 class Floor {
     static scans = 0;
     static refused = 0;
+    static scraps = 0;
 
     constructor(n, mode, owner, products) {
         Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set(), known: new Set()});
@@ -325,6 +326,7 @@ class Floor {
         if (ops.length !== 1 || ops[0].kind !== "scrap") {
             return this.fail(`scrapped ${qty} of ${cell.p.name}, sent ${ops.map((op) => op.kind)}`);
         }
+        Floor.scraps++;
         this.log.set(ops[0].uid, {worker: this.workers.get(who), kind: "scrap", scrapped: [{...cell, qty}]});
     }
     // Per lot: what of these pieces is in the books when the order is done.

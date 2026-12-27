@@ -316,10 +316,12 @@ module.exports = async ({w}) => {
         return made;
     }
 
-    // Something broke: one or two off, and not of what was scanned.
-    async function scrap(floor, who, p) {
+    // Something broke: one or two off, and not of what was scanned. Once it is `done`: of where the goods went.
+    async function scrap(floor, who, p, isDone = false) {
         await who.page.evaluate(() => window.told.splice(0));
-        await who.page.click("button[name=menu]");
+        if (!isDone) {
+            await who.page.click("button[name=menu]");
+        }
         await who.page.click("button[name=scrap]");
         await answer(who);
         // The number pad comes with the answer: that is not a question for go().
@@ -332,13 +334,22 @@ module.exports = async ({w}) => {
         if (/^Now scan/.test(said_)) {
             said_ = await hear(pick(p.lots));
         }
+        // In several places: which one.
+        const places = who.page.locator(".o_pan_panel[role=alertdialog] .btn-lg:not([name=no])");
+        if (/^(wrong: )?Where is/.test(said_)) {
+            said_ = await press(who, places.nth(int(0, (await places.count()) - 1)));
+        }
         const sheet = who.page.locator(".o_pan_panel[role=dialog]");
         const words = async (selector) => (await sheet.locator(selector).innerText()).trim();
         if (!(await sheet.count())) {
             floor.nothing(await done(floor, who, `scrap ${p.name}`, said_));
+            if (isDone && (await who.page.locator("button[name=home]").count())) {
+                return;
+            }
             return floor.nothing(await go(floor, who, "OBTUNDO"));
         }
         const cell = floor.cell((await words(".o_pan_name")).replace("Scrap ", ""), await words(".o_pan_keypad_place"));
+        cell.from.pack = !cell.from.pack || floor.isNamed(cell.from.pack) ? cell.from.pack : "new";
         const qty = int(1, 2);
         await sheet.locator(`[data-key="${qty}"]`).click();
         const label = `scrap ${qty} of ${p.name}`;
@@ -437,7 +448,7 @@ module.exports = async ({w}) => {
         if (p.kind === "plain" && (mode === "in" || mode === "count") && dice < 0.12) {
             return burst(floor, who, p, int(2, 8));
         }
-        if (mode === "mrp" && !p.made && p.kind !== "serial" && dice > 0.5 && dice < 0.55) {
+        if (["mrp", "out", "int", "batch"].includes(mode) && !p.made && p.kind !== "serial" && dice > (mode === "mrp" ? 0.5 : 0.46) && dice < 0.55) {
             return scrap(floor, who, p);
         }
         if (dice < 0.55) {
@@ -637,6 +648,14 @@ module.exports = async ({w}) => {
             }
             if (floor.hasWork()) {
                 expect("validate", await validate(floor, transfer, state));
+                if (["in", "int"].includes(mode) && !wrong.length) {
+                    for (const p of products.filter((one) => one.kind !== "serial")) {
+                        await scrap(floor, ann, p, true);
+                    }
+                    expect("sending", await settle(ann));
+                    expect("refused", await read(floor, ann));
+                    await inOrder(floor);
+                }
             }
             if (doc.order) {
                 expect("the order", await orderIs(floor, products, doc.order));
@@ -648,7 +667,7 @@ module.exports = async ({w}) => {
                 expect(`stock of ${p.name}`, same(await stockOf(floor, p, mode), floor.expected(p, state.zeroed)));
             }
             for (const [name, qty] of Object.entries(floor.perTransfer())) {
-                const lines = await a.call("stock.move.line", "search_read", [[["picking_id.name", "=", name], ["state", "=", "done"]], ["quantity_product_uom"]]);
+                const lines = await a.call("stock.move.line", "search_read", [[["picking_id.name", "=", name], ["state", "=", "done"], ["move_id.scrap_id", "=", false]], ["quantity_product_uom"]]);
                 expect(name, same(lines.reduce((sum, line) => sum + line.quantity_product_uom, 0), qty));
             }
             for (const [name, parent] of floor.nested()) {
@@ -717,7 +736,7 @@ module.exports = async ({w}) => {
         for (let n = 0; n < total; n++) {
             bad += await sequence(n);
             if (n % 25 === 24 || process.env.VERBOSE) {
-                console.log(`     ${n + 1} documents, ${Floor.scans} scans, ${Floor.refused} refused later, ${bad} wrong`);
+                console.log(`     ${n + 1} documents, ${Floor.scans} scans, ${Floor.scraps} scrapped, ${Floor.refused} refused later, ${bad} wrong`);
             }
         }
         for (const {u} of people) {
