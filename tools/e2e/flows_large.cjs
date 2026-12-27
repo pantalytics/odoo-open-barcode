@@ -59,7 +59,11 @@ module.exports = async ({w, u, shot, finish, open}) => {
         const drill = await w.product("Drill", {tracking: "serial"});
         const t = await w.transfer("in", [...ids.map((id) => [{id}, 1]), [drill, 200]]);
         const names = Array.from({length: 200}, (_, at) => `${RUN}-${at}`);
+        // The keys come from the test and can stop for half a second: Odoo's reader has to wait for them.
+        const pause = (ms) => w.admin.call("ir.config_parameter", "set_param", ["barcode.max_time_between_keys_in_ms", ms]);
+        await pause("2000");
         await open(t);
+        await pause("150");
         const slow = await u.context.newCDPSession(page);
         await slow.send("Emulation.setCPUThrottlingRate", {rate: 4});
         // From the last key, as the worker waits: the question to the server is in it.

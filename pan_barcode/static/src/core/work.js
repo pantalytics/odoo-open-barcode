@@ -39,6 +39,7 @@ export class Work {
         this.pending = [];
         this.lines = [];
         this.moves = [];
+        this.found = {}; // the lines and moves of a product, until there are others
         this.allowed = new Set(); // questions answered with yes: asked once
         this.current = null; // the product that was scanned last
         this.lotName = ""; // its lot

@@ -387,7 +387,8 @@ module.exports = async ({w}) => {
         const sheet = who.page.locator(".o_pan_panel[role=dialog]");
         await sheet.waitFor({timeout: 500}).catch(() => {});
         if (!(await sheet.count())) {
-            return; // it asks for the lot first
+            who.tapped = true; // it asks for the lot of this one first: a number is for that product now
+            return floor.note(`${who.name} tapped a row, asked: ${await who.page.locator(".o_pan_message").innerText()}`);
         }
         const read_ = async (selector) => ((await sheet.locator(selector).count()) ? (await sheet.locator(selector).innerText()).trim() : "");
         const [name, place, shown] = [await read_(".o_pan_name"), await read_(".o_pan_keypad_place"), Number(await read_(".o_pan_typed strong"))];
@@ -574,13 +575,15 @@ module.exports = async ({w}) => {
         if (dice < 0.22) {
             const items = several(mode, p, products);
             if (items) {
-                const front = mode === "in" || mode === "count" || random() < 0.7;
+                const front = mode === "in" || mode === "count" || random() < 0.7 || who.tapped;
+                who.tapped = false;
                 const code = items.flatMap(([q, lot], at) => [...(lot && (at ? items[at - 1][0] === q : !front) ? [] : [q.barcode]), ...(lot ? [lot] : [])]);
                 return floor.several(who, items, await go(floor, who, code.join(",")));
             }
         }
         if (dice < 0.55) {
             const boxed = p.box && random() < 0.25;
+            who.tapped = false;
             let result = await go(floor, who, boxed ? p.box : p.barcode);
             if (/^Now scan/.test(result.text)) {
                 const lot = pick(p.lots);
@@ -772,6 +775,7 @@ module.exports = async ({w}) => {
             const doc = mode === "company" ? await second(products) : await makeDocument(mode, products, floor);
             floor.code ||= mode === "count" ? shelves.A.barcode : (await a.call("stock.picking", "read", [[doc.ids[0]], ["name"]]))[0].name;
             floor.names = doc.names || [];
+            people.forEach((who) => (who.tapped = false));
             await openAt(ann, doc.path, mode === "company" ? String(company) : String(home));
             const who = [ann];
             if (mode !== "company" && random() < 0.3) {

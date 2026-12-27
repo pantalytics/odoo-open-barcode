@@ -50,13 +50,29 @@ export class Lines extends Work {
         return ["internal", "transit", "view"].includes(this.records.locations.get(id)?.usage);
     }
 
+    /**
+     * Those of one product out of `lines` or `moves`. Looked up once until there is another list: a code with two
+     * hundred numbers asks it thousands of times. Not for changing.
+     */
+    of(name, product, picking) {
+        const all = this[name];
+        if (this.found[name]?.all !== all) {
+            this.found[name] = { all, by: new Map() };
+        }
+        const { by } = this.found[name];
+        if (!by.has(product)) {
+            by.set(product, all.filter((one) => one.product === product));
+        }
+        const own = by.get(product);
+        return picking ? own.filter((one) => one.picking === picking) : own;
+    }
+
     linesOf(product, picking) {
-        return this.lines.filter((line) => line.product === product && (!picking || line.picking === picking));
+        return this.of("lines", product, picking);
     }
 
     demand(product, picking) {
-        const moves = this.moves.filter((move) => move.product === product && (!picking || move.picking === picking));
-        return this.round(sum(moves, "demand"));
+        return this.round(sum(this.of("moves", product, picking), "demand"));
     }
 
     picked(product, picking) {
@@ -169,7 +185,7 @@ export class Lines extends Work {
         if (frees) {
             this.free(piece, base);
         }
-        const line = this.lines.find((other) => other.picked && other.uom === piece.uom && same(other, piece));
+        const line = this.linesOf(piece.product).find((other) => other.picked && other.uom === piece.uom && same(other, piece));
         if (line) {
             const changed = { ...line, qty: this.round(line.qty + qty), base: this.round(line.base + base) };
             this.lines = this.lines.flatMap((other) => (other !== line ? [other] : changed.qty > 0 ? [changed] : []));
@@ -204,6 +220,6 @@ export class Lines extends Work {
 
     swap(line, base) {
         const qty = this.round((line.qty * base) / line.base);
-        this.lines = this.lines.flatMap((other) => (other !== line ? [other] : base > 0 ? [{ ...line, base, qty }] : []));
+        this.lines = base > 0 ? this.lines.map((other) => (other === line ? { ...line, base, qty } : other)) : this.lines.filter((other) => other !== line);
     }
 }
