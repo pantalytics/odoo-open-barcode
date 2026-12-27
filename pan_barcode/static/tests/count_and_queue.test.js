@@ -251,4 +251,13 @@ describe("the queue", () => {
         answer();
         expect(await all).toBe(true);
     });
+
+    test("a scan of the version before says where it was: that was checked on the screen only", () => {
+        const storage = new Memory();
+        const old = { uid: "a", kind: "add", product: NUT, location: A };
+        const typed = { uid: "b", kind: "add", product: NUT, location: A, hand: [] };
+        [old, typed].forEach((op) => storage.setItem(`q.${op.uid}`, JSON.stringify({ ...doc(1, "one"), user: 5, op })));
+        const queue = new ScanQueue({ storage, prefix: "q.", user: 5, send: () => {} });
+        expect(Object.fromEntries(queue.entries.map(({ op }) => [op.uid, op.here]))).toEqual({ a: A, b: undefined });
+    });
 });
