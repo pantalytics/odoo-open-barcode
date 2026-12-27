@@ -10,6 +10,8 @@
                     <group>
                         <group string="Scanning">
                             <field name="pan_barcode_source" widget="radio" options="{'horizontal': true}" groups="stock.group_stock_multi_locations" invisible="code == 'incoming'"/>
+                            <field name="pan_barcode_product" widget="radio" options="{'horizontal': true}"/>
+                            <field name="pan_barcode_tracking" widget="radio" options="{'horizontal': true}" groups="stock.group_production_lot"/>
                             <field name="pan_barcode_destination" widget="radio" options="{'horizontal': true}" groups="stock.group_stock_multi_locations" invisible="code == 'outgoing'"/>
                             <field name="pan_barcode_pack" widget="radio" options="{'horizontal': true}" groups="stock.group_tracking_lot"/>
                             <field name="pan_barcode_typing"/>

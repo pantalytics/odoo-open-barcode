@@ -24,6 +24,11 @@ class TestOrderRights(OrderCase):
             "print_document": document,
             "transfers": (self.make.id,),
             "next_lot": (*document, self.table.id),
+            "search_products": (*document, "bolt"),
+            "product_records": (*document, self.product.id),
+            "search_locations": (*document, "source", ""),
+            "search_lots": (*document, self.lotted.id),
+            "create_product": (*document, {"name": "New", "barcode": "NEW-1"}),
             "product_to_make": ([self.table.barcode],),
             "new_order": (self.table.id, 1),
         }

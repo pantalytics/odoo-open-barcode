@@ -22,10 +22,10 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Counts that were requested | Number on the button, the assigned user sees what to count | there | C09 C12 C13 | 1 |
 | Count Entire Locations | Off: only what was requested; on: all of the location | there | A box in the menu of the count. C10 | 1 |
 | Expected quantity in a count | Hidden, shown when the request says so | there | Odoo's own, and a setting of the company that hides it always. C11 | 1 |
-| Enter a barcode by hand | A field to type the code | missing | A damaged label stops the work | 2 |
-| Add Product | Choose product, quantity and location without a barcode | missing | Products without a barcode cannot be booked | 2 |
-| Location and lot by hand | Choose the source or destination, type the lot | missing | | 2 |
-| Settings per operation type | What must be scanned: source, product, lot, package, destination; extra products | partly | Product and lot are not a setting; comes with entering by hand | 3 |
+| Enter a barcode by hand | A field to type the code | there | E01, E02: on the first screen, in lists and in a document, commands too | |
+| Add Product | Choose product, quantity and location without a barcode | there | E06 to E08 | |
+| Location and lot by hand | Choose the source or destination, type the lot | there | E08, E09 | |
+| Settings per operation type | What must be scanned: source, product, lot, package, destination; extra products | there | S02, S05. See For Migrate | |
 | Barcode of an operation type | On a receipt or internal transfer: a new one; on deliveries: the list | partly | Always the list | 4 |
 | Sheet with operation types | Printed with the commands | missing | | 4 |
 | Print | Operations, delivery slip, labels of products, lots and packages | partly | One report | 5 |
@@ -33,8 +33,8 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Several serial numbers in one code | A code with all numbers of a box | there | Q01 to Q07: all of it or nothing, on transfers, batches, counts and orders; printed for lots and for a transfer | |
 | Instructions | Description of the product for receipts, deliveries and internal transfers; the note of the transfer | missing | | 8 |
 | Lot details | Expiration date and properties, view and edit | partly | Date is taken from the code, not shown | 8 |
-| Packaging on the keypad | A button for a box of 6 | missing | | 9 |
-| Create a product from an unknown barcode | On a receipt, filled in by a paid lookup service | missing | The product with name and barcode; the paid lookup is not built | 10 |
+| Packaging on the keypad | A button for a box of 6 | there | E10 | |
+| Create a product from an unknown barcode | On a receipt, filled in by a paid lookup service | there | E11 to E13: name, barcode, unit. No lookup service | |
 | Who is on it | The first one who scans is the responsible of the transfer | missing | | 11 |
 | Signature at delivery | Signed on the scanner | missing | Odoo's own signature field | 12 |
 | Batch: a colour per transfer, the box to put it in | On each line | there | M15 | |
@@ -46,3 +46,26 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Demo barcodes to print | A sheet with test products | not doing | It is for trying the app out, not for work | |
 | Printing straight to a printer | With the IoT box | not doing | Odoo's own hardware and subscription. The browser prints | |
 | Work order commands | Start, pause, done by barcode | not doing | The shop floor of Open Manufacturing does work orders | |
+
+## For Migrate
+
+What a setting of an operation type means, in the words of the public documentation and release notes, and our field on `stock.picking.type`.
+How Enterprise stores them is not known here, and is not looked up: that side of the mapping has to come from the database that is migrated.
+
+| What it means | Our field | Values |
+|---|---|---|
+| Scan the source location: has to, before the product; or may | `pan_barcode_source` | `required`, `optional` |
+| Scan the product: has to; or may also be added or typed by hand | `pan_barcode_product` | `required`, `optional` |
+| Scan the lot or serial number: has to; or may also be typed or chosen | `pan_barcode_tracking` | `required`, `optional` |
+| Put in a package: has to before validating; or may | `pan_barcode_pack` | `required`, `optional` |
+| Scan the destination location: has to before validating; or may | `pan_barcode_destination` | `required`, `optional` |
+| Products that are not on the transfer: allowed; or not | `pan_barcode_extra` | `ask`, `refuse` |
+| Validate without scanning everything (nothing scanned: take all as asked): allowed; or not | `pan_barcode_all` | `True`, `False` |
+| Hide the lots and serial numbers that are reserved | `pan_barcode_hide_lots` | `True`, `False`. Not in this version: made separately |
+
+- Ours only, with a default that asks or allows: `pan_barcode_over` (more than asked: `ask`, `refuse`), `pan_barcode_lot` (another lot than reserved: `ask`,
+  `refuse`), `pan_barcode_typing` (type quantities: `True`, `False`).
+- Optional never means that it cannot be scanned, and nothing is refused because it was scanned in another order.
+- A destination that is required: a location goes for all that was scanned since the last one, and validating waits for the rest.
+- Less than asked is always possible: what was not scanned is asked as a backorder. `pan_barcode_all` is only about validating with nothing scanned.
+- Defaults (`optional`, `ask`, `True`) are what to write when a setting is not in the backup.

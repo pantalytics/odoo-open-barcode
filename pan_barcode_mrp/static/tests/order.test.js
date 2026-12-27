@@ -209,3 +209,41 @@ test("the questions of Validate", () => {
     expect(labels({ ask: "components", strict: true })).toEqual(["As Planned"]);
     expect(work.question({ ask: "more", missing }).lines).toEqual(["Bolt: 8 / 4 Units"]);
 });
+
+describe("by hand", () => {
+    const stock = [quant(BOLT, STOCK, 10), quant(BOLT, A, 5)];
+    const used = [[BOLT, 8]];
+    const made = [[NUT, 2]];
+
+    test("a component with its quantity, and where the product goes", () => {
+        const work = order(used, made, { stock });
+        const add = work.scan({ product: BOLT, qty: 4, hand: ["product", "quantity"] });
+        expect(add.ops[0]).toMatchObject({ kind: "add", product: BOLT, qty: 4, hand: ["product", "quantity"] });
+        scan(work, "NUT");
+        expect(work.scan({ dest: B, chosen: true }).ops[0]).toMatchObject({ kind: "place", dest: B, hand: ["dest"] });
+        expect(picked(work)).toEqual(["Bolt Stock>Production 4 Units", "Nut Production>B 1 Units"]);
+    });
+
+    test("scrap says what was by hand and where it was taken", () => {
+        const work = order(used, made, { stock });
+        work.scan({ location: A, chosen: true });
+        work.startScrap();
+        const { keypad } = work.scan({ product: BOLT, hand: ["product"] });
+        const [op] = work.setQuantity(keypad, 2).choices[0].answer().ops;
+        expect(op).toMatchObject({ kind: "scrap", location: A, here: A, hand: ["product", "quantity", "source"] });
+    });
+
+    test("typing off: scrap goes one by one", () => {
+        const work = order(used, made, { stock, type: { typing: false } });
+        work.startScrap();
+        const asked = scan(work, BOLT_CODE);
+        expect(asked.keypad).toBe(undefined);
+        expect(asked.choices[0].answer().ops[0]).toMatchObject({ kind: "scrap", qty: 1, hand: [] });
+    });
+
+    test("product required", () => {
+        const work = order(used, made, { stock, type: { product: "required" } });
+        expect(work.scan({ product: BOLT, hand: ["product"] }).message).toBe("Products cannot be entered by hand here.");
+        expect(scan(work, BOLT_CODE).ok).toBe(true);
+    });
+});

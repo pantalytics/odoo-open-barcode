@@ -9,6 +9,7 @@ class Floor {
     static refused = 0;
     static several = 0;
     static boxed = 0;
+    static byHand = 0; // typed, chosen, added or with the button of a box
 
     constructor(n, mode, owner, products) {
         Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set(), known: new Set()});

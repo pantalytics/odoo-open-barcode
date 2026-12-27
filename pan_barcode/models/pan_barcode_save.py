@@ -68,6 +68,7 @@ class PanBarcode(models.AbstractModel):
             with self.env.cr.savepoint():
                 if gone:
                     raise gone
+                self._check_hand(document, scan)
                 products, booked, moved = self._apply(document, scan)
             taken.booked = booked
             result = {"ok": True, "booked": booked, "moved": moved}
@@ -301,6 +302,7 @@ class PanBarcode(models.AbstractModel):
         if product.uom_id.compare(base, 0) <= 0:
             raise Refused("zero", _("A quantity of 0 was not booked."))
         self._check_box(document, piece)
+        self._check_here(document, product, piece["location_id"], scan.get("here"))
         self._check_serial(document, piece, base)
         self._check_asked(document, piece, base, scan.get("yes") or [])
         return piece, self._divide(document, piece, qty, base)
@@ -341,7 +343,9 @@ class PanBarcode(models.AbstractModel):
         if more and now and package and package == piece["result_package_id"]:
             raise Refused("package", _("%s goes as a whole.", package.name))
         if more > 0:
-            self._add(document, {**scan, "qty": more})
+            # What was counted already had its location.
+            here = piece["location_id"].id if now else scan.get("here")
+            self._add(document, {**scan, "qty": more, "here": here})
         elif more < 0:
             self._remove(document, piece, product.uom_id, -more)
         booked = [self._values_of(piece, product.uom_id, qty)] if qty else []

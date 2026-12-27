@@ -136,3 +136,61 @@ class TestBatch(BarcodeCase):
                 [{"uid": "x" * 16, "kind": "add", **self._piece(self.one), "qty": 1}],
             )
         self.assertEqual(self.batch.state, "in_progress")
+
+    # -- by hand, and what the operation type wants ----------------------------------------------
+
+    def test_by_hand(self):
+        """Only products that are on the batch can be added; the settings of its type hold."""
+        lists = self.app.search_products(self.batch._name, self.batch.id, "")
+        self.assertEqual([one["id"] for one in lists["products"]], self.product.ids)
+        document = (self.batch._name, self.batch.id)
+        self.assertEqual(
+            self.app.create_product(*document, {"name": "New", "barcode": "NEW-1"})[
+                "refused"
+            ],
+            "rights",
+        )
+        places = self.app.search_locations(*document, "source")["locations"]
+        self.assertIn(self.shelf_a.id, places)
+        picking_type = self.batch.picking_type_id
+        picking_type.write(
+            {"pan_barcode_product": "required", "pan_barcode_source": "required"}
+        )
+        here = {"here": self.stock.id}
+        results = self._scan(
+            self.batch,
+            self._piece(self.one, hand=["product"], **here),
+            self._piece(self.one),
+            self._piece(self.one, **here),
+        )
+        self.assertEqual(self._codes(results), ["hand", "source", "ok"])
+        self.assertEqual((self._picked(self.one), self._picked(self.two)), (1, 0))
+
+    def test_settings(self):
+        """More than asked, typing, packages and nothing scanned: as on a transfer."""
+        picking_type = self.batch.picking_type_id
+        picking_type.write(
+            {
+                "pan_barcode_over": "refuse",
+                "pan_barcode_typing": False,
+                "pan_barcode_all": False,
+                "pan_barcode_pack": "required",
+            }
+        )
+        document = (self.batch._name, self.batch.id)
+        self.assertEqual(
+            self.app.validate(*document, {"all": True})["refused"], "nothing"
+        )
+        results = self._scan(
+            self.batch,
+            self._piece(self.one, qty=3, yes=["over", "stock"]),
+            self._piece(self.one, kind="set", qty=2),
+            self._piece(self.one, qty=2),
+            self._piece(self.two, qty=2),
+        )
+        self.assertEqual(self._codes(results), ["over", "typing", "ok", "ok"])
+        self.assertEqual(self.app.validate(*document)["refused"], "unpacked")
+        for name, scan in (("P-1", results[2]), ("P-2", results[3])):
+            self._scan(self.batch, {"kind": "pack", "name": name, "of": [scan["uid"]]})
+        self.assertTrue(self.app.validate(*document)["done"])
+        self.assertEqual(self._on_hand(self.product), 6)

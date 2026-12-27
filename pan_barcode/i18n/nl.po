@@ -233,6 +233,12 @@ msgid "%s is the barcode of an operation type, not a lot number."
 msgstr "%s is de barcode van een soort bewerking, geen partijnummer."
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0
+msgid "%s is the barcode of something else."
+msgstr "%s is de barcode van iets anders."
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "%s numbers"
@@ -289,6 +295,12 @@ msgstr "%s: het partij- of serienummer ontbreekt."
 
 #. module: pan_barcode
 #. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0
+msgid "A product needs a name and a barcode."
+msgstr "Een product heeft een naam en een barcode nodig."
+
+#. module: pan_barcode
+#. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "A quantity cannot be negative."
 msgstr "Een hoeveelheid kan niet negatief zijn."
@@ -304,6 +316,12 @@ msgstr "Een hoeveelheid van 0 is niet geboekt."
 #: code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "A scan without a number."
 msgstr "Een scan zonder nummer."
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Add Product"
+msgstr "Product toevoegen"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -336,7 +354,7 @@ msgstr "Terug"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/barcode_service.js:0 code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0 model:ir.actions.client,name:pan_barcode.action_pan_barcode model:ir.model,name:pan_barcode.model_pan_barcode model:ir.ui.menu,name:pan_barcode.menu_pan_barcode
+#: code:addons/pan_barcode/static/src/app/barcode_service.js:0 code:addons/pan_barcode/static/src/app/by_hand.xml:0 code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0 model:ir.actions.client,name:pan_barcode.action_pan_barcode model:ir.model,name:pan_barcode.model_pan_barcode model:ir.ui.menu,name:pan_barcode.menu_pan_barcode
 msgid "Barcode"
 msgstr "Barcode"
 
@@ -384,6 +402,12 @@ msgid "Cancel the Transfer"
 msgstr "Verplaatsing annuleren"
 
 #. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Choose a Lot or Serial Number"
+msgstr "Partij of serienummer kiezen"
+
+#. module: pan_barcode
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_place.py:0
 msgid "Choose a package type."
@@ -391,7 +415,7 @@ msgstr "Kies een verpakkingssoort."
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0 code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
 msgid "Close"
 msgstr "Sluiten"
 
@@ -464,6 +488,12 @@ msgid "Create Backorder"
 msgstr "Backorder maken"
 
 #. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Create Product"
+msgstr "Product maken"
+
+#. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__create_uid
 msgid "Created by"
 msgstr "Aangemaakt door"
@@ -515,9 +545,21 @@ msgid "Edit Quantity"
 msgstr "Hoeveelheid wijzigen"
 
 #. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0 code:addons/pan_barcode/static/src/app/home.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Enter a Barcode"
+msgstr "Barcode invoeren"
+
+#. module: pan_barcode
 #: model_terms:ir.ui.view,arch_db:pan_barcode.view_picking_type_form
 msgid "Exceptions"
 msgstr "Uitzonderingen"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/hand.js:0
+msgid "From"
+msgstr "Van"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -595,6 +637,42 @@ msgstr "Partij-/serienummers in één barcode"
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Location"
+msgstr "Locatie"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/hand.js:0
+msgid "Locations cannot be entered by hand here."
+msgstr "Locaties kunnen hier niet met de hand ingevoerd worden."
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0
+msgid "Locations cannot be entered by hand on this operation type."
+msgstr "Locaties kunnen bij dit bewerkingstype niet met de hand ingevoerd worden."
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "Lot or serial number"
+msgstr "Partij of serienummer"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/hand.js:0
+msgid "Lots and serial numbers cannot be entered by hand here."
+msgstr "Partijen en serienummers kunnen hier niet met de hand ingevoerd worden."
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0
+msgid "Lots and serial numbers cannot be entered by hand on this operation type."
+msgstr "Partijen en serienummers kunnen bij dit bewerkingstype niet met de hand ingevoerd worden."
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.xml:0
 msgid "Menu"
 msgstr "Menu"
@@ -612,9 +690,27 @@ msgstr "Meer dan gevraagd"
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "Name or barcode"
+msgstr "Naam of barcode"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "Name, reference or barcode"
+msgstr "Naam, referentie of barcode"
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/home.xml:0
 msgid "New"
 msgstr "Nieuw"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "New:"
+msgstr "Nieuw:"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -660,7 +756,7 @@ msgstr "Geen verbinding, en %s staat niet op dit document. Scan het later opnieu
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/app.xml:0 code:addons/pan_barcode/static/src/app/work_screen.js:0
+#: code:addons/pan_barcode/static/src/app/app.xml:0 code:addons/pan_barcode/static/src/app/by_hand.js:0 code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Not connected."
 msgstr "Geen verbinding."
 
@@ -672,7 +768,7 @@ msgstr "Geen verbinding. Scan opnieuw."
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/home.js:0 code:addons/pan_barcode/static/src/app/transfers.js:0 code:addons/pan_barcode/static/src/app/work_screen.js:0
+#: code:addons/pan_barcode/static/src/app/by_hand.js:0 code:addons/pan_barcode/static/src/app/home.js:0 code:addons/pan_barcode/static/src/app/transfers.js:0 code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Not connected. Try again."
 msgstr "Geen verbinding. Probeer het opnieuw."
 
@@ -687,6 +783,12 @@ msgstr "Geen verbinding. Je scans zijn veilig; bevestig als er weer verbinding i
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Not counted. Answer the question first."
 msgstr "Niet geteld. Beantwoord eerst de vraag."
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+msgid "Not counted. Finish the product first."
+msgstr "Niet geteld. Maak eerst het product af."
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -746,6 +848,12 @@ msgstr "Er is niet meer dan %(demand)s %(unit)s van %(product)s gevraagd."
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Nothing changed"
 msgstr "Niets gewijzigd"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "Nothing found"
+msgstr "Niets gevonden"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -822,7 +930,7 @@ msgstr "Nummer"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/app.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/app/app.xml:0 code:addons/pan_barcode/static/src/app/by_hand.xml:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
 msgid "OK"
 msgstr "OK"
 
@@ -864,7 +972,7 @@ msgid "Open in Inventory"
 msgstr "Openen in Voorraad"
 
 #. module: pan_barcode
-#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__optional
+#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_product__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__optional model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_tracking__optional
 msgid "Optional"
 msgstr "Optioneel"
 
@@ -915,6 +1023,12 @@ msgstr "Productverplaatsingen (voorraadmutatieregel)"
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "Product Name"
+msgstr "Productnaam"
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/app.xml:0
 msgid "Products"
 msgstr "Producten"
@@ -923,6 +1037,24 @@ msgstr "Producten"
 #: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_extra
 msgid "Products Not on the Transfer"
 msgstr "Producten niet op de verplaatsing"
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0
+msgid "Products cannot be created here."
+msgstr "Producten kunnen hier niet gemaakt worden."
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/hand.js:0
+msgid "Products cannot be entered by hand here."
+msgstr "Producten kunnen hier niet met de hand ingevoerd worden."
+
+#. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0
+msgid "Products cannot be entered by hand on this operation type."
+msgstr "Producten kunnen bij dit bewerkingstype niet met de hand ingevoerd worden."
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -944,13 +1076,13 @@ msgstr "De producten in %s leggen?"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/core/transfer.js:0
+#: code:addons/pan_barcode/static/src/core/hand.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "Quantities cannot be typed here."
 msgstr "Hoeveelheden kun je hier niet typen."
 
 #. module: pan_barcode
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "Quantities cannot be typed on this operation type."
 msgstr "Bij deze soort bewerking kun je geen hoeveelheden typen."
 
@@ -971,9 +1103,19 @@ msgid "Requested Counts"
 msgstr "Aangevraagde tellingen"
 
 #. module: pan_barcode
-#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__required
+#: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_product__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_tracking__required
 msgid "Required"
 msgstr "Verplicht"
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_tracking
+msgid "Required: a lot or serial number cannot be chosen from a list or typed."
+msgstr "Verplicht: een partij of serienummer kan niet uit een lijst gekozen of getypt worden."
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_product
+msgid "Required: a product cannot be chosen from a list or typed."
+msgstr "Verplicht: een product kan niet uit een lijst gekozen of getypt worden."
 
 #. module: pan_barcode
 #: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_source
@@ -1012,6 +1154,16 @@ msgid "Scan Destination Location"
 msgstr "Bestemmingslocatie scannen"
 
 #. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_tracking
+msgid "Scan Lot/Serial Number"
+msgstr "Partij/serienummer scannen"
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_product
+msgid "Scan Product"
+msgstr "Product scannen"
+
+#. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_source
 msgid "Scan Source Location"
 msgstr "Bronlocatie scannen"
@@ -1042,7 +1194,8 @@ msgstr "Scan een verplaatsing, product, partij, verpakking of locatie"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/core/transfer.js:0
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "Scan the location first"
 msgstr "Scan eerst de locatie"
 
@@ -1325,7 +1478,7 @@ msgstr "Dit is gereed. Scan de volgende verplaatsing."
 
 #. module: pan_barcode
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_save.py:0
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "This product cannot be moved."
 msgstr "Dit product kan niet verplaatst worden."
 
@@ -1342,9 +1495,21 @@ msgstr "Deze verplaatsing staat niet op het document."
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/hand.js:0
+msgid "To"
+msgstr "Naar"
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "To %s"
 msgstr "Naar %s"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "Track Inventory"
+msgstr "Voorraad bijhouden"
 
 #. module: pan_barcode
 #: model:ir.model,name:pan_barcode.model_stock_picking
@@ -1385,6 +1550,12 @@ msgstr "Ongedaan gemaakt"
 #: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Undone: %s"
 msgstr "Ongedaan gemaakt: %s"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/by_hand.xml:0
+msgid "Unit"
+msgstr "Eenheid"
 
 #. module: pan_barcode
 #. odoo-javascript

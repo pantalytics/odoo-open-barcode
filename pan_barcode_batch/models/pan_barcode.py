@@ -99,6 +99,10 @@ class PanBarcode(models.AbstractModel):
         return super()._check_asked(document, piece, base, yes)
 
     @api.model
+    def _takes_extra(self, document):
+        return document._name != BATCH and super()._takes_extra(document)
+
+    @api.model
     def _check_contents(self, document, package, quants, scan):
         """A package is for one transfer, so everything in it has to be asked there."""
         super()._check_contents(document, package, quants, scan)

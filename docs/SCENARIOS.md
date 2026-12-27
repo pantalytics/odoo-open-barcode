@@ -162,6 +162,19 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | X07 | Hasty | Has no scanner | The camera reads the code; without https or a camera the screen says why | must | browser X07 X07b, with a film of a label as camera, not a real phone |
 | X08 C04 T13 T14 T15 T20 | Hasty | Reloads, or the browser is killed, half way; also in a count | Everything scanned is there, also a code that was still looked up; a location after it is for what was scanned before it; also without a network, with products the transfer did not have; the count is kept, not applied | must | browser X08 C04 T13 T14 T15 T20 |
 
+## By hand
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| E01 E02 | Everybody | The label is damaged: types the code, on the first screen, in a list or in a document; a command too | Exactly what a scan of it does | must | browser E01 E02, js |
+| E03 E04 E05 | Picker | Scans while a field to type in is open, with or without Enter from the scanner; or after it was closed | Counted, each once; nothing in the field; the sheet closes | must | browser E03 E04 E05: a scanner of 2 and of 5 ms a key; js: up to 40 ms a key, and people from 80 ms |
+| E06 E07 | Receiver | Adds a product by name, reference or barcode, also one without a barcode, and how many | Counted as so many scans, with the same questions: not asked, too many, not in stock. On a batch only what is asked there. Stock | must | browser E06 E07, js, unit |
+| E08 | Picker | Chooses the lot instead of scanning it; types a new one on a receipt | The lots in stock there, with how many; a new one only where the type allows it. Stock | must | browser E08, js, unit |
+| E09 | Picker | Chooses where it comes from or goes to | Only locations of this transfer; the same as the scan of it. Stock | must | browser E09, js, unit |
+| E10 | Receiver | Presses + Box of 6 on the number pad | 6 more, in the unit of the product. Stock | | browser E10, js |
+| E11 E12 E13 | Receiver | Scans a barcode nobody knows on a receipt or a move, and may create products | Create Product with name, barcode and unit, then counted; the answer lost and pressed again: one product. Others and other documents: unknown, as before | | browser E11 E12 E13, unit |
+| E14 | Receiver | Adds and types while the network is away | What the device knows can be chosen and is booked later; the rest says Not connected | | browser E14 |
+
 ## Bad network, two people, large
 
 | Id | Who | What | Expected | Must | How |
@@ -223,11 +236,11 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | S02 C07 | Warehouse manager | Sets the order of scanning, extra products, too many, packing per operation type, blind count | Does it on the next open; a blind count hides the expected quantity | must | browser S02 S02b C07 |
 | S03 | Warehouse manager | Prints the command sheet | One page with the codes | | browser S03, looked at the PDF; not scanned from paper |
 | S04 | Warehouse manager | Comes from Enterprise with barcodes and nomenclatures | They are standard fields, and work | must | browser (all checks use the standard fields); no Enterprise backup tried |
-| S05 | Warehouse manager | Comes with settings per operation type | They do what they did | | ✗: not mapped yet, see DESIGN.md |
+| S05 | Warehouse manager | Sets per operation type what has to be scanned (source, product, lot, package, destination), extra products, too many, other lots, typing, validating without a scan | On receipts, deliveries, moves, batches and manufacturing orders each one does what it says, on the screen and on the server. Values of an Enterprise backup: PARITY.md, For Migrate; no backup tried | must | browser S05-in S05-out S05-int S05-batch S05-mrp, S02 S02b P08, js, unit |
 | S06 | Administrator | Uninstalls, also while scans wait on a device | Transfers, lots and stock stay; the scans stay on the device and are booked once when the app is back | | hand: transfers, quants and lines the same before and after; two scans waited, and were booked after installing again |
 
 ## All of it at once
 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
-| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead or slow network, answers lost after booking, scans in a row, leaving and coming back; on receipts, deliveries, moves, batches, counts, manufacturing orders and in two companies | Stock, the rows, the big line and what an order used and made per lot are what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference; on 27-12-2026 200 manufacturing orders (seeds 2 to 5), about 2,300 scans, no difference; and 85 (seeds 4101, 4201) in which the office also changes the quantity to make and the backorder is checked, no difference |
+| Z01 | One or two people | Random work: scans, codes typed and products, lots and locations chosen by hand, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead or slow network, answers lost after booking, scans in a row, leaving and coming back; on receipts, deliveries, moves, batches, counts, manufacturing orders and in two companies | Stock, the rows, the big line and what an order used and made per lot are what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference; on 27-12-2026 200 manufacturing orders (seeds 2 to 5), about 2,300 scans, no difference; and 85 (seeds 4101, 4201) in which the office also changes the quantity to make and the backorder is checked, no difference |

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pan_barcode.TextField">
+        <input type="text" class="o_pan_field form-control form-control-lg" t-ref="input" t-att-aria-label="props.label" t-att-placeholder="props.label" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" t-on-keydown="onKeydown" t-on-input="onInput"/>
+    </t>
+
+    <t t-name="pan_barcode.EnterCode">
+        <div class="o_pan_panel o_pan_panel_top" role="dialog">
+            <div class="o_pan_sheet p-3">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <h2 class="fs-3 m-0">Enter a Barcode</h2>
+                    <button type="button" class="btn btn-light" t-on-click="props.close" aria-label="Close"><i class="fa fa-times"/></button>
+                </div>
+                <div class="d-flex gap-2">
+                    <TextField label.translate="Barcode" onInput="(text) => state.text = text" onEnter.bind="done" onScan="props.onScan"/>
+                    <button type="button" class="btn btn-primary btn-lg" name="ok" t-on-click="done">OK</button>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="pan_barcode.Finder">
+        <div class="o_pan_panel o_pan_panel_top" role="dialog">
+            <div class="o_pan_sheet o_pan_finder p-3 d-flex flex-column gap-2">
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <h2 class="fs-3 m-0 o_pan_name" t-out="props.title"/>
+                    <button type="button" class="btn btn-light flex-shrink-0" t-on-click="props.close" aria-label="Close"><i class="fa fa-times"/></button>
+                </div>
+                <t t-slot="default"/>
+                <TextField label="props.label" onInput.bind="onInput" onEnter.bind="enter" onScan="props.onScan"/>
+                <div t-if="state.problem" class="text-danger fw-bold" t-out="state.problem"/>
+                <button t-if="newName" type="button" class="btn btn-primary btn-lg text-break" name="new" t-on-click="() => props.onNew(newName)"><i class="fa fa-plus me-2"/>New: <t t-out="newName"/></button>
+                <div class="o_pan_found overflow-auto" t-att-data-shown="state.shown">
+                    <button t-foreach="state.items" t-as="item" t-key="item.id" type="button" class="o_pan_item btn w-100 text-start border-bottom rounded-0 px-2 d-flex justify-content-between align-items-center gap-3" t-att-data-id="item.id" t-on-click="() => this.props.onPick(item)">
+                        <span class="overflow-hidden">
+                            <strong class="d-block o_pan_name" t-out="item.name"/>
+                            <span t-if="item.detail" class="d-block text-muted text-break" t-out="item.detail"/>
+                        </span>
+                        <span t-if="item.qty" class="flex-shrink-0" t-out="item.qty"/>
+                    </button>
+                    <div t-if="!state.items.length and !state.busy and !state.problem" class="text-muted p-3 text-center">Nothing found</div>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="pan_barcode.CreateProduct">
+        <div class="o_pan_panel o_pan_panel_top" role="dialog">
+            <div class="o_pan_sheet p-3 d-grid gap-3">
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <h2 class="fs-3 m-0">Create Product</h2>
+                    <button type="button" class="btn btn-light" t-on-click="props.close" aria-label="Close"><i class="fa fa-times"/></button>
+                </div>
+                <div class="text-break"><i class="fa fa-barcode me-2"/><t t-out="props.code"/></div>
+                <TextField label.translate="Product Name" onInput="(text) => state.name = text" onEnter.bind="done" onScan="props.onScan"/>
+                <select t-if="props.creates.units.length" class="o_pan_field form-select form-select-lg" name="uom" aria-label="Unit" t-model="state.uom">
+                    <option t-foreach="props.creates.units" t-as="unit" t-key="unit.id" t-att-value="unit.id" t-att-selected="unit.id === props.creates.uom" t-out="unit.name"/>
+                </select>
+                <label class="o_pan_tick d-flex align-items-center gap-3"><input type="checkbox" class="form-check-input m-0" name="storable" t-model="state.storable"/>Track Inventory</label>
+                <div t-if="state.problem or props.problem" class="text-danger fw-bold" t-out="state.problem or props.problem"/>
+                <button type="button" class="btn btn-primary btn-lg" name="save" t-att-disabled="state.busy or !state.name.trim()" t-on-click="done">Create Product</button>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="pan_barcode.ByHand">
+        <EnterCode t-if="props.hand.kind === 'code'" onCode.bind="typed" onScan="props.onScan" close="props.close"/>
+        <Finder t-elif="props.hand.kind === 'product'" title.translate="Add Product" label.translate="Name, reference or barcode" known.bind="knownProducts" search.bind="searchProducts" onPick.bind="pickProduct" onScan="props.onScan" close="props.close"/>
+        <Finder t-elif="props.hand.kind === 'location'" t-key="state.side" title.translate="Location" label.translate="Name or barcode" known.bind="knownLocations" search.bind="searchLocations" onPick.bind="pickLocation" onScan="props.onScan" close="props.close">
+            <div t-if="sides.length > 1" class="btn-group">
+                <button t-foreach="sides" t-as="one" t-key="one.name" type="button" class="btn btn-lg" t-att-class="one.name === state.side ? 'btn-primary' : 'btn-light border'" t-att-name="one.name" t-on-click="() => state.side = one.name" t-out="one.label"/>
+            </div>
+        </Finder>
+        <Finder t-elif="props.hand.kind === 'lot'" title="props.work.product(product).name" label.translate="Lot or serial number" known.bind="knownLots" search.bind="searchLots" onPick.bind="pickLot" onNew="newLot" onScan="props.onScan" close="props.close"/>
+        <CreateProduct t-elif="props.hand.kind === 'create'" code="props.hand.code" creates="props.work.settings.creates" problem="problem" create.bind="create" onScan="props.onScan" close="props.close"/>
+    </t>
+</templates>

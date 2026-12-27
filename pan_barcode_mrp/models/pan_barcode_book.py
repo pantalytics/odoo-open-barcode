@@ -346,6 +346,7 @@ class PanBarcode(models.AbstractModel):
                         piece["lot_id"].name,
                     ),
                 )
+        self._check_here(document, product, piece["location_id"], scan.get("here"))
         self._check_stock(document, piece, qty, [])
         moves = document.move_raw_ids.filtered(lambda move: move.product_id == product)
         picked = moves.move_line_ids.filtered("picked")

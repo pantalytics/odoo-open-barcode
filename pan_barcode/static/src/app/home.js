@@ -4,13 +4,14 @@ import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { COMMANDS } from "../core/meaning";
 import { callServer, countScreen } from "./barcode_service";
+import { EnterCode } from "./by_hand";
 import { Camera } from "./camera";
 import { Message, QueueStatus, TransferCard } from "./parts";
 
 /** What waits, and one place to scan anything. */
 export class Home extends Component {
     static template = "pan_barcode.Home";
-    static components = { Camera, Message, QueueStatus, TransferCard };
+    static components = { Camera, EnterCode, Message, QueueStatus, TransferCard };
     static props = {};
 
     setup() {
@@ -20,6 +21,7 @@ export class Home extends Component {
             data: null,
             found: null,
             camera: false,
+            typing: false, // a barcode is typed
             busy: false,
             muted: this.barcode.sound.muted,
             message: { type: "", text: _t("Scan a transfer, product, lot, package or location"), count: 0 },
@@ -63,7 +65,14 @@ export class Home extends Component {
         return [...new Set(codes)];
     }
 
+    /** A code that was typed, or scanned while the field was open: the same. */
+    onCode(code) {
+        this.state.typing = false;
+        return this.onScan(code);
+    }
+
     async onScan(code) {
+        this.state.typing = false;
         code = code.trim();
         if (COMMANDS[code]) {
             return COMMANDS[code] === "home" || COMMANDS[code] === "close"
