@@ -46,7 +46,7 @@ class TestOrderHand(OrderCase):
         bolt = self._add(self.product, location=self.stock.id)
         kinds = {
             "product": ("product", bolt),
-            "lot": ("tracking", self._add(self.lotted, lot_name="GLUE-1")),
+            "lot": ("tracking", self._add(self.lotted, 0.5, lot_name="GLUE-1")),
             "source": ("source", {**bolt, "here": self.stock.id}),
             "dest": ("destination", self._add(self.table)),
         }

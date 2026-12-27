@@ -169,7 +169,7 @@ describe("the lists on the device", () => {
         const work = receipt([[NUT, 5]]);
         expect(names(knownProducts(work, "nu"))).toEqual(["Nut"]);
         expect(names(knownProducts(work, "BOX-bolt"))).toEqual(["Bolt"]);
-        expect(names(knownProducts(work, "bolt x"))).toEqual([]);
+        expect(names(knownProducts(work, "bolt nut"))).toEqual([]);
         const strict = receipt([[NUT, 5]], { type: { extra: "refuse" } });
         expect(names(knownProducts(strict, ""))).toEqual(["Nut"]);
         expect(knownProducts(count(), "")).toHaveLength(6);

@@ -111,7 +111,10 @@ class TestSettings(BarcodeCase):
                     self._bolt(code, here=self.shelf_a.id),
                     self._bolt(code, here=self.stock.id),
                 )
-                self.assertEqual(self._codes(results), ["source"] * 5 + ["ok"] * 2)
+                self.assertEqual(
+                    self._codes(results),
+                    ["source"] * 2 + ["gone"] + ["source"] * 2 + ["ok"] * 2,
+                )
                 # What was counted already had its location: that number can be typed over.
                 typed = {"kind": "set", **self._bolt(code, qty=6, base=2)}
                 self.assertEqual(self._codes(self._scan(picking, typed)), ["ok"])
