@@ -176,6 +176,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | X05 | Hasty | Works with gloves on a phone of 390 pixels | Every button at least 48 pixels high, nothing off the screen | must | browser X05 |
 | X06 | Hasty | Uses the sheet: validate, cancel, next, print, put in pack; scrap, delivery slip and sign are P20, P22 and P23 | Does what the button does | must | browser X06 |
 | X19 | Hasty | Taps OK, a choice or Validate twice | The second tap on the same spot, within 0.4 seconds, does not press what came under the finger * | must | browser X19, js |
+| X20 | Hasty | Scraps a product with a long name on 390 pixels | Stop is whole on the screen | | browser X20 |
 | X07 | Hasty | Has no scanner | The camera reads the code; without https or a camera the screen says why | must | browser X07 X07b, with a film of a label as camera, not a real phone |
 | X08 C04 T13 T14 T15 T20 | Hasty | Reloads, or the browser is killed, half way; also in a count | Everything scanned is there, also a code that was still looked up; a location after it is for what was scanned before it; also without a network, with products the transfer did not have; the count is kept, not applied | must | browser X08 C04 T13 T14 T15 T20 |
 
@@ -190,6 +191,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | E09 | Picker | Chooses where it comes from or goes to | Only locations of this transfer; the same as the scan of it. Stock | must | browser E09, js, unit |
 | E10 | Receiver | Presses + Box of 6 on the number pad | 6 more, in the unit of the product. Stock | | browser E10, js |
 | E11 E12 E13 | Receiver | Scans a barcode nobody knows on a receipt or a move, and may create products | Create Product with name, barcode and unit, then counted; the answer lost and pressed again: one product. Others and other documents: unknown, as before | | browser E11 E12 E13, unit |
+| E15 | Receiver | Creates a product with the barcode of one that is archived | That one is named, there is no second * | must | unit |
 | E14 | Receiver | Adds and types while the network is away | What the device knows can be chosen and is booked later; the rest says Not connected | | browser E14 |
 
 ## Bad network, two people, large
