@@ -378,7 +378,8 @@ export class Work {
         if (wrongs.length) {
             const told = [...new Set(wrongs)];
             const more = told.length > 3 ? [_t("And %s more.", told.length - 3)] : [];
-            return wrong([...told.slice(0, 3), ...more, _t("Nothing of this barcode was counted.")].join(" "));
+            const lines = [...told.slice(0, 3), ...more].map((line) => (/[.?!]$/.test(line) ? line : `${line}.`));
+            return wrong([...lines, _t("Nothing of this barcode was counted.")].join(" "));
         }
         const reasons = asked.filter((reason, at) => asked.findIndex((other) => other.key === reason.key) === at);
         const question = this.ask(reasons, () => this.takeMany(scan));

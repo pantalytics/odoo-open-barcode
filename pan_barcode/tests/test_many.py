@@ -74,6 +74,16 @@ class TestMany(BarcodeCase):
         self.assertEqual(lines.mapped("lot_name"), ["B"])
         self.assertEqual((self._picked(receipt), self._waiting(receipt)), (1, 4))
 
+    def test_sentences(self):
+        picking = self._transfer("outgoing", (self.product, 1))
+        picking.picking_type_id.pan_barcode_source = "required"
+        many = {"kind": "many", "scans": [{"product": self.product.id, "qty": 1}]}
+        [refused] = self._scan(picking, many)
+        self.assertEqual(
+            refused["message"],
+            "Scan the location first. Nothing of this barcode was counted.",
+        )
+
     def test_undo(self):
         receipt = self._transfer("incoming", (self.serial, 3), (self.product, 4))
         many = self._many(self.serial, ["A", "B", "C"])
