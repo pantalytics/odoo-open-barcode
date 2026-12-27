@@ -373,6 +373,12 @@ msgid "All"
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_hand.py:0
+msgid "Already the barcode of %s, which is archived."
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "And %s more."

@@ -260,6 +260,15 @@ class PanBarcode(models.AbstractModel):
                     raise Refused(
                         "barcode", _("%s is the barcode of something else.", barcode)
                     )
+                everything = self.with_context(active_test=False)
+                if archived := everything._find_products([barcode], company)[:1]:
+                    raise Refused(
+                        "barcode",
+                        _(
+                            "Already the barcode of %s, which is archived.",
+                            archived.display_name,
+                        ),
+                    )
                 uom = self._readable("uom.uom", values.get("uom"))
                 product = self.env["product.product"].create(
                     {
