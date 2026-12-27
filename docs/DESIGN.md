@@ -100,6 +100,8 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
    tablet or the form changed it: one truth, seen by all.
 3. **Odoo counts a picked finished line as produced already.** For an order that is open it is not: `qty_produced` counts what is done. That is the one
    compute that is overridden; without it Odoo's own form takes the components of a scanned order twice off.
+   For the same reason Update Quantity on an order that is scanned changes what is asked and not what was made: Odoo alone would book the
+   whole new quantity as made, with its components.
 4. **A component that was scanned is by hand from then on** (Odoo's Manual Consumption): a later quantity produced does not overwrite it.
 5. **A location after finished goods is where they go; otherwise it is where components come from.** A package takes finished goods; a package with
    components in it is used up, all of it. Components have no destination to scan.
@@ -115,9 +117,12 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
    a work center with allowed operators is refused for anybody else, by the employee of the user, and so is Validate at the last work center. What the tablet
    said was used is not asked again. Without a shop floor Odoo finishes the work orders, as its own button does.
 10. **New order:** New on Manufacturing, or New Manufacturing Order under a scanned product, asks how many, confirms and reserves. Odoo picks the bill of materials.
-    With several warehouses that can make it, there is a button for each: nobody guesses where.
+    With several warehouses that can make it, there is a button for each: nobody guesses where. The order is of the company of its operation type.
+    The screen gives each new order a number, as it does a scan: asked again after a lost answer it is the same order.
 11. **Scrap** is for a component, says what and how many, and cannot be undone: so it asks. It is booked once, by number, like a scan.
 12. **Rights** are those of Manufacturing and Inventory together.
+13. **Orders of a subcontractor** are not in the lists: their receipt closes them. Goods on that receipt come from the location on their move, not
+    from the vendor of the transfer.
 
 ## Open
 

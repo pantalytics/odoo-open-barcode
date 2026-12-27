@@ -44,6 +44,12 @@ msgstr ""
 
 #. module: pan_barcode_mrp
 #. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0
+msgid "%s is a kit. Scan its parts."
+msgstr ""
+
+#. module: pan_barcode_mrp
+#. odoo-python
 #: code:addons/pan_barcode_mrp/models/pan_barcode.py:0
 msgid "%s is a manufacturing order, not a lot number."
 msgstr ""
@@ -351,6 +357,12 @@ msgstr ""
 #. module: pan_barcode_mrp
 #: model:ir.model.fields,help:pan_barcode_mrp.field_stock_lot__pan_barcode_production_id
 msgid "The manufacturing order where this lot was made in the Barcode app. When the scan is undone and the lot is used nowhere, it is deleted again."
+msgstr ""
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "This document does not exist any more."
 msgstr ""
 
 #. module: pan_barcode_mrp

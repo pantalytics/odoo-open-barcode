@@ -95,6 +95,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 |---|---|---|---|---|---|
 | W01 | Maker | Opens Manufacturing on the first screen, or scans the number of an order | The orders that wait; that order opens, components and finished product apart | must | browser W01 |
 | W02 | Maker | Scans a product and presses New Manufacturing Order; or New on Manufacturing and then the product | Asked how many; an order that is confirmed and reserved opens | must | browser W02 |
+| W02b | Maker | The answer of a new order is lost; presses again | Still one order | must | browser W02b, unit |
 | W03 | Maker | Scans the components and the finished product, all as asked, Validate | Done; components are off the stock, the product is on it | must | browser W03, unit |
 | W04 | Maker | Component with a lot or serial number: the reserved lot, another one, one nobody knows, one twice | As on a delivery: taken, asked, refused, refused | must | browser W04, unit |
 | W05 | Maker | Scans a location and then a component; takes a component out of a package; scans the whole package | Taken from there; the rest stays in the package; all of it is used and the package is empty | must | browser W05, unit |
@@ -109,11 +110,16 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | W14 | Maker | Drops a component: Scrap, the component, how many | Asked, off the stock once, on the order as scrap; the reservation is made up again | must | browser W14, unit |
 | W15 | Hasty | Presses Validate twice; two tabs; network lost while scanning | Made once, consumed once | must | browser W15, unit |
 | W16 | Maker and office | The form or a tablet changes the quantity produced or the lot while the order is open on the scanner | Seen within seconds; one number everywhere | must | browser W16 |
+| W16b | Maker and office | Update Quantity in the form while pieces are scanned; another lot number after the pieces got a location | What was scanned stays, the rest waits; the pieces stay on their location | must | browser Z01, unit |
 | W17 | Employee of Inventory only | Opens an order | Refused; Manufacturing is not on the first screen | must | browser W17 |
 | W18 | Maker | Open Manufacturing is there: a required quality check is open or failed | Not done: the check comes up, or it is refused. After the check it can be validated | must | browser W18 W18b, unit; both with Open Manufacturing installed |
 | W19 | Maker | Open Manufacturing is there: work orders are open; the work center has allowed operators | Validate names them and does nothing; a component there is refused for who is not allowed | must | browser W19, unit; both with Open Manufacturing installed |
-| W20 | Maker | Uses the scanner and the tablet on one order | Each sees what the other booked; the order closes from either one, consumed once | must | browser W20, unit; both with Open Manufacturing installed |
+| W20 | Maker | Uses the scanner and the tablet, tapped, on one order | Each sees what the other booked; the order closes from either one, consumed once | must | browser W20, unit; both with Open Manufacturing installed |
+| W20b | Maker | Half on the scanner, backorder on the tablet, the rest on both | Consumed once | must | browser W20b; with Open Manufacturing installed |
 | W21 | Maker | Kit as component; components in another unit; an order in dozens | Its parts are scanned; the stock is right | | browser W21, unit |
+| W22 | Maker | Scans the kit itself as a component | Refused: its parts are scanned | | unit |
+| W23 | Maker | Two companies open: New on Manufacturing of the second one | The order is of the second company | must | unit |
+| W24 | Warehouse worker | Receives goods of a subcontractor | On the stock, off the subcontracting location; the subcontractor's order is not in a list here | must | unit |
 
 ## Counting
 
