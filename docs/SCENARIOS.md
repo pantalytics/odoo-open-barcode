@@ -131,6 +131,12 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | C05 | Counter | Leaves out a product that should be there | Asked: 0, or not counted | must | browser C05, unit |
 | C06 T06 | Counter | Somebody took goods between counting and applying, also while the counter had no network | Told, and counted again; what left is never put back in silence | must | browser C06 T06, unit |
 | C07 | Counter | Blind count | The expected quantity is nowhere on the screen, also not in a question | must | browser C07, unit, js |
+| C09 | Counter | The office requested a count of two products, of a third from a colleague | The number on Inventory Count, the locations, only the two on the screen; what is scanned besides is counted; only the two are asked; then the request is over | must | browser C09, unit, js, random |
+| C10 | Counter | Turns Count Entire Location on and off, reloads, opens the location by scanning it | All of it, or what was requested; scanning the location is always all of it, except in the list of requests | must | browser C10, unit, js |
+| C11 | Counter | A request with and without Show Expected Quantity | Without it no answer of the server has the quantity, and not the screen | must | browser C11, unit, js |
+| C12 | Shopkeeper | A requested count without storage locations | The button opens the request on the stock location, or all of it when there is none | must | browser C12 (the setting only in the answer to the screen) |
+| C13 | Office | A new year: every product is due by itself | Not a request, also when the company chose another day | must | unit |
+| C14 | Hasty | A scan is refused, but that answer is lost; it is sent again | Refused again, and taken off the screen | must | unit, random |
 | T16 | Counter | Start Again, while a colleague counted there too | Asked, with the names; No keeps their count * | must | browser T16, unit |
 
 ## GS1 and nomenclature

@@ -3,7 +3,7 @@ import { BarcodeParser } from "@barcodes/js/barcode_parser";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { COMMANDS } from "../core/meaning";
-import { callServer } from "./barcode_service";
+import { callServer, countScreen } from "./barcode_service";
 import { Camera } from "./camera";
 import { Message, QueueStatus, TransferCard } from "./parts";
 
@@ -90,6 +90,10 @@ export class Home extends Component {
                 return this.barcode.open(`type-${found.id}`);
             case "info":
             case "list":
+                if (this.state.found?.requests?.some(({ id }) => id === found.count)) {
+                    this.barcode.sound.play("ok");
+                    return this.count(found.count, true);
+                }
                 this.state.found = found;
                 return this.say("ok", found.name);
             case "company":
@@ -114,8 +118,22 @@ export class Home extends Component {
         return this.barcode.open(`type-${id}`);
     }
 
-    count(id) {
-        return this.barcode.open(`stock.location-${id}`);
+    count(id, requested = false) {
+        return this.barcode.open(countScreen(id, requested));
+    }
+
+    get toCount() {
+        return this.state.data.requests.reduce((total, { count }) => total + count, 0);
+    }
+
+    /** Where counts were requested. Without locations there is one place, and no list to choose from. */
+    openCounts() {
+        const { requests, locations, stock_location: stock } = this.state.data;
+        if (!locations && requests.every(({ id }) => id === stock)) {
+            return this.count(stock, requests.length > 0);
+        }
+        this.state.found = { requests, transfers: [] };
+        this.say("", _t("Scan a location"));
     }
 
     /** What waits for a code that was scanned: [{title, cards}]. */

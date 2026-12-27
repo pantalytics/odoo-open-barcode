@@ -7,10 +7,17 @@ const same = (one, two) =>
     (one.package || false) === (two.package || false) &&
     (one.owner || false) === (two.owner || false);
 
+/** What Odoo had when it was counted. In a blind count the server says that sealed. */
+const basis = (line) => (line?.seen ? { seen: line.seen } : { expected: line?.expected || 0 });
+
+/** Whether something has to be counted here, also when nobody did. */
+export const isThere = (line) => Boolean(line.seen || line.expected || line.requested);
+
 /** A location that is counted. A line is a quant: what Odoo expects, and what was counted. */
 export class Count extends Work {
     constructor(payload) {
         super(payload);
+        this.whole = true; // the entire location, or only what was requested
         this.inPackage = false;
     }
 
@@ -18,8 +25,19 @@ export class Count extends Work {
         return { ...super.remember(), inPackage: this.inPackage };
     }
 
+    countWhole(whole) {
+        this.whole = whole;
+        this.touch();
+    }
+
+    isShown(line) {
+        return this.whole || line.requested || line.picked;
+    }
+
+    /** Those on the screen first. */
     linesOf(product) {
-        return this.lines.filter((line) => line.product === product);
+        const lines = this.lines.filter((line) => line.product === product);
+        return [...lines.filter((line) => this.isShown(line)), ...lines.filter((line) => !this.isShown(line))];
     }
 
     counted(product) {
@@ -44,7 +62,7 @@ export class Count extends Work {
             return ok(this.document.name);
         }
         if (place) {
-            return ok(this.records.name("locations", place), { open: { model: "stock.location", id: place } });
+            return ok(this.records.name("locations", place), { open: { model: "stock.location", id: place, requested: !this.whole } });
         }
         if (scan.package) {
             const pack = this.records.packages.get(scan.package);
@@ -85,7 +103,7 @@ export class Count extends Work {
         if (question) {
             return question;
         }
-        const op = { kind: "add", ...this.piece(item, line), qty: item.qty, expected: line?.expected || 0, yes: this.answered(reasons) };
+        const op = { kind: "add", ...this.piece(item, line), qty: item.qty, ...basis(line), yes: this.answered(reasons) };
         const ops = this.commit([op]);
         this.scanned(ops, item.product, item.lotName);
         return ok(this.tell(product, op), { ops, product: item.product });
@@ -159,9 +177,9 @@ export class Count extends Work {
             lotName,
             piece,
             qty: line?.picked ? line.base : 0,
-            expected: line?.expected || 0,
+            basis: basis(line),
             unit: this.unit(product.uom),
-            asked: this.settings.blind || !line ? 0 : line.expected,
+            asked: this.settings.blind ? 0 : line?.expected || 0,
             place: place.filter(Boolean).join(" · "),
         };
     }
@@ -180,8 +198,8 @@ export class Count extends Work {
         if (question) {
             return question;
         }
-        const { piece, qty: base, expected } = target;
-        const ops = this.commit([{ kind: "set", ...piece, qty, base, expected, yes: this.answered(reasons) }]);
+        const { piece, qty: base } = target;
+        const ops = this.commit([{ kind: "set", ...piece, qty, base, ...target.basis, yes: this.answered(reasons) }]);
         this.current = id;
         this.lotName = lotName;
         this.waiting = null;
@@ -218,7 +236,7 @@ export class Count extends Work {
         const picked = total || base > 0;
         if (line) {
             const changed = { ...line, base: picked ? base : 0, picked, user: "" };
-            this.lines = this.lines.flatMap((other) => (other !== line ? [other] : picked || line.expected ? [changed] : []));
+            this.lines = this.lines.flatMap((other) => (other !== line ? [other] : picked || isThere(line) ? [changed] : []));
         } else if (picked) {
             const { package: pack, owner, lot_name } = piece;
             const fresh = { id: this.newId(), product: piece.product, uom: this.product(piece.product).uom, lot_name, package: pack, owner };

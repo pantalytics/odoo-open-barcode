@@ -20,7 +20,7 @@ All modules are LGPL-3.
 - Scan anything on the first screen: a transfer, batch, order number, product, lot, package or location.
 - Receipts, deliveries, internal moves and each step of a route: products, boxes, lots, serial numbers, packages, locations and owners.
 - Too many, a wrong product, lot or location: a red bar, a sound, and nothing is counted without a yes.
-- Counting a location, with a blind count as a setting.
+- Counting a location, or only what was requested in Physical Inventory, with a blind count as a setting.
 - Manufacturing orders: components, the finished product with its lot, by-products, scrap and a backorder. New orders too.
 - GS1 codes with lot, date and quantity, and barcodes with a weight, as set in the nomenclature.
 - Without a network it scans on. The scans wait on the device and are booked once, for whoever made them.

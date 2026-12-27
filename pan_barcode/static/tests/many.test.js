@@ -176,6 +176,17 @@ describe("one scan", () => {
         expect(work.linesOf(DRILL).length).toBe(1);
     });
 
+    test("a blind count: what Odoo had goes along sealed, and nothing tells it", () => {
+        const work = comma(count([{ id: 1, product: DRILL, uom: 1, lot: 3, lot_name: "S1", package: false, owner: false, location: A, seen: "sealed", base: 0, picked: false }]));
+        const { message, ops } = scan(work, "DRILL,S1,S1");
+        expect([message, ops]).toEqual(["S1 was already scanned. Nothing of this barcode was counted.", undefined]);
+        const { answer } = scan(work, "DRILL,S1,N1");
+        const done = answer();
+        expect(done.message).toBe("Drill: 2 Units");
+        expect(done.ops[0].scans.map((op) => [op.lot_name, op.seen, op.expected])).toEqual([["S1", "sealed", undefined], ["N1", undefined, 0]]);
+        expect(buildRows(work).map((row) => [row.showAsked, row.asked])).toEqual([[false, 0]]);
+    });
+
     test("two hundred serial numbers on three hundred lines", () => {
         const work = comma(receipt([[DRILL, 200], ...Array.from({ length: 300 }, () => [NUT, 1])]));
         const start = performance.now();

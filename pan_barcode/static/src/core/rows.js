@@ -1,3 +1,5 @@
+import { isThere } from "./count";
+
 /** The list on the screen: one row per product, and per location when goods are taken from several. */
 
 const COLOURS = 8;
@@ -67,11 +69,12 @@ function transferRows(work) {
 
 function countRows(work) {
     const rows = new Map();
-    for (const line of work.lines) {
+    for (const line of work.lines.filter((other) => work.isShown(other))) {
         const row = addRow(rows, `${line.product}`, line.product, false);
         row.lines.push(line);
         row.done += line.picked ? line.base : 0;
-        row.asked += line.expected;
+        row.blind = row.blind || work.settings.blind || Boolean(line.seen);
+        row.asked += line.expected || 0;
         row.counted = row.counted || line.picked;
     }
     return rows;
@@ -82,10 +85,10 @@ function status(row, work, counting) {
         if (!row.counted) {
             return "open";
         }
-        if (row.lines.some((line) => line.expected && !line.picked)) {
+        if (row.lines.some((line) => isThere(line) && !line.picked)) {
             return "part";
         }
-        return work.settings.blind || row.done === row.asked ? "done" : "over";
+        return row.blind || row.done === row.asked ? "done" : "over";
     }
     if (!work.document.planned) {
         return "part";
@@ -130,8 +133,8 @@ export function buildRows(work, before = new Map()) {
             place: row.location || false,
             location: work.records.name("locations", row.location),
             done: work.round(row.done),
-            asked: work.round(row.asked),
-            showAsked: counting ? !work.settings.blind : work.document.planned,
+            asked: row.blind ? 0 : work.round(row.asked),
+            showAsked: counting ? !row.blind : work.document.planned,
             status: status(row, work, counting),
             part: counting ? "" : work.partOf(row.product),
             details: row.lines.map((line) => detail(work, line, counting, done)),

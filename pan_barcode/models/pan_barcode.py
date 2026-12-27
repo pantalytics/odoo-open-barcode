@@ -4,7 +4,7 @@ import math
 
 from odoo import _, api, models
 from odoo.exceptions import AccessError, UserError
-from odoo.tools import SQL
+from odoo.tools import SQL, hmac
 
 
 class Refused(Exception):
@@ -139,7 +139,9 @@ class PanBarcode(models.AbstractModel):
                 document.id,
             )
             self.env.cr.execute(query)
-            return "|".join(str(value) for value in self.env.cr.fetchone())
+            # Not the sums themselves: a count can be blind.
+            seen = "|".join(str(value) for value in self.env.cr.fetchone())
+            return hmac(self.env(su=True), "pan_barcode.sig", seen)
         moves = tuple(self._all_moves(document).ids) or (0,)
         parts = self._parts(document)
         self.env.cr.execute(

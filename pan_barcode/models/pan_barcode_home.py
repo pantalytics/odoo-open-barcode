@@ -50,6 +50,7 @@ class PanBarcode(models.AbstractModel):
             .search([("company_id", "=", self.env.company.id)], limit=1)
             .lot_stock_id.id,
             "counting": self._counting(),
+            "requests": self._count_requests(),
             "nomenclature": self._nomenclature(),
         }
 
@@ -263,6 +264,10 @@ class PanBarcode(models.AbstractModel):
         waiting = self.env["stock.picking"].search(
             waiting_domain & Domain("state", "in", WAITING), limit=PAGE
         )
+        # A location is scanned to count it: no quantities before a blind count.
+        hidden = quants.browse()
+        if record._name == "stock.location":
+            hidden = self._count_hidden(quants)
         return {
             "kind": "info",
             "what": record._description,
@@ -278,8 +283,8 @@ class PanBarcode(models.AbstractModel):
                     "lot": quant.lot_id.name or "",
                     "package": quant.package_id.name or "",
                     "owner": quant.owner_id.display_name or "",
-                    "qty": quant.quantity,
-                    "free": quant.available_quantity,
+                    "qty": False if quant in hidden else quant.quantity,
+                    "free": False if quant in hidden else quant.available_quantity,
                     "uom": quant.product_uom_id.name,
                 }
                 for quant in quants

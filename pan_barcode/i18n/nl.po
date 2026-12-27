@@ -419,6 +419,22 @@ msgstr "Opnieuw tellen"
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Count Entire Location"
+msgstr "Hele locatie tellen"
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_quant__pan_barcode_requested
+msgid "Count Requested"
+msgstr "Telling aangevraagd"
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_quant__pan_barcode_assigned_id
+msgid "Count Was Assigned To"
+msgstr "Telling was toegewezen aan"
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/count.js:0
 msgid "Count in %s"
 msgstr "Tellen in %s"
@@ -463,7 +479,7 @@ msgid "Destination Scanned"
 msgstr "Bestemming gescand"
 
 #. module: pan_barcode
-#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__display_name model:ir.model.fields,field_description:pan_barcode.field_res_company__display_name model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__display_name
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__display_name model:ir.model.fields,field_description:pan_barcode.field_res_company__display_name model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_quant__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_request_count__display_name
 msgid "Display Name"
 msgstr "Weergavenaam"
 
@@ -515,7 +531,7 @@ msgid "Hide Reserved Lots"
 msgstr "Gereserveerde partijen verbergen"
 
 #. module: pan_barcode
-#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__id model:ir.model.fields,field_description:pan_barcode.field_res_company__id model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__id model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__id
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__id model:ir.model.fields,field_description:pan_barcode.field_res_company__id model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__id model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__id model:ir.model.fields,field_description:pan_barcode.field_stock_quant__id model:ir.model.fields,field_description:pan_barcode.field_stock_request_count__id
 msgid "ID"
 msgstr "ID"
 
@@ -939,9 +955,20 @@ msgid "Quantities cannot be typed on this operation type."
 msgstr "Bij deze soort bewerking kun je geen hoeveelheden typen."
 
 #. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_stock_quant
+msgid "Quants"
+msgstr "Hoeveelheden"
+
+#. module: pan_barcode
 #: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_extra__refuse model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_lot__refuse model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_over__refuse
 msgid "Refuse"
 msgstr "Weigeren"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Requested Counts"
+msgstr "Aangevraagde tellingen"
 
 #. module: pan_barcode
 #: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_destination__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_pack__required model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_source__required
@@ -988,6 +1015,12 @@ msgstr "Bestemmingslocatie scannen"
 #: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_source
 msgid "Scan Source Location"
 msgstr "Bronlocatie scannen"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "Scan a location"
+msgstr "Scan een locatie"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -1059,6 +1092,13 @@ msgstr "Scannen"
 #: code:addons/pan_barcode/models/pan_barcode_label.py:0
 msgid "Set a Separator in the settings of Inventory first."
 msgstr "Vul eerst een scheidingsteken in bij de instellingen van Voorraad."
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_quant__pan_barcode_requested
+msgid ""
+"Set by Request a Count, for its date. Another date, as applying gives, ends "
+"it."
+msgstr "Gezet door Telling aanvragen, voor die datum. Een andere datum, zoals na het toepassen, beëindigt de aanvraag."
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -1155,6 +1195,11 @@ msgstr "Opnieuw beginnen"
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Start counting"
 msgstr "Begin met tellen"
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_stock_request_count
+msgid "Stock Request an Inventory Count"
+msgstr "Voorraadtelling aanvragen"
 
 #. module: pan_barcode
 #. odoo-javascript
@@ -1349,7 +1394,7 @@ msgstr "Onbekende barcode: %s"
 
 #. module: pan_barcode
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_request.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "Unknown scan."
 msgstr "Onbekende scan."
 
@@ -1401,6 +1446,11 @@ msgstr "Waarden"
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "Which package?"
 msgstr "Welke verpakking?"
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_quant__pan_barcode_assigned_id
+msgid "Who had to count this, while Assigned To is who counted it."
+msgstr "Wie dit moest tellen, terwijl Toegewezen aan zegt wie het geteld heeft."
 
 #. module: pan_barcode
 #: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_all
@@ -1459,6 +1509,12 @@ msgstr "scans wachten"
 #: code:addons/pan_barcode/models/pan_barcode_count.py:0
 msgid "this product"
 msgstr "dit product"
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "to count"
+msgstr "te tellen"
 
 #. module: pan_barcode
 #. odoo-javascript
