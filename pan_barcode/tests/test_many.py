@@ -48,6 +48,18 @@ class TestMany(BarcodeCase):
         self.assertTrue(self.app.validate(receipt._name, receipt.id)["done"])
         self.assertEqual(self._numbers(receipt), dict.fromkeys(names, 1))
 
+    def test_by_hand(self):
+        """What may not be entered by hand may not in a code with several in it either."""
+        receipt = self._transfer("incoming", (self.serial, 2))
+        receipt.picking_type_id.pan_barcode_tracking = "required"
+        [result] = self._scan(
+            receipt, self._many(self.serial, ["A", "B"], hand=["lot"])
+        )
+        self.assertEqual(result["code"], "hand")
+        self.assertEqual(self._picked(receipt), 0)
+        [result] = self._scan(receipt, self._many(self.serial, ["A", "B"]))
+        self.assertTrue(result["ok"])
+
     def test_all_or_nothing(self):
         """One of them was scanned before, or is twice in it: that one is named, nothing is booked."""
         receipt = self._transfer("incoming", (self.serial, 5))

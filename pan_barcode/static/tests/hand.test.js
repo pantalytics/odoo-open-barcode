@@ -57,6 +57,18 @@ describe("a code that was typed", () => {
         expect(hands(type(work, "L1"))).toEqual([["lot"]]);
     });
 
+    test("several in one code, typed: as strict as one by one", () => {
+        const work = receipt([[DRILL, 9]], required("tracking"));
+        work.records.separator = ",";
+        expect(type(work, "DRILL,N1,N2").message).toInclude(NO.lot);
+        expect(work.pending).toEqual([]);
+        expect(scan(work, "DRILL,N1,N2").ops[0].scans.map((op) => op.hand)).toEqual([[], []]);
+        const free = receipt([[DRILL, 9]]);
+        free.records.separator = ",";
+        const [first, second] = type(free, "DRILL,N1,N2").ops[0].scans.map((op) => op.hand);
+        expect([first.includes("product"), first.includes("lot"), second.includes("lot")]).toEqual([true, true, true]);
+    });
+
     test("locations required", () => {
         const work = move([[NUT, 9]], { stock: [quant(NUT, A, 9)], ...required("source", "destination") });
         expect(type(work, "LOC-A").message).toBe(NO.place);

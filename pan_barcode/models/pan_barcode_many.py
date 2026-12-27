@@ -35,6 +35,7 @@ class PanBarcode(models.AbstractModel):
         products, booked = self.env["product.product"], []
         try:
             for part in parts:
+                self._check_hand(document, part)
                 touched, pieces, _moved = self._apply(document, {**part, "kind": "add"})
                 products |= touched
                 booked += pieces

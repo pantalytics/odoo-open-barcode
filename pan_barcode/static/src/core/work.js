@@ -307,7 +307,8 @@ export class Work {
      * in it: of a lot that is what it is, of serial numbers somebody has to say.
      */
     scanMany(scan) {
-        const { many, whole } = scan;
+        const { many } = scan;
+        const whole = { ...scan.whole, typed: scan.typed };
         const last = this.waiting || this.lotName ? this.product(this.current) : null;
         const isNew = last && this.isTracked(last) && this.createsLots(last.id);
         const all = many.every((part) => part.sure);
@@ -354,7 +355,7 @@ export class Work {
                 if (part.product && !part.lotName && !part.serialName) {
                     this.lotName = ""; // its number comes next: not another one of the lot in hand
                 }
-                const result = this.takePart(part, scan.offline);
+                const result = this.takePart({ ...part, typed: scan.typed }, scan.offline);
                 const gone = this.takeDropped();
                 if (gone && at) {
                     wrongs.push(this.noLot(gone));
