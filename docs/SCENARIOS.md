@@ -7,6 +7,7 @@ somebody can check. `must`: a warehouse leaves over it. The last column says how
 - `unit`: an Odoo test of what is booked
 - `browser`: `tools/e2e/run.cjs`, a real browser with a scanner that types, with the number of the check.
   The stock is compared with what was scanned
+- "with Open Manufacturing installed": `tools/e2e/run.cjs floor`, and `--test-tags beside_shop_floor`. Not in CI: that app is not a dependency
 - `hand`: run once on a lab database, not kept as a script
 - `✗`: does not do what is expected, with the reason
 
@@ -195,4 +196,4 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 
 | Id | Who | What | Expected | Must | How |
 |---|---|---|---|---|---|
-| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead or slow network, answers lost after booking, scans in a row, leaving and coming back; on receipts, deliveries, moves, batches, counts and in two companies | Stock, the rows and the big line are what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference |
+| Z01 | One or two people | Random work: scans, boxes, lots, packages in packages, owners, typed quantities, locations, undo, reloads, a dead or slow network, answers lost after booking, scans in a row, leaving and coming back; on receipts, deliveries, moves, batches, counts, manufacturing orders and in two companies | Stock, the rows, the big line and what an order used and made per lot are what was scanned, counted by a program that only knows what the worker did and what the screen said | must | browser Z01: 25 documents each time; on 26-12-2026 also 1,035 in three parts (seeds 1101, 1301, 1401), over 10,000 scans, no difference; on 27-12-2026 200 manufacturing orders (seeds 2 to 5), about 2,300 scans, no difference |

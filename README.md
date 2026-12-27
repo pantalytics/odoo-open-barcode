@@ -13,7 +13,7 @@ how is in [docs/SCENARIOS.md](docs/SCENARIOS.md).
 
 All modules are LGPL-3.
 
-![A receipt](docs/screens/receipt-390.png) ![A batch](docs/screens/batch-390.png)
+![A receipt](docs/screens/receipt-390.png) ![A batch](docs/screens/batch-390.png) ![A manufacturing order](docs/screens/order-390.png)
 
 ## What it does
 
