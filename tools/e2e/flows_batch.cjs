@@ -75,4 +75,35 @@ module.exports = async ({w, u, shot, press, open}) => {
         const quants = await a.call("stock.quant", "search_read", [[["product_id", "=", x.id], ["location_id", "=", w.customers]], ["package_id"]]);
         return same([quants.length, new Set(quants.map((quant) => quant.package_id && quant.package_id[0])).size], [2, 2]);
     });
+    await check("M15", "the box on the lines: on the row, and what is scanned goes in it; another one can be scanned", async () => {
+        const x = await w.product("Opal");
+        await w.put(x, 9);
+        const t = [await w.transfer("out", [[x, 2]]), await w.transfer("out", [[x, 2]])];
+        const boxes = [];
+        for (const [i, transfer] of t.entries()) {
+            const name = `PACK-M${i}x${w.code}`;
+            boxes.push(name);
+            const lines = await a.call("stock.move.line", "search", [[["picking_id", "=", transfer.id]]]);
+            await a.call("stock.move.line", "write", [lines, {result_package_id: await a.create("stock.package", {name})}]);
+        }
+        const b = await batch(...t);
+        await open(b);
+        const planned = await page.locator(".o_pan_row").first().innerText();
+        const texts = [];
+        for (let i = 0; i < 3; i++) {
+            texts.push((await scanned(page, x.barcode)).split(" · ").at(-1));
+        }
+        await shot("batch-boxes");
+        const colours = await page.locator(".o_pan_transfer").evaluateAll((all) => new Set(all.map((one) => getComputedStyle(one).borderLeftColor)).size);
+        const complete = await page.locator(".o_pan_transfer_name.text-success .fa-check").count();
+        const other = await scanned(page, `PACK-N${w.code}`);
+        await scanned(page, x.barcode);
+        await press("validate");
+        await page.waitForSelector("button[name=home]");
+        const lines = await a.call("stock.move.line", "search_read", [[["picking_id", "in", t.map((one) => one.id)], ["state", "=", "done"]], ["picking_id", "result_package_id", "quantity"]]);
+        const got = {};
+        lines.forEach((line) => (got[`${line.picking_id[1]} ${line.result_package_id[1]}`] = (got[`${line.picking_id[1]} ${line.result_package_id[1]}`] || 0) + line.quantity));
+        return same([boxes.every((name) => planned.includes(name)), texts, colours, complete > 0, other.startsWith("Packed"), got],
+            [true, [boxes[0], boxes[0], boxes[1]].map((name) => `To ${name}`), 2, true, true, {[`${t[0].name} ${boxes[0]}`]: 2, [`${t[1].name} PACK-N${w.code}`]: 1, [`${t[1].name} ${boxes[1]}`]: 1}]);
+    });
 };

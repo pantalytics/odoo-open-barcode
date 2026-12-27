@@ -50,6 +50,7 @@ export class Work {
         this.settings = {};
         this.version = 0;
         this.made = 0;
+        this.asking = null; // the questions of several codes, asked in one go
         this.load(payload);
     }
 
@@ -63,7 +64,7 @@ export class Work {
         this.sig = payload.sig;
         if (payload.settings) {
             this.settings = payload.settings;
-            this.records.add({ uoms: payload.settings.uoms });
+            this.records.add({ uoms: payload.settings.uoms, separator: payload.settings.separator });
         }
         this.records.add(payload);
         if (payload.booked) {
@@ -242,7 +243,10 @@ export class Work {
 
     ask(reasons, answer) {
         const open = reasons.filter((reason) => !this.allowed.has(reason.key));
-        if (!open.length) {
+        if (this.asking) {
+            this.asking.push(...open);
+        }
+        if (!open.length || this.asking) {
             return null;
         }
         return {
@@ -273,10 +277,131 @@ export class Work {
 
     /** A scan that waits, of a product that is gone meanwhile: the server refuses it, the screen leaves it out. */
     knows(op) {
-        const ids = [op.product, ...(op.show || []).map((piece) => piece.product)].filter(Boolean);
+        const ids = [op.product, ...(op.show || op.scans || []).map((piece) => piece.product)].filter(Boolean);
         const known = ids.every((id) => this.product(id));
         known || this.now.set(op.uid, []);
         return known;
+    }
+
+    // -- several codes in one ------------------------------------------------------------------
+
+    /**
+     * A barcode with several in it. Without a product in front it can also be one new number with that character
+     * in it: of a lot that is what it is, of serial numbers somebody has to say.
+     */
+    scanMany(scan) {
+        const { many, whole } = scan;
+        const last = this.waiting || this.lotName ? this.product(this.current) : null;
+        const isNew = last && this.isTracked(last) && this.createsLots(last.id);
+        const all = many.every((part) => part.sure);
+        if (many[0].product || many[0].missing || many.every((part) => part.gs1)) {
+            return this.takeMany(scan);
+        }
+        if (!isNew) {
+            return many.some((part) => part.sure) ? this.takeMany(scan) : this.scan({ ...whole, unknown: [] });
+        }
+        const key = `several-${last.id}`;
+        if (last.tracking !== "serial" && !all) {
+            return this.scan(whole);
+        }
+        if (this.allowed.has(key)) {
+            return this.takeMany(scan);
+        }
+        const message = _t("%s: one number or several?", last.name);
+        const each = () => {
+            this.allowed.add(key);
+            return this.takeMany(scan);
+        };
+        return {
+            ok: false,
+            message,
+            ask: [message],
+            choices: [
+                { label: _t("%s numbers", many.length), answer: each },
+                { label: _t("One: %s", scan.code), answer: () => this.scan(whole) },
+            ],
+        };
+    }
+
+    /**
+     * All of them or none: each is tried on what the screen has, then everything is put back and they are done as one
+     * scan. So it is booked once, asked about once and undone at once.
+     */
+    takeMany(scan) {
+        const before = { ...this, pending: [...this.pending], undoable: [...this.undoable], now: new Map(this.now), recent: this.recent && this.recent.map((entry) => ({ ...entry })) };
+        const [ops, wrongs, asked] = [[], [], []];
+        let dropped = null;
+        this.asking = asked;
+        try {
+            for (const [at, part] of scan.many.entries()) {
+                const result = this.takePart(part, scan.offline);
+                const gone = this.takeDropped();
+                if (gone && at) {
+                    wrongs.push(this.noLot(gone));
+                } else if (gone) {
+                    dropped = gone; // it waited before this code
+                }
+                if (!result.ok) {
+                    wrongs.push(result.message);
+                } else if (!result.hold && !result.ops?.every((op) => op.kind === "add")) {
+                    wrongs.push(_t("%s is not a product or a lot.", part.code));
+                }
+                ops.push(...(result.ops || []));
+            }
+            if (this.waiting) {
+                wrongs.push(this.noLot(this.waiting.product));
+            }
+        } finally {
+            Object.assign(this, before, { version: this.version, made: this.made });
+        }
+        if (wrongs.length) {
+            const told = [...new Set(wrongs)];
+            const more = told.length > 3 ? [_t("And %s more.", told.length - 3)] : [];
+            return wrong([...told.slice(0, 3), ...more, _t("Nothing of this barcode was counted.")].join(" "));
+        }
+        const reasons = asked.filter((reason, at) => asked.findIndex((other) => other.key === reason.key) === at);
+        const question = this.ask(reasons, () => this.takeMany(scan));
+        if (question) {
+            return question;
+        }
+        const scans = ops.map(({ uid, ...op }) => op);
+        const { product, lot_name } = scans.at(-1);
+        const done = this.commit([{ kind: "many", product, lot_name, scans }]);
+        const products = [...new Set(scans.map((one) => one.product))];
+        this.waiting = null;
+        this.scanned(done, product, lot_name, { placed: scans.every((one) => one.placed), name: products.length > 1 ? _t("%s products", products.length) : _t("%(count)s × %(product)s", { count: scans.length, product: this.product(product).name }) });
+        this.dropped = dropped;
+        const told = products.length > 3 ? [_t("%s products", products.length)] : products.map((id) => this.progressOf(id).text);
+        return ok([this.forWhom(scans), ...told, this.boxesOf(scans)].filter(Boolean).join(" · "), { ops: done, complete: products.every((id) => this.progressOf(id).complete), product });
+    }
+
+    takePart(part, offline) {
+        if (part.package || part.packageName || part.dest) {
+            return wrong(_t("%s is not a product or a lot.", part.code));
+        }
+        const name = part.lotName || part.serialName || part.code;
+        const id = part.product || this.waiting?.product || this.current;
+        if (offline && part.unknown?.length && !this.records.lotsNamed(name).length && !(id && this.takesNew(id))) {
+            return wrong(_t("Not connected, and %s is not on this document. Scan it again later.", part.code));
+        }
+        return this.scan(part);
+    }
+
+    noLot(product) {
+        return _t("%s: the lot or serial number is missing.", this.product(product).name);
+    }
+
+    /** Whether a number the server was not asked about can be taken as a new lot. */
+    takesNew(product) {
+        return this.isTracked(this.product(product)) && this.createsLots(product);
+    }
+
+    forWhom(ops) {
+        return "";
+    }
+
+    boxesOf(ops) {
+        return "";
     }
 
     // -- which product, which lot, how many ---------------------------------------------------

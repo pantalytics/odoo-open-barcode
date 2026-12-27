@@ -4,6 +4,13 @@ import { goOnFrom, timeOf } from "./work";
 const WAITS = [1000, 2000, 5000, 10000];
 const ATONCE = 25;
 
+/** The first that wait, one at least: a code with two hundred serial numbers in it goes by itself. */
+function atOnce(entries) {
+    let count = 0;
+    const end = entries.findIndex(({ op }, at) => (count += op.scans?.length || 1) > ATONCE && at);
+    return end < 0 ? entries : entries.slice(0, end);
+}
+
 const keyOf = ({ model, id }) => `${model},${id}`;
 const time = (entry) => timeOf(entry.op.uid);
 
@@ -140,7 +147,7 @@ export class ScanQueue {
         while ((first = this.next(failed))) {
             const { model, id, name, company } = first;
             const key = keyOf(first);
-            const batch = this.of(model, id).slice(0, ATONCE);
+            const batch = atOnce(this.of(model, id));
             const listener = this.listeners.get(key);
             // `show` and `before` are for the screen only.
             const scans = batch.map(({ op: { show, before, ...op } }) => op);

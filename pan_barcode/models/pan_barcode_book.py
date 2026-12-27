@@ -63,6 +63,7 @@ class PanBarcode(models.AbstractModel):
             "picking": piece["picking"].id,
             "qty": qty,
             "placed": piece["placed"],
+            **({"box": piece["box"].id} if piece.get("box") else {}),
         }
 
     @api.model
@@ -79,6 +80,7 @@ class PanBarcode(models.AbstractModel):
             "lot_name": values["lot_name"],
             "placed": values["placed"],
             "picking": self.env["stock.picking"].browse(values["picking"] or []),
+            "box": self.env["stock.package"].browse(values.get("box") or []),
         }
 
     @api.model
@@ -239,6 +241,8 @@ class PanBarcode(models.AbstractModel):
         and package, then what was never reserved, then the others. Returns the lines that are used up."""
         product = move.product_id
         waiting = move.move_line_ids.filtered(lambda line: not line.picked)
+        if box := piece.get("box"):
+            waiting = waiting.sorted(lambda line: line.result_package_id != box)
 
         def fits(line):
             return (

@@ -173,6 +173,7 @@ class PanBarcode(models.AbstractModel):
     def _pack(self, document, scan):
         """Put scanned pieces in a package, with Odoo's own Put in Pack: one package per transfer."""
         lines, found = self._to_pack(document, scan)
+        lines.filtered("result_package_id").result_package_id = False
         if len(lines.location_dest_id) > 1:
             raise Refused(
                 "location",
@@ -247,7 +248,10 @@ class PanBarcode(models.AbstractModel):
             return self._chosen(
                 document,
                 self._scans(document, scan),
-                skip=lambda values: values["result"],
+                # In the box that was planned: another one can still be scanned.
+                skip=lambda values: (
+                    values["result"] and values["result"] != values.get("box")
+                ),
             )
         lines = self._to_put(
             document,

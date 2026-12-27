@@ -46,6 +46,9 @@ export class Count extends Work {
     }
 
     scan(scan) {
+        if (scan.many) {
+            return this.scanMany(scan);
+        }
         if (scan.missing) {
             return wrong(_t("Unknown barcode: %s", scan.missing), { unknown: true });
         }
@@ -102,12 +105,26 @@ export class Count extends Work {
         }
         const op = { kind: "add", ...this.piece(item, line), qty: item.qty, ...basis(line), yes: this.answered(reasons) };
         const ops = this.commit([op]);
-        this.drop(item.product);
-        this.waiting = null;
-        this.current = item.product;
-        this.lotName = item.lotName;
-        this.undoable.push({ uids: [op.uid], product: item.product, lotName: item.lotName });
+        this.scanned(ops, item.product, item.lotName);
         return ok(this.tell(product, op), { ops, product: item.product });
+    }
+
+    scanned(ops, product, lotName, { name = "" } = {}) {
+        this.drop(product);
+        this.waiting = null;
+        this.current = product;
+        this.lotName = lotName;
+        this.undoable.push({ uids: ops.map((op) => op.uid), product, lotName, name });
+    }
+
+    progressOf(id) {
+        const product = this.product(id);
+        return { text: `${product.name}: ${this.counted(id)} ${this.unit(product.uom)}` };
+    }
+
+    /** Another place can have it: only the server knows. */
+    takesNew(product) {
+        return false;
     }
 
     /** What was counted; and in which package or of whom, when nobody scanned that. */
@@ -201,10 +218,12 @@ export class Count extends Work {
             op.of.forEach((uid) => this.now.set(uid, []));
             return;
         }
-        const product = this.product(op.product);
-        const base = this.round(this.records.convert(op.qty, op.uom, product.uom) ?? op.qty);
-        this.now.set(op.uid, op.kind === "add" ? [{ ...op, qty: base }] : []);
-        this.applyCount(op, base, only, op.kind === "set");
+        const pieces = (op.scans || [op]).map((one) => {
+            const qty = this.round(this.records.convert(one.qty, one.uom, this.product(one.product).uom) ?? one.qty);
+            return { ...one, qty };
+        });
+        this.now.set(op.uid, op.kind === "set" ? [] : pieces);
+        pieces.forEach((piece) => this.applyCount(piece, piece.qty, only, op.kind === "set"));
     }
 
     applyCount(piece, more, only, total = false) {

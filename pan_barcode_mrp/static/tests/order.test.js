@@ -187,6 +187,18 @@ describe("scrap", () => {
     });
 });
 
+test("serial numbers of components and of what is made, in one code", () => {
+    const work = order([[DRILL, 1]], [[GLUE, 2]], { stock: [quant(DRILL, A, 1, { lot: 3 })] });
+    work.records.add({ separator: "," });
+    const result = scan(work, "DRILL,S1,GLUE,G1");
+    expect(result.ops.map((op) => [op.kind, op.scans.length])).toEqual([["many", 2]]);
+    expect(picked(work)).toEqual(["Drill S1 A>Production 1 Units", "Glue G1 Production>Stock 1 Units"]);
+    work.undo();
+    expect(picked(work)).toEqual([]);
+    work.startScrap();
+    expect(scan(work, "DRILL,S1,GLUE,G1")).toMatchObject({ ok: false, message: "Scan the component to scrap" });
+});
+
 test("the questions of Validate", () => {
     const work = order([[BOLT, 8]], [[NUT, 2]]);
     const missing = [{ name: "Bolt", qty: 8, uom: "Units", expected: 4 }];

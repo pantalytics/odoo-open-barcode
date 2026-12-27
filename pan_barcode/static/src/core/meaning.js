@@ -1,4 +1,5 @@
 import { GS1BarcodeError } from "@barcodes_gs1_nomenclature/js/barcode_parser";
+import { several } from "./many";
 
 /** The codes on the command sheet. The ones that Community knows already keep their name. */
 export const COMMANDS = {
@@ -87,7 +88,8 @@ function parts(elements, records) {
  * What a scanned code means, from what the screen knows:
  * {command}, or any of {product, uom, unit, lotName, serialName, qty, qtyUom, package, packageName, location, dest, expiry}.
  * With `unknown` there are codes in it that only the server can know; `missing` is a product or location
- * in a GS1 code that nobody knows, and then nothing of that code counts.
+ * in a GS1 code that nobody knows, and then nothing of that code counts. A code with several in it has `many`:
+ * the meaning of each, and `whole`: what it is as one code.
  *
  * @param {string} code
  * @param {Records} records
@@ -103,6 +105,16 @@ export function meaning(code, records, parser, waiting) {
     if (found) {
         return found;
     }
+    const whole = one(code, records, parser, waiting);
+    const { many, unknown, doubt = [] } = several(code, records, parser, waiting, (part, product) => known(part, records, product) || one(part, records, parser, product));
+    if (many) {
+        return { code, many, unknown, whole };
+    }
+    return doubt.length ? { ...whole, unknown: [...new Set([...(whole.unknown || []), ...doubt])] } : whole;
+}
+
+/** A code that is not one of a record, by the rules of the company. */
+function one(code, records, parser, waiting) {
     let parsed;
     try {
         parsed = parser.parse_barcode(code);
@@ -116,7 +128,7 @@ export function meaning(code, records, parser, waiting) {
             // A lone number can also be an ordinary barcode that happens to look like GS1.
             scan.unknown.push(code);
         }
-        return { code, ...scan };
+        return { code, gs1: true, ...scan };
     }
     if (parsed?.type === "alias" || (parsed?.code && parsed.code !== code && parsed.type !== "error")) {
         const alias = known(parsed.code, records, waiting);

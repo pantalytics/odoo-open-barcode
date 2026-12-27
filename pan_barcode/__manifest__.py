@@ -12,6 +12,7 @@
     "data": [
         "security/ir.model.access.csv",
         "report/command_sheet.xml",
+        "report/lot_codes.xml",
         "views/barcode_menus.xml",
         "views/stock_picking_type_views.xml",
         "views/stock_picking_views.xml",

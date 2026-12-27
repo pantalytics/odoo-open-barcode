@@ -8,6 +8,8 @@ from .pan_barcode import Refused
 # More than this is not sent along at the start: the screen asks for it when it is scanned.
 LOCATIONS = 3000
 STOCK = 5000
+# What one barcode can hold: a large QR code has about four thousand characters.
+CODES = 1000
 
 
 class PanBarcode(models.AbstractModel):
@@ -80,7 +82,7 @@ class PanBarcode(models.AbstractModel):
         payload["records"] = self._records(
             document,
             products=found,
-            lots=lines.lot_id | stock.lot_id,
+            lots=self._shown(lines).lot_id | stock.lot_id,
             packages=lines.package_id
             | stock.package_id
             | (self.env["stock.package"] if counting else lines.result_package_id),
@@ -371,19 +373,19 @@ class PanBarcode(models.AbstractModel):
             document = self._document(model, res_id)
         except Refused as refused:
             return {"refused": refused.code, "message": refused.message}
-        codes = [code for code in codes if isinstance(code, str) and code][:20]
+        codes = [code for code in codes if isinstance(code, str) and code][:CODES]
         company = document.company_id or self.env.company
         products = self._find_products(codes, company)
         lots = self._find_lots(codes, company)
         packages = self.env["stock.package"].search(
             Domain("name", "in", codes)
             & Domain("company_id", "in", (False, company.id)),
-            limit=20,
+            limit=CODES,
         )
         locations = self.env["stock.location"].search(
             Domain("barcode", "in", codes)
             & Domain("company_id", "in", (False, company.id)),
-            limit=20,
+            limit=CODES,
         )
         products |= lots.product_id
         quants = self.env["stock.quant"]
@@ -433,8 +435,8 @@ class PanBarcode(models.AbstractModel):
             "company_id", "in", (False, company.id)
         )
         Product = self.env["product.product"].with_context(skip_preprocess_gs1=True)
-        products = Product.search(domain & Domain("type", "=", "consu"), limit=20)
-        packagings = self.env["product.uom"].search(domain, limit=20)
+        products = Product.search(domain & Domain("type", "=", "consu"), limit=CODES)
+        packagings = self.env["product.uom"].search(domain, limit=CODES)
         return products.with_context(
             skip_preprocess_gs1=False
         ) | packagings.product_id.filtered(lambda product: product.type == "consu")
@@ -447,7 +449,7 @@ class PanBarcode(models.AbstractModel):
         return (
             self.env["stock.lot"]
             .with_context(skip_preprocess_gs1=True)
-            .search(domain, limit=50)
+            .search(domain, limit=50 + len(codes))
         )
 
     @api.model

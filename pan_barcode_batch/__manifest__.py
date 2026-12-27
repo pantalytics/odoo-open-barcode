@@ -3,7 +3,7 @@
 {
     "name": "Barcode: Batch Transfers",
     "summary": "Pick a batch or wave of transfers by scanning",
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "category": "Supply Chain/Inventory",
     "author": "Pantalytics B.V.",
     "website": "https://github.com/pantalytics/odoo-open-barcode",

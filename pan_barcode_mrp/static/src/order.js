@@ -163,6 +163,10 @@ export class Order extends Transfer {
         return super.undo();
     }
 
+    scanMany(scan) {
+        return this.scraps ? wrong(_t("Scan the component to scrap")) : super.scanMany(scan);
+    }
+
     item(scan) {
         return this.scraps ? this.scrapItem(scan) : super.item(scan);
     }

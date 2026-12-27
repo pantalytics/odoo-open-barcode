@@ -253,7 +253,11 @@ class PanBarcode(models.AbstractModel):
         domain = {
             "product.product": Domain("move_raw_ids.product_id", "=", record.id)
             | Domain("product_id", "=", record.id),
-            "stock.lot": Domain(raw + "lot_id", "=", record.id)
+            "stock.lot": Domain(
+                "move_raw_ids.move_line_ids",
+                "any",
+                self._telling() & Domain("lot_id", "=", record.id),
+            )
             | Domain("lot_producing_ids", "=", record.id),
             "stock.package": Domain(raw + "package_id", "=", record.id),
             "stock.location": Domain(raw + "location_id", "child_of", record.id),

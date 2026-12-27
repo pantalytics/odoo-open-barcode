@@ -3,5 +3,6 @@
 from . import test_js
 from . import test_order
 from . import test_order_close
+from . import test_order_many
 from . import test_order_rights
 from . import test_shop_floor
