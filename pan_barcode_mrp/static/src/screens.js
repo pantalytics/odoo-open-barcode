@@ -5,6 +5,7 @@ import { Home } from "@pan_barcode/app/home";
 import { Numpad } from "@pan_barcode/app/numpad";
 import { Transfers } from "@pan_barcode/app/transfers";
 import { WorkScreen } from "@pan_barcode/app/work_screen";
+import { newUid } from "@pan_barcode/core/work";
 import { ORDER } from "./order";
 
 patch(WorkScreen.prototype, {
@@ -65,7 +66,8 @@ patch(Home.prototype, {
 
     askHowMany(product) {
         this.state.choosing = false;
-        this.state.make = product;
+        // A number of its own: asked again after a lost answer it is the same order.
+        this.state.make = { ...product, uid: newUid() };
         this.say("", _t("How many to make?"));
     },
 
@@ -77,19 +79,21 @@ patch(Home.prototype, {
     },
 
     async makeOrder(qty) {
-        const { id, type } = this.state.make;
-        this.state.make = null;
-        if (this.state.busy) {
+        const make = this.state.make;
+        if (!make || this.state.busy) {
             return;
         }
+        this.state.make = null;
         this.state.busy = true;
         try {
-            const answer = await callServer("new_order", [id, qty, type || this.props.typeId || false]);
+            const answer = await callServer("new_order", [make.id, qty, make.type || this.props.typeId || false, make.uid]);
             if (answer.refused) {
                 return this.say("wrong", answer.message);
             }
             return this.openWork(answer);
         } catch (error) {
+            // The order can be there: the number pad stays, with the same number.
+            this.state.make = { ...make, qty };
             this.say("wrong", error.data?.message || _t("Not connected. Try again."));
         } finally {
             this.state.busy = false;

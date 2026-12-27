@@ -12,7 +12,7 @@
     </t>
 
     <t t-name="pan_barcode_mrp.HowMany">
-        <Numpad t-if="state.make" name="state.make.name" place="''" unit="state.make.unit" qty="1" asked="0" onDone.bind="makeOrder" close="() => state.make = null"/>
+        <Numpad t-if="state.make" name="state.make.name" place="''" unit="state.make.unit" qty="state.make.qty || 1" asked="0" onDone.bind="makeOrder" close="() => state.make = null"/>
     </t>
 
     <t t-name="pan_barcode_mrp.Home" t-inherit="pan_barcode.Home" t-inherit-mode="extension">

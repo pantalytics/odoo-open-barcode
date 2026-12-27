@@ -274,6 +274,49 @@ class TestOrderClose(OrderCase):
             with self.subTest(code=code):
                 self.assertEqual(self.app.new_order(*args)["refused"], code)
 
+    def test_new_order_once(self):
+        """Asked again after a lost answer it is the same order, and only for who asked."""
+        args = (self.table.id, 3, self.make.id, "number-of-the-screen")
+        answer = self.app.new_order(*args)
+        self.assertEqual(self.app.new_order(*args), answer)
+        orders = self.env["mrp.production"].search([("product_id", "=", self.table.id)])
+        self.assertEqual(orders.ids, [answer["id"]])
+        other = self.app.with_user(self.colleague).new_order(*args)
+        self.assertEqual(other["refused"], "gone")
+        # Refused is not made: the same number can be used for what is right.
+        more = (self.table.id, 0, self.make.id, "second"), (*args[:3], "second")
+        self.assertEqual(self.app.new_order(*more[0])["refused"], "zero")
+        self.assertNotEqual(self.app.new_order(*more[1])["id"], answer["id"])
+
+    def test_new_order_in_the_other_company(self):
+        """With two companies open an order is of the company of its operation type."""
+        company = self.env["res.company"].create({"name": "Second Company"})
+        self.maker.company_ids |= company
+        warehouse = self.env["stock.warehouse"].search(
+            [("company_id", "=", company.id)], limit=1
+        )
+        make = warehouse.manu_type_id
+        self.bom.company_id = False
+        app = self.app.with_context(
+            allowed_company_ids=[self.env.company.id, company.id]
+        )
+        found = app.product_to_make([self.table.barcode], make.id)
+        self.assertEqual(found.get("id"), self.table.id)
+        answer = app.new_order(self.table.id, 1, make.id)
+        self.assertNotIn("refused", answer)
+        order = self.env["mrp.production"].browse(answer["id"])
+        self.assertEqual(
+            (order.company_id, order.picking_type_id, order.location_src_id),
+            (company, make, warehouse.lot_stock_id),
+        )
+
+    def test_new_order_of_nothing(self):
+        """What no screen sends is refused, and not an error of the server."""
+        for codes in ([], [""], [False]):
+            self.assertEqual(self.app.product_to_make(codes)["refused"], "unknown")
+        for args in (("x", 1), (self.table.id, 1, "x")):
+            self.assertEqual(self.app.new_order(*args)["refused"], "gone")
+
     def test_new_order_in_the_right_warehouse(self):
         """With a second warehouse nobody guesses where; a bill of materials of one of them decides."""
         other = self.env["stock.warehouse"].create({"name": "Second", "code": "SEC"})
@@ -310,6 +353,17 @@ class TestOrderClose(OrderCase):
             self.assertIn(order.id, found)
 
     # -- scrap ---------------------------------------------------------------------------------
+
+    def test_orders_of_a_subcontractor(self):
+        """They are of an archived type and close with their receipt: nobody here scans them."""
+        order = self._order(qty=2, origin="SO-78")
+        self.assertEqual(
+            [card["id"] for card in self.app.scan([self.product.barcode])["transfers"]],
+            order.ids,
+        )
+        self.make.active = False
+        self.assertEqual(self.app.scan([self.product.barcode])["transfers"], [])
+        self.assertEqual(self.app.scan(["SO-78"])["kind"], "none")
 
     def test_scrap(self):
         order = self._order(qty=2)

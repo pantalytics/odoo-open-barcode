@@ -43,6 +43,13 @@ class PanBarcode(models.AbstractModel):
         return Domain("picking_type_id", "=", type_id) & Domain("state", "in", WAITING)
 
     @api.model
+    def _orders_here(self):
+        """Not those of a subcontractor: they are of an archived type, and their receipt closes them."""
+        return Domain("state", "in", WAITING) & Domain(
+            "picking_type_id.active", "=", True
+        )
+
+    @api.model
     def _order_values(self, orders):
         values = []
         for order in orders:
@@ -97,16 +104,28 @@ class PanBarcode(models.AbstractModel):
         self._check_user()
         self._check_maker()
         codes = [code for code in codes if isinstance(code, str) and code][:10]
+        try:
+            picking_type = self._readable("stock.picking.type", type_id)
+        except Refused as refused:
+            return {"refused": refused.code, "message": refused.message}
+        self = self._making_at(picking_type)
         product = self._find_products(codes, self.env.company)[:1]
         if not product:
-            return {"refused": "unknown", "message": _("Unknown barcode: %s", codes[0])}
-        picking_type = self.env["stock.picking.type"].browse(type_id or [])
+            return {
+                "refused": "unknown",
+                "message": _("Unknown barcode: %s", "".join(codes[:1])),
+            }
         if not self._bom_of(product, picking_type):
             return {
                 "refused": "bom",
                 "message": _("%s has no bill of materials.", product.display_name),
             }
         return self._to_make(product)
+
+    @api.model
+    def _making_at(self, picking_type):
+        """In the company of the operation type: with two companies open it can be the other one."""
+        return self.with_company(picking_type.company_id or self.env.company)
 
     @api.model
     def _to_make(self, product):
@@ -134,46 +153,63 @@ class PanBarcode(models.AbstractModel):
         )[product]
 
     @api.model
-    def new_order(self, product_id, qty, type_id=False):
-        """An order for a product, confirmed and reserved, ready to scan."""
+    def new_order(self, product_id, qty, type_id=False, uid=None):
+        """An order for a product, confirmed and reserved, ready to scan. `uid`: the number the screen
+        gave it. Asked again after a lost answer it is the same order, and not a second one."""
         self._check_user()
         self._check_maker()
         try:
-            product = self._readable("product.product", product_id)
-            qty = product.uom_id.round(self._quantity(qty))
-            if not product or product.uom_id.compare(qty, 0) <= 0:
-                raise Refused("zero", _("Enter how many to make."))
-            picking_type = self._readable("stock.picking.type", type_id)
-            if not picking_type:
-                picking_type = self._where_to_make(product)
-            if len(picking_type) > 1 or picking_type.code not in (
-                False,
-                "mrp_operation",
-            ):
-                raise Refused(
-                    "type", _("Choose where to make %s.", product.display_name)
-                )
-            bom = self._bom_of(product, picking_type)
-            if not bom:
-                raise Refused(
-                    "bom", _("%s has no bill of materials.", product.display_name)
-                )
-            vals = {
-                "product_id": product.id,
-                "product_qty": qty,
-                "product_uom_id": product.uom_id.id,
-                "bom_id": bom.id,
-            }
-            if picking_type:
-                vals["picking_type_id"] = picking_type.id
             with self.env.cr.savepoint():
-                order = self.env[ORDER].create(vals)
-                order.action_confirm()
-                order.action_assign()
+                return self._new_order(product_id, qty, type_id, str(uid or "")[:64])
         except Refused as refused:
             return {"refused": refused.code, "message": refused.message}
         except (UserError, ValidationError) as error:
             return {"refused": "error", "message": str(error)}
+
+    @api.model
+    def _new_order(self, product_id, qty, type_id, number):
+        taken = None
+        if number:
+            Scan = self.env["pan.barcode.scan"]
+            values = {"product": product_id, "qty": qty, "kind": "order"}
+            taken = Scan._take(number, ORDER, None, values)
+            if not taken:
+                made = Scan._earlier(number)
+                order = self.env[ORDER].browse(made.res_id).exists()
+                if made.user_id != self.env.user or made.res_model != ORDER:
+                    order = order.browse()
+                if not order:
+                    raise Refused("gone", _("This document does not exist any more."))
+                return {"model": ORDER, "id": order.id}
+        product = self._readable("product.product", product_id)
+        qty = product.uom_id.round(self._quantity(qty))
+        if not product or product.uom_id.compare(qty, 0) <= 0:
+            raise Refused("zero", _("Enter how many to make."))
+        picking_type = self._readable("stock.picking.type", type_id)
+        if not picking_type:
+            picking_type = self._where_to_make(product)
+        if len(picking_type) > 1 or picking_type.code not in (False, "mrp_operation"):
+            raise Refused("type", _("Choose where to make %s.", product.display_name))
+        self = self._making_at(picking_type)
+        bom = self._bom_of(product, picking_type)
+        if not bom:
+            raise Refused(
+                "bom", _("%s has no bill of materials.", product.display_name)
+            )
+        vals = {
+            "product_id": product.id,
+            "product_qty": qty,
+            "product_uom_id": product.uom_id.id,
+            "bom_id": bom.id,
+            "company_id": self.env.company.id,
+        }
+        if picking_type:
+            vals["picking_type_id"] = picking_type.id
+        order = self.env[ORDER].create(vals)
+        order.action_confirm()
+        order.action_assign()
+        if taken:
+            taken.res_id = order.id
         return {"model": ORDER, "id": order.id}
 
     # -- what is this code ---------------------------------------------------------------------
@@ -190,7 +226,7 @@ class PanBarcode(models.AbstractModel):
     def _scan_origin(self, codes):
         found = super()._scan_origin(codes)
         orders = self._may_make() and self.env[ORDER].search(
-            [("origin", "in", codes), ("state", "in", WAITING)], limit=PAGE
+            Domain("origin", "in", codes) & self._orders_here(), limit=PAGE
         )
         if not orders:
             return found
@@ -222,9 +258,7 @@ class PanBarcode(models.AbstractModel):
             "stock.package": Domain(raw + "package_id", "=", record.id),
             "stock.location": Domain(raw + "location_id", "child_of", record.id),
         }[record._name]
-        orders = self.env[ORDER].search(
-            domain & Domain("state", "in", WAITING), limit=PAGE
-        )
+        orders = self.env[ORDER].search(domain & self._orders_here(), limit=PAGE)
         info["transfers"] += self._order_values(orders)
         if record._name == "product.product":
             types = self._where_to_make(record)

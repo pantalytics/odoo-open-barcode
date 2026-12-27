@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { allowTranslations } from "@web/../tests/web_test_helpers";
 import { buildRows } from "@pan_barcode/core/rows";
-import { A, B, BOLT, confirm, CUSTOMER, delivery, DRILL, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
+import { A, B, BOLT, confirm, CUSTOMER, delivery, DRILL, ELSEWHERE, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
 
 describe.current.tags("headless");
 beforeEach(allowTranslations);
@@ -74,6 +74,13 @@ describe("receiving", () => {
         scan(work, BOLT_CODE, BOLT_CODE, "LOC-A", "NUT", "LOC-B", "LOC-A", "NUT");
         expect(picked(work)).toEqual(["Bolt Vendors>A 2 Units", "Nut Vendors>B 1 Units", "Nut Vendors>A 1 Units"]);
         expect(scan(work, "LOC-Elsewhere").ok).toBe(false);
+    });
+
+    test("a subcontractor's goods come from where their move does", () => {
+        const work = receipt([[BOLT, 5], [NUT, 5]]);
+        work.moves[0].location = ELSEWHERE;
+        scan(work, BOLT_CODE, "NUT");
+        expect(picked(work)).toEqual(["Bolt Elsewhere>Stock 1 Units", "Nut Vendors>Stock 1 Units"]);
     });
 
     test("a package is for what was scanned since the last one", () => {

@@ -22,8 +22,10 @@ export class Lines extends Work {
         return this.takesFromStock;
     }
 
+    /** Goods from a subcontractor do not start where the transfer does, but where their move does. */
     startOf(product) {
-        return this.document.location;
+        const move = !this.takesFromStock && this.moves.find((one) => one.product === product);
+        return move?.location || this.document.location;
     }
 
     endOf(product) {

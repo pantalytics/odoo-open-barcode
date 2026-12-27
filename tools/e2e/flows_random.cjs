@@ -144,7 +144,7 @@ module.exports = async ({w}) => {
     }
 
     async function makeDocument(mode, products, floor) {
-        const asked = (p) => (p.kind === "dozen" ? [p, int(1, 2), w.dozen] : [p, p.kind === "serial" ? int(1, 4) : int(1, 14)]);
+        const wanted = (p) => (p.kind === "dozen" ? [p, int(1, 2), w.dozen] : [p, p.kind === "serial" ? int(1, 4) : int(1, 14)]);
         if (mode === "int") {
             const id = await a.create("stock.picking", {picking_type_id: w.int, location_id: w.stock, location_dest_id: w.stock});
             return {ids: [id], path: `odoo/barcode?screen=stock.picking-${id}`};
@@ -152,7 +152,7 @@ module.exports = async ({w}) => {
         if (mode === "batch") {
             const all = [];
             for (let i = 0; i < 2; i++) {
-                all.push(await w.transfer("out", products.map(asked)));
+                all.push(await w.transfer("out", products.map(wanted)));
             }
             const ids = all.map((transfer) => transfer.id);
             const id = await a.create("stock.picking.batch", {picking_ids: [[6, 0, ids]], picking_type_id: w.out});
@@ -163,15 +163,18 @@ module.exports = async ({w}) => {
         if (mode === "mrp") {
             const [main, by] = products.filter((p) => p.made);
             const line = (p) => [p, p.kind === "serial" ? 1 : int(1, 3)];
-            await m.bom(main, products.filter((p) => !p.made).map(line), {made: by ? [line(by)] : [], consumption: pick(["flexible", "warning"])});
-            const order = await m.order(main, int(1, 4));
+            const used = products.filter((p) => !p.made).map(line);
+            const per = Object.fromEntries(used.map(([p, qty]) => [p.id, qty]));
+            await m.bom(main, used, {made: by ? [line(by)] : [], consumption: pick(["flexible", "warning"])});
+            const asked = int(1, 4);
+            const order = {...(await m.order(main, asked)), asked, product: main, per};
             floor.code = order.name;
             return {ids: [], order, path: order.path};
         }
         if (mode === "count") {
             return {ids: [], path: `odoo/barcode?screen=stock.location-${shelves.A.id}`};
         }
-        const transfer = await w.transfer(mode, products.map(asked));
+        const transfer = await w.transfer(mode, products.map(wanted));
         return {ids: [transfer.id], path: transfer.path};
     }
 
@@ -391,6 +394,31 @@ module.exports = async ({w}) => {
         );
     }
 
+    // The office wants another number of them: that is not a scan, nothing that was made or used changes.
+    async function otherQuantity(floor, order) {
+        const qty = int(1, 9);
+        const id = await a.create("change.production.qty", {mo_id: order.id, product_qty: qty});
+        await a.call("change.production.qty", "change_prod_qty", [[id]]);
+        floor.note(`office: ${qty} to make`);
+        order.asked = qty;
+    }
+
+    // What was asked and not made waits in one backorder, with its part of the components.
+    async function restIs(floor, products, order) {
+        const made = Object.values(floor.lotsOf((p) => p === order.product)).reduce((total, qty) => total + qty, 0);
+        const rest = Math.max(order.asked - made, 0);
+        const domain = [["product_id", "=", order.product.id], ["id", "!=", order.id]];
+        const others = await a.call("mrp.production", "search_read", [domain, ["product_qty", "qty_producing", "move_raw_ids"]]);
+        const got = [];
+        for (const other of others) {
+            const moves = await a.call("stock.move", "read", [other.move_raw_ids, ["product_id", "product_uom_qty"]]);
+            const needs = Object.fromEntries(moves.map((move) => [move.product_id[0], move.product_uom_qty]));
+            got.push([other.product_qty, other.qty_producing, needs]);
+        }
+        const needs = Object.fromEntries(Object.entries(order.per).map(([id, qty]) => [id, qty * rest]));
+        return same(got, rest ? [[rest, 0, needs]] : []);
+    }
+
     async function step(floor, who, mode, products, state) {
         const [p, dice] = [pick(products), random()];
         if (state.dropping && random() < 0.15) {
@@ -577,9 +605,13 @@ module.exports = async ({w}) => {
             floor.start(who, `${mode}, ${who.length} people`);
             const moved = mode === "count" && random() < 0.4 ? int(2, 8) : -1;
             const steps = int(6, 20);
+            const office = mode === "mrp" && random() < 0.3 ? int(2, 8) : -1;
             for (let k = 0; k < steps; k++) {
                 if (k === moved) {
                     await somebodyTakes(floor, products);
+                }
+                if (k === office) {
+                    await otherQuantity(floor, doc.order);
                 }
                 const worker = pick(who);
                 await step(floor, worker, transfer, products, state);
@@ -608,6 +640,9 @@ module.exports = async ({w}) => {
             }
             if (doc.order) {
                 expect("the order", await orderIs(floor, products, doc.order));
+            }
+            if (doc.order && !wrong.length) {
+                expect("the backorder", await restIs(floor, products, doc.order));
             }
             for (const p of products) {
                 expect(`stock of ${p.name}`, same(await stockOf(floor, p, mode), floor.expected(p, state.zeroed)));

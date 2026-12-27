@@ -88,6 +88,28 @@ module.exports = async ({w, u: other, shot: shoot}) => {
         return same([one.picking_type_id[0] === m.type, first, wrong, await m.orders(table)], [true, ["Foot 0", "Desk 0"], `wrong: ${leg.name} has no bill of materials.`, [[3, "confirmed"], [5, "confirmed"]]]);
     });
 
+    await check("W02b", "the answer of a new order gets lost: asked again, still one order", async () => {
+        const [table, leg] = [await w.product("Shelf"), await w.product("Bracket")];
+        await w.put(leg, 40);
+        await m.bom(table, [[leg, 2]]);
+        await u.go("odoo/barcode");
+        await scan(page, table.barcode);
+        await page.click(`.o_pan_barcode button[name=make][data-type="${m.type}"]`);
+        const lost = "**/pan.barcode/new_order**";
+        await page.route(lost, async (route) => {
+            await route.fetch();
+            await route.abort("connectionreset");
+        });
+        await type(3);
+        await page.waitForFunction(() => /Not connected/.test(document.querySelector(".o_pan_message").innerText));
+        const kept = await page.locator(".o_pan_panel .o_pan_typed").innerText();
+        await page.unroute(lost);
+        await page.click(".o_pan_panel [name=ok]");
+        await page.waitForSelector(".o_pan_footer");
+        u.errors.splice(0);
+        return same([kept.includes("3"), await m.orders(table)], [true, [[3, "confirmed"]]]);
+    });
+
     await check("W03", "components and product scanned as asked, Validate: no question", async () => {
         const [table, leg, screw] = [await w.product("Stool"), await w.product("Peg"), await w.product("Screw")];
         await w.put(leg, 10);

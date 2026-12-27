@@ -150,7 +150,9 @@ class PanBarcode(models.AbstractModel):
         picking_type = self._picking_type(document)
         source, destination = self._ends(document, product)
         location = self._readable("stock.location", scan.get("location")) or source
-        if not self._within(location, source):
+        picking = self._readable("stock.picking", scan.get("picking"))
+        starts = self._starts(document, product, picking)
+        if not self._within(location, source) and location not in starts:
             raise Refused(
                 "location",
                 _(
@@ -162,7 +164,6 @@ class PanBarcode(models.AbstractModel):
         dest = self._readable("stock.location", scan.get("dest")) or destination
         self._check_destination(dest, destination)
         lot, lot_name = self._lot(document, product, scan, picking_type)
-        picking = self._readable("stock.picking", scan.get("picking"))
         if picking and picking not in self._pickings(document):
             raise Refused("gone", _("This transfer is not on the document."))
         if document._name == "stock.picking":
@@ -173,7 +174,7 @@ class PanBarcode(models.AbstractModel):
             "lot_name": lot_name,
             "package_id": self._readable("stock.package", scan.get("package")),
             "owner_id": self._readable("res.partner", scan.get("owner")),
-            "location_id": location,
+            "location_id": starts[:1] if location not in starts and starts else location,
             "product_uom_id": self._uom(product, scan.get("uom")),
             "result_package_id": self._readable("stock.package", scan.get("result")),
             "location_dest_id": dest,
@@ -181,6 +182,18 @@ class PanBarcode(models.AbstractModel):
             "expiry": scan.get("expiry"),
             "placed": bool(scan.get("placed")),
         }
+
+    @api.model
+    def _starts(self, document, product, picking):
+        """Goods that do not come from stock start where Odoo says on the move, not where the
+        transfer does: a subcontractor's come from the subcontracting location."""
+        source = self._source(document)
+        in_stock = source.usage in ("internal", "transit", "view")
+        if in_stock or not self._pickings(document):
+            return self.env["stock.location"]
+        return self._moves(
+            document, {"product_id": product, "picking": picking}
+        ).location_id
 
     @api.model
     def _check_destination(self, dest, parent):

@@ -20,6 +20,22 @@ class MrpProduction(models.Model):
             production.qty_produced = sum(done.mapped("quantity"))
         return res
 
+    def _pan_barcode_is_scanned(self):
+        """Whether finished pieces were scanned: what is made is what those lines say."""
+        moves = self.move_finished_ids.filtered(
+            lambda move: (
+                move.state not in ("done", "cancel")
+                and move.product_id == self.product_id
+            )
+        )
+        return any(moves.move_line_ids.mapped("picked"))
+
+    def _set_qty_producing(self, pick_manual_consumption_moves=True):
+        # Another quantity was asked, not made: see `change.production.qty`.
+        if self.id in self.env.context.get("pan_barcode_keep", ()):
+            return None
+        return super()._set_qty_producing(pick_manual_consumption_moves)
+
     def _post_inventory(self, cancel_backorder=False):
         """Closed from the form or a tablet, with something scanned: what still waits is not made.
         Odoo writes the quantity on the move and takes the difference off its last lines, which can

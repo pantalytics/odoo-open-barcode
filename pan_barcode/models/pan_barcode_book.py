@@ -149,6 +149,7 @@ class PanBarcode(models.AbstractModel):
         Returns what was booked."""
         product, moves = piece["product_id"], self._moves(document, piece)
         uom, left, booked = piece["product_uom_id"], base, []
+        outside = self._starts(document, product, piece["picking"])
         for move in moves:
             room = move.product_qty - self._picked(move)
             part = left if move == moves[-1:] else min(left, max(room, 0))
@@ -161,6 +162,8 @@ class PanBarcode(models.AbstractModel):
                 "product_uom_id": uom if whole else product.uom_id,
                 "picking": move.picking_id,
             }
+            if outside:
+                own["location_id"] = move.location_id
             self._book(move.picking_id, move, own, qty if whole else part, part)
             booked.append(
                 self._values_of(own, own["product_uom_id"], qty if whole else part)

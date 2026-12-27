@@ -103,6 +103,11 @@ class PanBarcode(models.AbstractModel):
             document._get_move_raw_values(product, 0, product.uom_id)
         )
         move._action_confirm(merge=False)
+        if not move.exists():
+            # Odoo puts the parts of a kit on the order instead of the kit.
+            raise Refused(
+                "extra", _("%s is a kit. Scan its parts.", product.display_name)
+            )
         return move
 
     @api.model
@@ -222,6 +227,18 @@ class PanBarcode(models.AbstractModel):
             return
         product = document.product_id
         lines = self._main_moves(document).move_line_ids.filtered("picked")
+        lot = document.lot_producing_ids[:1]
+        if product.tracking == "lot" and lot and lines.lot_id - lot:
+            # Another number for the same pieces: they stay where they were put.
+            lines.lot_id = lot
+            self._follow(
+                document,
+                lambda scan, at, values: (
+                    {"lot_name": lot.name} if values["product"] == product.id else None
+                ),
+            )
+            self._join(lines)
+            lines = lines.exists()
         by_lot, changed = dict(lines.grouped("lot_id")), set()
         for lot in {**by_lot, **registered}:
             own = by_lot.get(lot, lines.browse())

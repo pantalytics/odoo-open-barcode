@@ -252,6 +252,34 @@ class TestBooking(BarcodeCase):
             (package.location_id, package.quant_ids.quantity), (self.shelf_a, 2)
         )
 
+    def test_goods_that_start_somewhere_else(self):
+        """A subcontractor's goods are on a receipt, and come from the location on their move."""
+        picking = self._transfer("incoming", (self.product, 5), (self.other, 5))
+        move = picking.move_ids.filtered(lambda one: one.product_id == self.product)
+        elsewhere = self.env["stock.location"].create({"name": "Subcontracting"})
+        self._put(self.product, 5, elsewhere)
+        move.location_id = move.move_line_ids.location_id = elsewhere
+        first, second = self._scan(
+            picking,
+            {"product": self.product.id, "location": self.vendors.id},
+            {"product": self.product.id, "location": elsewhere.id},
+        )
+        bolts = {"product": self.product.id, "location": elsewhere.id}
+        typed = {**bolts, "dest": self.stock.id, "kind": "set", "qty": 4, "base": 2}
+        results = [first, second, *self._scan(picking, typed)]
+        results += self._scan(picking, {"product": self.other.id})
+        self.assertEqual(self._codes(results), ["ok"] * 4)
+        nuts = {"product": self.other.id, "location": elsewhere.id}
+        self.assertEqual(self._codes(self._scan(picking, nuts)), ["location"])
+        lines = picking.move_line_ids.filtered("picked")
+        self.assertEqual(
+            {(line.product_id, line.location_id, line.quantity) for line in lines},
+            {(self.product, elsewhere, 4), (self.other, self.vendors, 1)},
+        )
+        self.app.validate(picking._name, picking.id, {"backorder": True})
+        quant = self.env["stock.quant"]._gather(self.product, elsewhere)
+        self.assertEqual(sum(quant.mapped("quantity")), 1)
+
     def test_whole_package(self):
         package = self.env["stock.package"].create({"name": "BOX"})
         self._put(self.product, 4, package_id=package)

@@ -179,7 +179,8 @@ class PanBarcode(models.AbstractModel):
         """One record the device named, if there is one and the user may see it."""
         if not res_id:
             return self.env[model]
-        record = self.env[model].browse(int(res_id)).exists()
+        known = isinstance(res_id, int) and self.env[model].browse(res_id).exists()
+        record = known or self.env[model]
         if not record or not record.has_access("read"):
             raise Refused("gone", _("Something of this scan does not exist any more."))
         return record

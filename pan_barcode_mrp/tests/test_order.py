@@ -274,3 +274,57 @@ class TestOrder(OrderCase):
         self.assertTrue(done.get("done"), done)
         self.assertEqual(self._on_hand(self.table), 7)
         self.assertEqual(self._used(order, self.product), 28)
+
+    def test_the_office_asks_for_another_quantity(self):
+        """What is asked changes, not what was scanned: Odoo alone would take the order for made."""
+        order = self._order(qty=10)
+        first = self._scan(order, self._add(self.table, 3), self._add(self.product, 5))
+        for asked in (12, 2):
+            with self.subTest(asked=asked):
+                self.env["change.production.qty"].create(
+                    {"mo_id": order.id, "product_qty": asked}
+                ).change_prod_qty()
+                self.app.open_document(order._name, order.id)
+                self.assertEqual((order.product_qty, order.qty_producing), (asked, 3))
+                table = self._lines(order, self.table)
+                self.assertEqual(sum(table.mapped("quantity")), 3)
+                bolts = self._lines(order, self.product)
+                self.assertEqual(sum(bolts.mapped("quantity")), 5)
+                self.assertFalse(self._lines(order, self.lotted))
+        self.assertEqual(self._codes(self._undo(order, first[0])), ["ok"])
+        self.assertEqual(order.qty_producing, 0)
+
+    def test_the_quantity_of_an_order_in_the_form(self):
+        """Without scans the wizard does what it does without this app."""
+        order = self._order(qty=10)
+        order.qty_producing = 4
+        self.env["change.production.qty"].create(
+            {"mo_id": order.id, "product_qty": 12}
+        ).change_prod_qty()
+        self.assertEqual(order.qty_producing, 12)
+
+    def test_the_lot_changed_elsewhere(self):
+        """Another number for the same pieces: they stay on their shelf, and can be undone."""
+        self._bom(self.lotted, (self.product, 1))
+        order = self._order(self.lotted, 5)
+        first = self._scan(order, self._add(self.lotted, 3, lot_name="L-1"))
+        self._place(order, self.shelf_b, *first)
+        order.lot_producing_ids = self._lot(self.lotted, "L-2")
+        self.app.open_document(order._name, order.id)
+        line = self._lines(order, self.lotted)
+        self.assertEqual(
+            (line.lot_id.name, line.location_dest_id, line.quantity),
+            ("L-2", self.shelf_b, 3),
+        )
+        self.assertEqual(self._codes(self._undo(order, *first)), ["ok"])
+        self.assertFalse(self._lines(order, self.lotted))
+
+    def test_a_kit_is_not_a_component(self):
+        """Odoo puts the parts of a kit on an order, never the kit."""
+        kit = self._product("Kit")
+        self._bom(kit, (self.other, 2), type="phantom")
+        order = self._order(qty=1)
+        [result] = self._scan(order, self._add(kit, yes=["extra", "stock"]))
+        self.assertEqual(result["code"], "extra")
+        self.assertIn("is a kit", result["message"])
+        self.assertNotIn(self.other, order.move_raw_ids.product_id)
