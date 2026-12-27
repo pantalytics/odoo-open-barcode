@@ -2,7 +2,6 @@
 // License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 // Manufacturing orders with a scanner, next to the shop floor tablets and quality checks of Open Manufacturing.
 // That app is not in this repository: without it there is nothing to do here.
-const {randomUUID} = require("crypto");
 const {check, open: browser, scanned, said} = require("./lib.cjs");
 const {same} = require("./data.cjs");
 const {Making, MAKER} = require("./making.cjs");
@@ -35,10 +34,40 @@ module.exports = async ({w, shot: shoot}) => {
         const bom = await m.bom(table, [[leg, 4]], steps ? {operation_ids: [[0, 0, {name: "Turn", workcenter_id: center}]]} : {});
         return {table, leg, bom, order: await m.order(table, qty)};
     };
-    // What a tablet sends when somebody presses a button there.
-    const tablet = async (order, kind, values = {}) => {
-        const [workorder] = await a.call("mrp.workorder", "search", [[["production_id", "=", order.id]]]);
-        return (await a.call("pan.shop.floor", "run", [[{uid: randomUUID(), kind, workorder, ...values}]])).results[0];
+    // The tablet itself, tapped by a colleague.
+    const mate = await w.person("floormate", MAKER);
+    const t = await browser(mate.login);
+    await t.page.setViewportSize({width: 1024, height: 768});
+    const tap = (name, within = "") => t.page.click(`${within} button[name=${name}]:not([disabled])`);
+    const booked = async () => {
+        await t.page.waitForTimeout(50);
+        await t.page.waitForFunction(() => !document.querySelector(".o_pan_floor_waiting"));
+        await t.page.waitForTimeout(300);
+    };
+    const tablet = {
+        open: async (order) => {
+            const [workorder] = await a.call("mrp.workorder", "search", [[["production_id", "=", order.id]]]);
+            await t.page.goto("about:blank");
+            await t.go(`odoo/shop-floor?screen=order-${workorder}`);
+            await t.page.waitForSelector(".o_pan_floor_foot");
+        },
+        made: async (qty) => {
+            await tap("done");
+            for (const key of String(qty)) {
+                await t.page.click(`.o_pan_floor_sheet .o_pan_floor_keys [data-key="${key}"]`);
+            }
+            await tap("confirm", ".o_pan_floor_sheet");
+            await booked();
+        },
+        // Answers with the buttons of these names. What it refused.
+        close: async (...answers) => {
+            await tap("close");
+            for (const answer of answers) {
+                await tap(answer);
+            }
+            await booked();
+            return t.page.locator(".o_pan_floor_refused").allInnerTexts();
+        },
     };
     const point = (table) => a.create("pan.quality.point", {title: "Look", test_type: "pass_fail", picking_type_ids: [[6, 0, [m.type]]], product_ids: [[6, 0, [table.id]]]});
 
@@ -127,7 +156,8 @@ module.exports = async ({w, shot: shoot}) => {
             await scanned(page, first.leg.barcode);
         }
         await u.settle(500);
-        const told = await tablet(first.order, "done", {qty: 2, seen: 0});
+        await tablet.open(first.order);
+        await tablet.made(2);
         await page.waitForFunction(() => [...document.querySelectorAll(".o_pan_qty")].at(-1).innerText.startsWith("2"), null, {timeout: 12000});
         await validate();
         await done();
@@ -138,13 +168,47 @@ module.exports = async ({w, shot: shoot}) => {
         }
         await scanned(page, second.table.barcode);
         await u.settle(500);
-        await tablet(second.order, "done", {qty: 1, seen: 0});
-        const closed = await tablet(second.order, "close");
+        await tablet.open(second.order);
+        await tablet.made(1);
+        await shoot("mrp-tablet", t.page);
+        await t.page.setViewportSize({width: 1024, height: 768});
+        const refused = await tablet.close();
         await page.locator(".o_pan_message", {hasText: "Somebody else finished this"}).waitFor();
         const stock = [first, second].map(async ({table, leg}) => [await w.total(table), await w.total(leg)]);
-        return same([told.ok, closed.ok, ...(await Promise.all(stock))], [true, true, [2, 32], [1, 36]]);
+        return same([refused, ...(await Promise.all(stock))], [[], [2, 32], [1, 36]]);
     });
 
-    await check("floor", "no error in the browser", () => u.errors.splice(0).join(" | ") || true);
+    await check("W20b", "half on the scanner, a backorder on the tablet; the rest on the scanner: used once", async () => {
+        const {table, leg, order} = await make(["Settle", "Slat"], 5, true);
+        await open(order);
+        await scanned(page, leg.barcode);
+        await page.click(".o_pan_count");
+        await page.click('.o_pan_panel [data-key="8"]');
+        await page.click(".o_pan_panel [name=ok]");
+        await scanned(page, table.barcode);
+        await scanned(page, table.barcode);
+        await u.settle(500);
+        await tablet.open(order);
+        await tablet.made(2);
+        const refused = await tablet.close("backorder");
+        await page.locator(".o_pan_message", {hasText: "Somebody else finished this"}).waitFor();
+        const half = [await m.orders(table), await w.total(table), await w.total(leg)];
+        const [rest] = await a.call("mrp.production", "search", [[["product_id", "=", table.id], ["state", "!=", "done"]]]);
+        const next = await m.named(rest);
+        await open(next);
+        for (let i = 0; i < 12; i++) {
+            await scanned(page, leg.barcode);
+        }
+        await u.settle(500);
+        await tablet.open(next);
+        await tablet.made(3);
+        await page.waitForFunction(() => [...document.querySelectorAll(".o_pan_qty")].at(-1).innerText.startsWith("3"), null, {timeout: 12000});
+        await validate();
+        await done();
+        return same([refused, half, await m.state(next), await w.total(table), await w.total(leg)], [[], [[[2, "done"], [3, "confirmed"]], 2, 32], "done", 5, 20]);
+    });
+
+    await check("floor", "no error in the browser", () => [...u.errors.splice(0), ...t.errors.splice(0)].join(" | ") || true);
+    await t.close();
     await u.close();
 };
