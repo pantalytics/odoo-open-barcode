@@ -30,10 +30,7 @@ class PanBarcode(models.AbstractModel):
         quant = self._quant(location, piece)
         self._check_counted(piece, location, base, scan)
         now = quant.inventory_quantity if quant.inventory_quantity_set else 0
-        # What the worker had on the screen when they counted: goods that came or went since then
-        # are not in the count.
-        expected = scan.get("expected")
-        expected = quant.quantity if expected is None else self._quantity(expected)
+        expected = self._count_seen(quant, scan)
         if kind == "set":
             self._check_before(product, now, scan)
             total = base
@@ -205,9 +202,7 @@ class PanBarcode(models.AbstractModel):
                     basis = quant.inventory_quantity - quant.inventory_diff_quantity
                     self._write_count(quant, location, piece, total, basis)
                 else:
-                    quant.with_context(
-                        inventory_mode=True
-                    ).action_clear_inventory_quantity()
+                    self._uncount(quant)
                 products |= product
             earlier.booked = []
             moved[earlier.uid] = []
@@ -235,7 +230,15 @@ class PanBarcode(models.AbstractModel):
         the quant is outdated in Odoo's own terms, and that is asked before anything is applied."""
         if quant:
             quant = quant.with_context(inventory_mode=True)
+            # Odoo says who counted where it said who had to: the request has to come back when
+            # this count is taken back.
+            assigned = (
+                quant.pan_barcode_assigned_id
+                if quant.inventory_quantity_set
+                else quant.user_id
+            )
             quant.write({"inventory_quantity": qty, "user_id": self.env.uid})
+            quant.pan_barcode_assigned_id = assigned
         else:
             names = ("product_id", "lot_id", "package_id", "owner_id")
             quant = (
@@ -249,42 +252,61 @@ class PanBarcode(models.AbstractModel):
                     }
                 )
             )
+            # Odoo dates it today. Nobody requested it.
+            quant.inventory_date = location._get_next_inventory_date()
         if piece["product_id"].uom_id.compare(quant.quantity, expected):
             quant.inventory_diff_quantity = qty - expected
+
+    @api.model
+    def _uncount(self, quants):
+        """Not counted after all: who was asked to count it still is."""
+        quants = quants.with_context(inventory_mode=True)
+        assigned = [(quant, quant.pan_barcode_assigned_id) for quant in quants]
+        quants.action_clear_inventory_quantity()
+        for quant, user in assigned:
+            if user:
+                quant.user_id = user
 
     # -- applying ------------------------------------------------------------------------------
 
     @api.model
-    def apply_count(self, res_id, answers=None):
+    def apply_count(self, res_id, answers=None, requested=False):
         """Make the stock what was counted. `answers`: `rest`, "zero" or "keep", for products that
         should be there and were not counted; `moved`, "keep" or "again", for what somebody moved
-        after it was counted; `sig` as in `validate`."""
+        after it was counted; `sig` as in `validate`. `requested`: the screen shows only what was
+        requested, so only that can be missing."""
         self._check_user()
+        # An answer about a few products is not one about the whole location.
+        scope = "requested|" if requested else "all|"
+        answers = answers or {}
         try:
             location = self._document("stock.location", res_id, lock=True)
-            answers = self._answers(location, answers)
+            if answers.get("sig") not in (None, scope + self._signature(location)):
+                answers = {}
             with self.env.cr.savepoint():
-                return self._apply_stock(location, answers)
+                return self._apply_stock(location, answers, requested)
         except Refused as refused:
             return {"refused": refused.code, "message": refused.message}
         except Ask as ask:
-            return {**ask.data, "sig": self._signature(location)}
+            return {**ask.data, "sig": scope + self._signature(location)}
         except (UserError, ValidationError) as error:
             return {"refused": "error", "message": str(error)}
 
     @api.model
-    def _apply_stock(self, location, answers):
+    def _apply_stock(self, location, answers, requested):
         quants = self._quants(location, None).with_context(inventory_mode=True)
         counted = quants.filtered("inventory_quantity_set")
         if not counted:
             raise Refused("nothing", _("Nothing was counted here."))
-        rest = (quants - counted).filtered(lambda quant: quant.quantity)
+        rest = quants - counted
+        if requested:
+            rest = self._count_only(rest, self._is_requested())
         if rest and answers.get("rest") not in ("zero", "keep"):
             raise Ask("rest", names=self._names(rest))
         if outdated := counted.filtered("is_outdated"):
             if answers.get("moved") == "again":
                 self._forget(location, outdated)
-                outdated.action_clear_inventory_quantity()
+                self._uncount(outdated)
                 return {"again": outdated.product_id.ids}
             if answers.get("moved") != "keep":
                 raise Ask("moved", names=self._names(outdated))
@@ -302,7 +324,7 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def _names(self, quants):
         """Products to ask about. In a blind count the quantity that Odoo expects stays hidden."""
-        blind = self.env.company.pan_barcode_blind
+        hidden = self._count_hidden(quants)
         return [
             " ".join(
                 filter(
@@ -311,7 +333,7 @@ class PanBarcode(models.AbstractModel):
                         quant.product_id.display_name,
                         quant.lot_id.name,
                         ""
-                        if blind
+                        if quant in hidden
                         else f"({quant.quantity:g} {quant.product_id.uom_id.name})",
                     ],
                 )
@@ -343,5 +365,5 @@ class PanBarcode(models.AbstractModel):
                 ],
             }
         self._forget(location, quants)
-        quants.action_clear_inventory_quantity()
+        self._uncount(quants)
         return self._payload(location)

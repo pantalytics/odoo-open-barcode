@@ -179,8 +179,8 @@ class PanBarcode(models.AbstractModel):
 
     @api.model
     def search_lots(self, model, res_id, product_id, location_id=False, text=""):
-        """Lots of a product: those in stock at a location when it is taken there, else those that
-        can come in. A count does not say how many Odoo has."""
+        """Lots of a product: those in stock at a location when it is taken there, with how many,
+        else those that can come in. An amount that a count has to hide is hidden here too."""
         try:
             document = self._document(model, res_id)
             product = self._readable("product.product", product_id)
@@ -199,10 +199,15 @@ class PanBarcode(models.AbstractModel):
                 & Domain("quantity", ">", 0)
                 & Domain("lot_id", "any", domain & self._words(text, "name")),
                 ["lot_id"],
-                ["quantity:sum"],
+                ["quantity:sum", "id:recordset"],
                 limit=PAGE,
             )
-            found = {lot: product.uom_id.round(qty) for lot, qty in groups}
+            quants = self.env["stock.quant"].union(*(own for _l, _q, own in groups))
+            hidden = self._count_hidden(quants)
+            found = {
+                lot: False if own & hidden else product.uom_id.round(qty)
+                for lot, qty, own in groups
+            }
         elif not (kind := self._picking_type(document)) or kind.use_existing_lots:
             lots = Lot.search(domain & self._words(text, "name"), limit=PAGE)
             serials = self._serials(lots, document)

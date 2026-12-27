@@ -58,11 +58,11 @@ class PanBarcode(models.AbstractModel):
         taken = self.env["pan.barcode.scan"]._take(number, model, res_id, scan)
         if not taken:
             earlier = self.env["pan.barcode.scan"]._earlier(number)
-            return {
-                **(earlier.result or {"ok": True}),
-                "uid": number,
-                "again": True,
-            }, nothing
+            result = earlier.result or {"ok": True}
+            # Nobody heard that it was refused: the screen still shows it.
+            unheard = document and not result["ok"]
+            products = self._named_products(document, scan) if unheard else nothing
+            return {**result, "uid": number, "again": True}, products
         products = nothing
         try:
             with self.env.cr.savepoint():

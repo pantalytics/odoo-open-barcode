@@ -76,7 +76,7 @@ async function check(id, what, test) {
     }
     const ok = said === true || said === undefined;
     results.push(ok);
-    const why = ok ? "" : ` | ${JSON.stringify(said)?.slice(0, 300)}`;
+    const why = ok ? "" : ` | ${JSON.stringify(said)?.slice(0, Number(process.env.LONG || 300))}`;
     console.log(`${ok ? "PASS" : "FAIL"} ${id} ${what}${why}`);
 }
 function done() {

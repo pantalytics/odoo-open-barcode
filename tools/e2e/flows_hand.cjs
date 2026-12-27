@@ -81,7 +81,7 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         await page.waitForSelector("button[name=home]");
         return same(
             [text, await w.stockOf(x), await w.stockOf(y)],
-            [[`${x.name}: 1 / 2 Units`, `${x.name}: 2 / 2 Units`, `Undone: ${x.name}`, `${x.name}: 2 / 2 Units`, "2 scans put in Shelf B"], {"Shelf B": 2}, {[`Stock GUM-${RUN}`]: 1}]
+            [[`${x.name}: 1 / 2 Units`, `${x.name}: 2 / 2 Units`, `Undone: ${x.name}`, `${x.name}: 2 / 2 Units`, "2 scans put in Stock/Shelf B"], {"Shelf B": 2}, {[`Stock GUM-${RUN}`]: 1}]
         );
     });
 
@@ -227,7 +227,7 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         await find("Shelf C");
         const to = await heard(() => pick(w.shelves.C.id));
         await finish();
-        return same([found.includes(elsewhere), from, to, await w.stockOf(x)], [false, "Take from Shelf B", "1 scans put in Shelf C", {"Shelf A": 5, "Shelf B": 2, "Shelf C": 3}]);
+        return same([found.includes(elsewhere), from, to, await w.stockOf(x)], [false, "Take from Stock/Shelf B", "1 scans put in Stock/Shelf C", {"Shelf A": 5, "Shelf B": 2, "Shelf C": 3}]);
     });
 
     // -- packagings -----------------------------------------------------------------------------------
@@ -245,6 +245,7 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         await box(w.dozen);
         await shot("packagings");
         await box(six);
+        await page.waitForTimeout(100);
         const typed = await page.locator(".o_pan_typed strong").innerText();
         await page.locator(".o_pan_panel [name=ok]").click();
         // Added: the 1 that is there is a proposal.
@@ -252,6 +253,7 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         await find(x.name);
         await pick(x.id);
         await box(six);
+        await page.waitForTimeout(100);
         const added = await page.locator(".o_pan_typed strong").innerText();
         await page.locator(".o_pan_panel [name=ok]").click();
         await finish();
@@ -435,7 +437,7 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
             return same(seen, {
                 product: [[0], by("Products"), units(1)],
                 lot: [[0], by("Lots and serial numbers"), `${y.name} ${lots[0]}: 1 / 5 Units`],
-                source: from ? ["wrong: Scan the location first", by("Locations"), "Take from Shelf A", units(2)] : [units(2)],
+                source: from ? ["wrong: Scan the location first", by("Locations"), "Take from Stock/Shelf A", units(2)] : [units(2)],
                 dest: to ? [by("Locations"), `wrong: Scan where these go first: ${[x.name, y.name].join(", ")}`] : [],
                 extra: `wrong: ${z.name} is not on ${{batch: "this batch", mrp: "ORDER"}[kind] || "this transfer"}.`,
                 over: `wrong: ${x.name}: only 5 Units asked.`,

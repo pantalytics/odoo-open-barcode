@@ -58,6 +58,13 @@ class Warehouse {
         const id = (await this.admin.call("stock.quant", "create", [[vals]], {context: {inventory_mode: true}}))[0];
         await this.admin.call("stock.quant", "action_apply_inventory", [[id]]);
     }
+    // As Physical Inventory does it: Request a Count on what is there of these products.
+    async request(products, at, {user = false, show = false} = {}) {
+        const domain = [["product_id", "in", products.map((product) => product.id)], ["location_id", "=", at]];
+        const quants = await this.admin.call("stock.quant", "search", [domain]);
+        const id = await this.admin.create("stock.request.count", {quant_ids: [[6, 0, quants]], user_id: user, show_expected_quantity: show});
+        await this.admin.call("stock.request.count", "action_request_count", [[id]]);
+    }
     // lines: [[product, qty, uom?], ...]
     async transfer(kind, lines, vals = {}) {
         const from = {in: this.vendors, out: this.stock, int: this.stock}[kind];

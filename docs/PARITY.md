@@ -18,9 +18,9 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Commands | Validate, cancel, put in pack, print, main menu | there | X06 | |
 | Product picture, sounds, camera | On the screen | there | X07 | |
 | Without network, two people at once | Not described | there | N01 to T25: more than Enterprise describes | |
-| Counts that were requested | Number on the button, the assigned user sees what to count | missing | Open a requested count, count only that | 1 |
-| Count Entire Locations | Off: only what was requested; on: all of the location | partly | Always the whole location | 1 |
-| Expected quantity in a count | Hidden, shown when the request says so | partly | A setting of the company, not Odoo's own of the request | 1 |
+| Counts that were requested | Number on the button, the assigned user sees what to count | there | C09 C12 C13 | 1 |
+| Count Entire Locations | Off: only what was requested; on: all of the location | there | A box in the menu of the count. C10 | 1 |
+| Expected quantity in a count | Hidden, shown when the request says so | there | Odoo's own, and a setting of the company that hides it always. C11 | 1 |
 | Enter a barcode by hand | A field to type the code | there | E01, E02: on the first screen, in lists and in a document, commands too | |
 | Add Product | Choose product, quantity and location without a barcode | there | E06 to E08 | |
 | Location and lot by hand | Choose the source or destination, type the lot | there | E08, E09 | |

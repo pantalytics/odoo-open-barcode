@@ -178,6 +178,22 @@ class TestHand(BarcodeCase):
         receipt.picking_type_id.use_existing_lots = False
         self.assertEqual(self._lots(receipt, self.lotted), {})
 
+    def test_lots_do_not_tell_what_is_hidden(self):
+        """A blind count, or a requested one that hides what Odoo expects: no amount here either."""
+        first, second = self.env["stock.lot"].create(
+            [{"name": name, "product_id": self.lotted.id} for name in ("G-1", "G-2")]
+        )
+        self._put(self.lotted, 4, self.shelf_a, lot_id=first)
+        self._put(self.lotted, 2, self.shelf_a, lot_id=second)
+        delivery = self._transfer("outgoing", (self.lotted, 1))
+        quant = self.env["stock.quant"].search([("lot_id", "=", first.id)])
+        quant.write({"user_id": self.user.id, "inventory_date": "2020-01-01"})
+        self.assertEqual(self._lots(delivery, self.lotted), {"G-1": False, "G-2": 2})
+        self.env.company.pan_barcode_blind = True
+        self.assertEqual(
+            self._lots(delivery, self.lotted), {"G-1": False, "G-2": False}
+        )
+
     def test_search_serials(self):
         """A number that is in stock cannot come in again; it can be counted."""
         here, new = self.env["stock.lot"].create(

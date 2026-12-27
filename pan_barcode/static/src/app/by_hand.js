@@ -287,7 +287,7 @@ export class ByHand extends Component {
         const unit = work.unit(work.product(this.product).uom);
         // What Odoo reserved comes first.
         const reserved = work.reservedLots?.(this.product, true) || [];
-        const items = lots.map(({ id, name, qty }) => ({ id, name, detail: "", qty: qty === false ? "" : `${qty} ${unit}`, first: reserved.includes(name) }));
+        const items = lots.map(({ id, name, qty }) => ({ id, name, detail: "", qty: qty ? `${qty} ${unit}` : "", first: reserved.includes(name) }));
         return items.sort((one, two) => Number(two.first) - Number(one.first));
     }
 

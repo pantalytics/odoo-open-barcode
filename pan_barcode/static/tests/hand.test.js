@@ -189,11 +189,11 @@ describe("the lists on the device", () => {
     test("lots that are where it is taken, or all that can come in", () => {
         const stock = [quant(GLUE, A, 4, { lot: 1 }), quant(GLUE, B, 3, { lot: 1 }), quant(GLUE, B, 2, { lot: 2 })];
         const work = delivery([[GLUE, 5]], { stock });
-        const lots = (text = "") => knownLots(work, GLUE, text).map((lot) => [lot.name, lot.qty]);
-        expect(lots()).toEqual([["L1", 7], ["L2", 2]]);
+        const lots = (text = "") => knownLots(work, GLUE, text).map((lot) => lot.name);
+        expect(lots()).toEqual(["L1", "L2"]);
         scan(work, "LOC-A");
-        expect(lots()).toEqual([["L1", 4]]);
-        expect(knownLots(receipt([[GLUE, 5]]), GLUE, "2").map((lot) => [lot.name, lot.qty])).toEqual([["L2", false]]);
+        expect(lots()).toEqual(["L1"]);
+        expect(knownLots(receipt([[GLUE, 5]]), GLUE, "2").map((lot) => lot.name)).toEqual(["L2"]);
     });
 
     test("packagings in the unit of the product", () => {

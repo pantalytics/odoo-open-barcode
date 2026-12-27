@@ -65,20 +65,17 @@ export function knownLocations(work, parent, text) {
     return [...work.records.locations.values()].filter(fits).slice(0, 40);
 }
 
-/** Lots of a product that are in stock where it is taken; when nothing is taken, all that are known. */
+/** Lots of a product that are in stock where it is taken; when nothing is taken, all that are known. How many is for the server to say: that can be hidden. */
 export function knownLots(work, product, text) {
     const { records } = work;
     if (!work.takes?.(product)) {
         const lots = [...records.lots.values()].filter((lot) => lot.product === product && !records.serials[lot.id]);
         const wanted = work.settings.type.existing_lots ? lots : [];
-        return wanted.filter((lot) => has(text, lot.name)).map((lot) => ({ ...lot, qty: false }));
+        return wanted.filter((lot) => has(text, lot.name));
     }
     const quants = (records.stock.get(product) || []).filter((quant) => quant.lot && (!work.here || records.within(quant.location, work.here)));
     return [...new Set(quants.map((quant) => quant.lot))]
-        .map((id) => {
-            const qty = quants.filter((quant) => quant.lot === id).reduce((total, quant) => total + quant.qty, 0);
-            return { id, name: records.name("lots", id), qty: work.round(qty) };
-        })
+        .map((id) => ({ id, name: records.name("lots", id) }))
         .filter((lot) => has(text, lot.name));
 }
 

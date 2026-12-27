@@ -19,6 +19,9 @@ function contextOf(company) {
     return { ...context, allowed_company_ids: companies };
 }
 
+/** The name of a count: of the entire location, or of what was requested there. */
+export const countScreen = (id, requested) => `stock.location-${id}${requested ? "-requested" : ""}`;
+
 /** One call to the server, given up when no answer comes. */
 export function callServer(method, args, patience = PATIENCE, company = false) {
     const url = `/web/dataset/call_kw/pan.barcode/${method}`;
@@ -106,7 +109,7 @@ export const panBarcodeService = {
                 opening = false;
                 early = [];
             },
-            /** `screen`: "home", "type-5", "stock.picking-12" or "code-..." */
+            /** `screen`: "home", "type-5", "stock.picking-12", "stock.location-3-requested" or "code-..." */
             open(screen, options = {}) {
                 this.wait();
                 const request = { type: "ir.actions.client", tag: "pan_barcode.app", name: _t("Barcode"), params: { screen } };
