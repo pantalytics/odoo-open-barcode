@@ -238,7 +238,8 @@ describe("the box that was planned", () => {
         return work;
     };
     const CODE = "4006381333931";
-    const inBox = (work) => picked(work).map((text) => /in (\S+) (\d+)/.exec(text)?.slice(1).join(" ") || text);
+    // "Bolt Stock>Customers in BOX-21 2 Units"
+    const inBox = (work) => picked(work).map((text) => text.split(" in ").at(-1).replace(" Units", ""));
 
     test("goes in it, and the message and the row say which", () => {
         const work = batch();
