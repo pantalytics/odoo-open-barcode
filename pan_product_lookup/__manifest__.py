@@ -15,6 +15,7 @@
         "views/product_template_views.xml",
         "views/res_config_settings_views.xml",
     ],
+    "uninstall_hook": "uninstall_hook",
     "assets": {
         "web.assets_backend": ["pan_product_lookup/static/src/**/*"],
         "web.assets_unit_tests": ["pan_product_lookup/static/tests/**/*"],

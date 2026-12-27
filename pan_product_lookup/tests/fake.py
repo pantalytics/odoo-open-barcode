@@ -116,7 +116,7 @@ class Fake:
             "title": "A Book",
             "description": "Read it.",
             "images": [f"{self.base}/image/none"],
-            "stores": [{"name": "Dollar Store", "currency": "USD", "price": "9.99"}],
+            "stores": [{"name": "Pound Store", "currency": "GBP", "price": "9.99"}],
         }
         self.paid = {SHOE.lstrip("0"): shoe(self.base), BOOK: book}
         self.food = {SPREAD: spread(self.base)}

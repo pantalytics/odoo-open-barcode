@@ -36,7 +36,8 @@ export function rowsOf(answer, now) {
         note: values.net ? _t("without packaging") : "",
     });
     add("volume", _t("Volume"), values.volume, { shown: `${values.volume} ${values.volume_unit}` });
-    const price = values.price;
+    const prices = values.prices || [];
+    const price = prices.find((one) => one.currency_id && one.currency_id === now.currency) || prices[0];
     if (price) {
         let refused = "";
         if (!price.currency_id || price.currency_id !== now.currency) {

@@ -233,7 +233,7 @@ class PanProductLookup(models.AbstractModel):
             "net": found["net"],
             "volume": self._volume(found["cubic_metres"]),
             "volume_unit": Template._get_volume_uom_name_from_ir_config_parameter(),
-            "price": self._price(found["prices"]),
+            "prices": self._prices(found["prices"]),
         }
 
     @api.model
@@ -272,15 +272,16 @@ class PanProductLookup(models.AbstractModel):
         )
 
     @api.model
-    def _price(self, prices):
-        """The first price of a store in the company's currency; else the first one, to look at only.
-        It is for one piece."""
-        currency = self.env.company.currency_id
-        own = [price for price in prices if price["currency"] == currency.name]
-        if not prices:
-            return False
-        return {
-            **(own or prices)[0],
-            "currency_id": currency.id if own else False,
-            "uom_id": self.env.ref("uom.product_uom_unit").id,
-        }
+    def _prices(self, prices):
+        """The first price of a store in each currency, for one piece. The product says which one is
+        its own: without a company that is not the currency of the user's company."""
+        first = {}
+        for price in prices:
+            first.setdefault(price["currency"], price)
+        currencies = self.env["res.currency"].search([("name", "in", list(first))])
+        ids = {currency.name: currency.id for currency in currencies}
+        unit = self.env.ref("uom.product_uom_unit").id
+        return [
+            {**price, "currency_id": ids.get(name, False), "uom_id": unit}
+            for name, price in first.items()
+        ]

@@ -8,6 +8,7 @@ from PIL import Image
 
 from odoo.exceptions import ValidationError
 
+from .. import uninstall_hook
 from .common import LookupCase
 from .fake import BOOK, DRINK, KEY, SHOE, SPREAD
 
@@ -52,7 +53,7 @@ class TestLookup(LookupCase):
         self.assertIn(
             "<p>Ingredients: Sugar, palm oil, hazelnuts</p>", values["description"]
         )
-        self.assertFalse(values["price"])
+        self.assertFalse(values["prices"])
         # They ask for their name, a link and the licences.
         self.assertEqual(answer["source"]["name"], "Open Food Facts")
         self.assertTrue(answer["source"]["url"].endswith(f"/product/{SPREAD}"))
@@ -79,19 +80,26 @@ class TestLookup(LookupCase):
             Template.pan_lookup_barcode(SPREAD)["values"]["name"], "Hazelnootpasta"
         )
 
-    def test_price_in_own_currency(self):
-        price = self.look_up(SHOE)["values"]["price"]
+    def test_prices(self):
+        """One per currency, with the store it is from and what it is for."""
+        prices = self.look_up(SHOE)["values"]["prices"]
         self.assertEqual(
-            (price["amount"], price["currency"], price["store"]),
-            (39.95, "EUR", "Euro Store"),
+            [(price["amount"], price["currency"], price["store"]) for price in prices],
+            [
+                (31.38, "GBP", "Pound Store"),
+                (41.38, "USD", "Dollar Store"),
+                (39.95, "EUR", "Euro Store"),
+            ],
         )
-        self.assertEqual(price["currency_id"], self.company.currency_id.id)
-        # Only in dollars: shown, but marked as not ours.
-        price = self.look_up(BOOK)["values"]["price"]
+        self.env.ref("base.EUR").active = True
+        self.env.ref("base.GBP").active = False
+        prices = self.look_up(SHOE)["values"]["prices"]
+        self.assertEqual(prices[2]["currency_id"], self.env.ref("base.EUR").id)
         self.assertEqual(
-            (price["amount"], price["currency"], price["currency_id"]),
-            (9.99, "USD", False),
+            {price["uom_id"] for price in prices},
+            {self.env.ref("uom.product_uom_unit").id},
         )
+        self.assertFalse(prices[0]["currency_id"])
 
     def test_weight_in_pounds(self):
         self.env["ir.config_parameter"].sudo().set_param("product.weight_in_lbs", "1")
@@ -218,4 +226,9 @@ class TestLookup(LookupCase):
         Settings.create(
             {"pan_barcodelookup_key": False, "pan_open_food_facts": False}
         ).execute()
+        self.assertEqual(self.env["pan.product.lookup"]._sources(), [])
+
+    def test_uninstall(self):
+        """The key does not stay behind."""
+        uninstall_hook(self.env)
         self.assertEqual(self.env["pan.product.lookup"]._sources(), [])

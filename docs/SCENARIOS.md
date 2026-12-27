@@ -227,6 +227,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | Q11 | Employee | May not create products | No button, refused over RPC | must | browser Q11, unit |
 | Q12 | Administrator | Sets the key | Shown as dots; other users cannot read it; not in logs, errors or answers | must | browser Q12, unit |
 | Q13 | Attacker | A service sends scripts, a redirect, an image from elsewhere, a file that is no image or a huge one | Text only, not followed, not fetched, no image | must | unit |
+| | Administrator | Turns Open Food Facts off and updates; uninstalls | Stays off; the products stay, the key goes | | unit (the key), hand |
 
 ## Settings, coming from Enterprise
 
