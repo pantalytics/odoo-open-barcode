@@ -91,7 +91,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | T03 | Picker | Taps the row of one location and types a quantity | Taken from that location; the keypad says from where and to where; of a package that went whole only 0 can be typed * | must | browser T03, unit, js |
 | M11 | Picker | Scans the return slip of a delivery and its return code | A return, ready to scan | | browser M11 |
 | P21 | Picker | Drops 3 of a delivery: Scrap, the product, the place, how many, yes | Off the stock there, once; on the transfer as scrap; the reservation is made up again; the customer gets the full number from the rest * | must | browser P21 Z01, unit, js |
-| P22 | Receiver | Finds broken goods after Validate, with the Scrap code of the sheet; types more than there is | Off the stock where they went; refused with what there is; before Validate it says to validate first * | must | browser P22 Z01, unit, js |
+| P22 | Receiver | Finds broken goods after Validate, with the Scrap code of the sheet or the barcode typed by hand; types more than there is | Off the stock where they went; refused with what there is; before Validate it says to validate first * | must | browser P22 Z01, unit, js |
 | P29 | Picker | Scraps what a colleague scanned for another delivery, or what a batch has a box for | Refused; the box stays planned where Odoo reserves instead * | must | unit |
 
 ## Paper, notes and signature

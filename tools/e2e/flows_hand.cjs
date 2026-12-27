@@ -164,7 +164,7 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
         const t = await w.transfer("out", [[x, 5]]);
         await open(t);
         await add(x, 4);
-        const none = await page.locator(".o_pan_panel").innerText();
+        const none = await page.locator(".o_pan_panel[role=alertdialog]").innerText();
         await no();
         await add(x, 2);
         await finish().catch(() => {});
