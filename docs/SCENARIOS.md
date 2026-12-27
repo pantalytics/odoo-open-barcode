@@ -69,6 +69,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | P03 P04 | Picker | Scans a package with goods that were asked; scans it again | Everything in it is picked in one scan, the package stays whole; the second time refused | must | browser P03 |
 | P05 | Picker | Scans a package that is somewhere else | Refused, says where it is | must | browser P05 |
 | T05 | Picker | Scans a pallet with packages on it | Everything on it is picked, moved or refused as one; the packages stay on the pallet * | must | browser T05, unit, js |
+| T31 | Picker | Takes a box off its pallet and puts products in the other box of it, on one transfer | Validated: the one box is off, the other stays on the pallet * | must | unit |
 | T10 | Receiver | Scans products, a package and then a location | The package with the products goes there | must | browser T10, unit, js |
 | P06 | Picker | Takes 2 out of a package of 10 | 8 stay in the package | | browser P06 |
 | P08 P07 | Packer | Packing is required and something is not in a package, Validate; the type asks for a package type | Not booked, says so; the package types to choose from | | browser P08 |
@@ -91,6 +92,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | M11 | Picker | Scans the return slip of a delivery and its return code | A return, ready to scan | | browser M11 |
 | P21 | Picker | Drops 3 of a delivery: Scrap, the product, the place, how many, yes | Off the stock there, once; on the transfer as scrap; the reservation is made up again; the customer gets the full number from the rest * | must | browser P21 Z01, unit, js |
 | P22 | Receiver | Finds broken goods after Validate, with the Scrap code of the sheet; types more than there is | Off the stock where they went; refused with what there is; before Validate it says to validate first * | must | browser P22 Z01, unit, js |
+| P29 | Picker | Scraps what a colleague scanned for another delivery, or what a batch has a box for | Refused; the box stays planned where Odoo reserves instead * | must | unit |
 
 ## Paper, notes and signature
 
@@ -144,7 +146,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | C03 | Counter | Counts lots and serial numbers | Per lot; a serial number twice is refused | must | browser C03 C03b, unit |
 | C05 | Counter | Leaves out a product that should be there | Asked: 0, or not counted | must | browser C05, unit |
 | C06 T06 | Counter | Somebody took goods between counting and applying, also while the counter had no network | Told, and counted again; what left is never put back in silence | must | browser C06 T06, unit |
-| C07 | Counter | Blind count | The expected quantity is nowhere on the screen, also not in a question | must | browser C07, unit, js |
+| C07 | Counter | Blind count | The expected quantity is nowhere on the screen, also not in a question, on the first screen or on a transfer | must | browser C07, unit, js |
 | C09 | Counter | The office requested a count of two products, of a third from a colleague | The number on Inventory Count, the locations, only the two on the screen; what is scanned besides is counted; only the two are asked; then the request is over | must | browser C09, unit, js, random |
 | C10 | Counter | Turns Count Entire Location on and off, reloads, opens the location by scanning it | All of it, or what was requested; scanning the location is always all of it, except in the list of requests | must | browser C10, unit, js |
 | C11 | Counter | A request with and without Show Expected Quantity | Without it no answer of the server has the quantity, and not the screen | must | browser C11, unit, js |
@@ -173,6 +175,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | X04 | Hasty | Presses a button and scans on | The scan does not press the button again | must | browser X04 |
 | X05 | Hasty | Works with gloves on a phone of 390 pixels | Every button at least 48 pixels high, nothing off the screen | must | browser X05 |
 | X06 | Hasty | Uses the sheet: validate, cancel, next, print, put in pack; scrap, delivery slip and sign are P20, P22 and P23 | Does what the button does | must | browser X06 |
+| X19 | Hasty | Taps OK, a choice or Validate twice | The second tap on the same spot, within 0.4 seconds, does not press what came under the finger * | must | browser X19, js |
 | X07 | Hasty | Has no scanner | The camera reads the code; without https or a camera the screen says why | must | browser X07 X07b, with a film of a label as camera, not a real phone |
 | X08 C04 T13 T14 T15 T20 | Hasty | Reloads, or the browser is killed, half way; also in a count | Everything scanned is there, also a code that was still looked up; a location after it is for what was scanned before it; also without a network, with products the transfer did not have; the count is kept, not applied | must | browser X08 C04 T13 T14 T15 T20 |
 
@@ -255,6 +258,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | S04 | Warehouse manager | Comes from Enterprise with barcodes and nomenclatures | They are standard fields, and work | must | browser (all checks use the standard fields); no Enterprise backup tried |
 | S05 | Warehouse manager | Sets per operation type what has to be scanned (source, product, lot, package, destination), extra products, too many, other lots, typing, validating without a scan | On receipts, deliveries, moves, batches and manufacturing orders each one does what it says, on the screen and on the server. Values of an Enterprise backup: PARITY.md, For Migrate; no backup tried | must | browser S05-in S05-out S05-int S05-batch S05-mrp, S02 S02b P08, js, unit |
 | S06 | Administrator | Uninstalls, also while scans wait on a device | Transfers, lots and stock stay; the scans stay on the device and are booked once when the app is back | | hand: transfers, quants and lines the same before and after; two scans waited, and were booked after installing again |
+| S07 | Administrator | Updates while scans of the version before wait on a device, with Scan Source Location: Required | Booked after a reload * | must | js; the refusal without it by hand on 27-12-2026 |
 
 ## Several in one code, boxes and hidden lots
 
