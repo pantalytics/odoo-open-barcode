@@ -32,7 +32,7 @@ describe("counting", () => {
         const work = count([expected(NUT, 5)]);
         work.inPackage = 1;
         const target = work.target(NUT);
-        expect(target).toMatchObject({ qty: 0, expected: 0, place: `In ${work.records.name("packages", 1)}` });
+        expect(target).toMatchObject({ qty: 0, basis: { expected: 0 }, place: `In ${work.records.name("packages", 1)}` });
         expect(work.setQuantity(target, 3).ops[0]).toMatchObject({ package: 1, qty: 3 });
     });
 
@@ -51,6 +51,51 @@ describe("counting", () => {
         scan(work, "NUT");
         expect(buildRows(work)[0]).toMatchObject({ showAsked: false, status: "done" });
         expect(work.target(NUT).asked).toBe(0);
+    });
+});
+
+describe("what was requested", () => {
+    const requested = (product, qty, more = {}) => expected(product, qty, { requested: true, ...more });
+
+    test("only that is on the screen, and what is scanned besides", () => {
+        const work = count([requested(NUT, 5), expected(1, 8), expected(GLUE, 3, { lot_name: "L1" })]);
+        work.countWhole(false);
+        const names = () => buildRows(work).map((row) => `${row.name} ${row.done} ${row.status}`);
+        expect(names()).toEqual(["Nut 0 open"]);
+        // Nobody asked for it, but it is stock that was seen: against what Odoo has there.
+        expect(scan(work, "4006381333931").ops[0]).toMatchObject({ product: 1, expected: 8 });
+        expect(names()).toEqual(["Nut 0 open", "Bolt 1 over"]);
+        work.undo();
+        expect(names()).toEqual(["Nut 0 open"]);
+        work.countWhole(true);
+        expect(names()).toHaveLength(3);
+    });
+
+    test("the keypad is for the line that was requested", () => {
+        const work = count([expected(NUT, 2, { id: 90, package: 1 }), requested(NUT, 5, { id: 91, package: 5 })]);
+        work.countWhole(false);
+        expect(work.target(NUT)).toMatchObject({ asked: 5, piece: { package: 5 } });
+    });
+
+    test("another location is opened in the same way", () => {
+        const work = count([]);
+        expect(scan(work, "LOC-B").open).toMatchObject({ requested: false });
+        work.countWhole(false);
+        expect(scan(work, "LOC-B").open).toMatchObject({ requested: true });
+    });
+
+    test("without the expected quantity: sent back sealed, not shown, and still to count", () => {
+        const { expected: _none, ...line } = requested(NUT, 5);
+        const work = count([{ ...line, seen: "sealed" }, expected(1, 8)]);
+        expect(buildRows(work).find((row) => row.product === NUT)).toMatchObject({ showAsked: false, asked: 0, status: "open" });
+        expect(buildRows(work).find((row) => row.product === 1)).toMatchObject({ showAsked: true, asked: 8 });
+        expect(work.target(NUT).asked).toBe(0);
+        const [op] = scan(work, "NUT").ops;
+        expect([op.seen, "expected" in op]).toEqual(["sealed", false]);
+        expect(buildRows(work).find((row) => row.product === NUT).status).toBe("done");
+        work.undo();
+        expect(work.lines.some((other) => other.product === NUT)).toBe(true);
+        expect(work.setQuantity(work.target(NUT), 0).ops[0]).toMatchObject({ kind: "set", seen: "sealed" });
     });
 });
 

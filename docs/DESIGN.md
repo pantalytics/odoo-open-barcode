@@ -66,6 +66,15 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **The app chooses where pieces come from** when nobody scanned that: what was reserved, then loose goods, then a package, then an owner's. It says
   which, and it asks for an owner's goods and for more than there is, each per place, lot, package and owner. Nothing comes out of an empty package.
 - **A count remembers what Odoo had when it was scanned**, also without a network. When that changed it is counted again; keeping your own count is a choice.
+- **A requested count is one that somebody asked for**: with Request a Count, by assigning it, or with a date that is not the yearly one, and it is due and
+  of this user or of nobody. Odoo puts the yearly date on every quant, so due alone would be the whole warehouse on 31 December. A date typed by hand that
+  is the yearly one, with nobody assigned, is not seen as a request. `pan_barcode_requested` on the quant says the wizard set the date; another date ends it.
+- **Count Entire Location is a box in the menu of a count**, not a setting: off when the count was opened from a request, on when the location was scanned. It
+  is in the address, so a reload keeps it. The server is told which of the two it was: Set to 0 is only for what the question was about.
+- **The expected quantity is hidden when either says so**: Blind Count of the company hides it everywhere; otherwise it is hidden for what somebody asked to
+  count while Odoo's Show Expected Quantity is off, which is how Odoo starts. Counts nobody asked for show it, as before. Odoo keeps that box once for the whole
+  database, not per request. Hidden is hidden in the answers of the server too; the device gets it sealed, to tell the server what was there when it counted.
+- **Who had to count stays known** (`pan_barcode_assigned_id`): Odoo writes who counted over it. Undo and Start Again give the request back.
 - **What is in hand** (scans without a place, a waiting lot, codes still looked up) is kept on the device per user and document for 14 days. The answers yes
   too, and only of that user. A code is written down before it is handled. When the storage is full the screen says so.
 - **A package without a location yet takes the next one that is scanned**, for all that is in it.
@@ -87,7 +96,7 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
   the list: those come from an order.
 - **Scrap is not a scan of the document:** it asks what, where, how many and yes, cannot be undone, and is Odoo's own scrap, linked to the transfer. On an open
   document it is about goods that were not taken yet; on one that is done about where they went. A receipt is validated first. Never more than there is, where Odoo's form only warns.
-  Its moves are not lines of the document.
+  Its moves are not lines of the document. How many there are is not said of what a count hides.
 - **Print offers only what gives something on paper.** The Print command of the sheet keeps printing Picking Operations at once.
 - **The first who scans is the responsible** of a transfer or batch without one. Opening is only looking.
 - **A signature is never replaced** from the scanner.

@@ -103,13 +103,13 @@ export class Scraps extends Lines {
         const places = this.scrapPlaces(item, from);
         const name = [product.name, item.lotName].filter(Boolean).join(" ");
         if (!places.length) {
-            return wrong(this.tooMany({ name, place: "", unit: this.unit(product.uom) }, 0));
+            return wrong(_t("%s: there is nothing to scrap.", name));
         }
         if (places.length === 1) {
             return this.scrapTarget(item, places[0]);
         }
         const choices = places.slice(0, PLACES).map((piece) => ({
-            label: `${this.placeOf(piece)}: ${this.scrapRoom(piece)} ${this.unit(product.uom)}`,
+            label: this.isHidden(piece) ? this.placeOf(piece) : `${this.placeOf(piece)}: ${this.scrapRoom(piece)} ${this.unit(product.uom)}`,
             answer: () => this.scrapTarget(item, piece),
         }));
         return { ok: false, message: _t("Where is %s?", name), choices };
@@ -150,8 +150,16 @@ export class Scraps extends Lines {
         return Math.max(this.round(there - (this.document.open ? taken : 0)), 0);
     }
 
-    tooMany({ name, unit, place }, qty) {
-        return _t("%(name)s: only %(qty)s %(unit)s to scrap. %(place)s", { name, qty, unit, place }).trim();
+    /** A count does not tell how many there are: then this does not either. */
+    isHidden(piece) {
+        return this.quantsAt(piece).some((quant) => quant.hidden);
+    }
+
+    tooMany({ name, unit, place, piece }, qty) {
+        if (this.isHidden(piece)) {
+            return _t("%(name)s: not that many to scrap. %(place)s", { name, place });
+        }
+        return _t("%(name)s: only %(qty)s %(unit)s to scrap. %(place)s", { name, qty, unit, place });
     }
 
     scrapTarget(item, piece) {
@@ -174,7 +182,7 @@ export class Scraps extends Lines {
         }
         const room = this.scrapRoom(piece);
         if (product.storable && qty > room) {
-            return wrong(this.tooMany({ name, unit, place }, room));
+            return wrong(this.tooMany({ name, unit, place, piece }, room));
         }
         const text = `${name}: ${qty} ${unit}`;
         const answer = () => {

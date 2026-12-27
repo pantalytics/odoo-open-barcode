@@ -631,6 +631,16 @@ describe("scrap", () => {
         expect(work.here).toBe(null);
     });
 
+    test("what a count hides is not told", () => {
+        const hidden = stock.map((one) => ({ ...one, hidden: true }));
+        const work = delivery([[BOLT, 4]], { stock: hidden });
+        work.startScrap();
+        const { choices } = scan(work, BOLT_CODE);
+        expect(choices.map((choice) => choice.label)).toEqual(["A", "B"]);
+        const { keypad } = choices[0].answer();
+        expect(work.setQuantity(keypad, 6).message).toBe("Bolt: not that many to scrap. From A");
+    });
+
     test("after Validate: where the goods went, and only with them here", () => {
         const done = { open: false, state: "done" };
         const work = move([[BOLT, 2]], { ...done, dest: B, stock: [quant(BOLT, B, 2)] });

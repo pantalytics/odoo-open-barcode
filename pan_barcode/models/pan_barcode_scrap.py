@@ -104,7 +104,23 @@ class PanBarcode(models.AbstractModel):
                 "serial",
                 _("%s is a serial number: it is one piece.", piece["lot_id"].name),
             )
-        self._check_stock(document, piece, qty, [])
+        try:
+            self._check_stock(document, piece, qty, [])
+        except Refused as refused:
+            if refused.code != "stock":
+                raise
+            # Without the amount: a count can hide it.
+            place = piece["package_id"] or piece["location_id"]
+            raise Refused(
+                "stock",
+                _(
+                    "%(name)s: not that many to scrap. %(place)s",
+                    name=" ".join(
+                        filter(None, [product.display_name, piece["lot_id"].name])
+                    ),
+                    place=place.display_name,
+                ),
+            ) from None
         moves = self._open_moves(document).filtered(
             lambda move: move.product_id == product
         )

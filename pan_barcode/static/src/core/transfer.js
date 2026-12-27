@@ -257,12 +257,17 @@ export class Transfer extends Scraps {
 
     /** How many Odoo has of exactly this: the place, the lot, the package, the owner. And what was scanned of it here. */
     stockAt(piece) {
-        const names = ["location", "package", "owner"];
-        const tracked = this.isTracked(this.product(piece.product));
-        const lot = (name) => !tracked || (name || "") === (piece.lot_name || "");
-        const quants = (this.records.stock.get(piece.product) || []).filter((quant) => same(quant, piece, names) && lot(this.records.name("lots", quant.lot)));
-        const taken = this.linesOf(piece.product).filter((line) => line.picked && same(line, piece, names) && lot(line.lot_name));
-        return { there: this.round(sum(quants, "qty")), taken: this.round(sum(taken, "base")) };
+        const taken = this.linesOf(piece.product).filter((line) => line.picked && this.isAt(piece, line, line.lot_name));
+        return { there: this.round(sum(this.quantsAt(piece), "qty")), taken: this.round(sum(taken, "base")) };
+    }
+
+    quantsAt(piece) {
+        return (this.records.stock.get(piece.product) || []).filter((quant) => this.isAt(piece, quant, this.records.name("lots", quant.lot)));
+    }
+
+    isAt(piece, other, lotName) {
+        const lot = !this.isTracked(this.product(piece.product)) || (lotName || "") === (piece.lot_name || "");
+        return lot && same(other, piece, ["location", "package", "owner"]);
     }
 
     // -- what is refused or asked ---------------------------------------------------------------

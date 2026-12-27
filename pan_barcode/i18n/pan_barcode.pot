@@ -55,6 +55,13 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_scrap.py:0 code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "%(name)s: not that many to scrap. %(place)s"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/scrap.js:0
 msgid "%(name)s: only %(qty)s %(unit)s to scrap. %(place)s"
 msgstr ""
@@ -281,6 +288,12 @@ msgid "%s: no quantity in this barcode."
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/core/scrap.js:0
+msgid "%s: there is nothing to scrap."
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "A quantity cannot be negative."
@@ -412,6 +425,22 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+msgid "Count Entire Location"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_quant__pan_barcode_requested
+msgid "Count Requested"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,field_description:pan_barcode.field_stock_quant__pan_barcode_assigned_id
+msgid "Count Was Assigned To"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/count.js:0
 msgid "Count in %s"
 msgstr ""
@@ -462,7 +491,7 @@ msgid "Destination Scanned"
 msgstr ""
 
 #. module: pan_barcode
-#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__display_name model:ir.model.fields,field_description:pan_barcode.field_res_company__display_name model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__display_name
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__display_name model:ir.model.fields,field_description:pan_barcode.field_res_company__display_name model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_quant__display_name model:ir.model.fields,field_description:pan_barcode.field_stock_request_count__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -522,7 +551,7 @@ msgid "How many to scrap?"
 msgstr ""
 
 #. module: pan_barcode
-#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__id model:ir.model.fields,field_description:pan_barcode.field_res_company__id model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__id model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__id
+#: model:ir.model.fields,field_description:pan_barcode.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode.field_pan_barcode_scan__id model:ir.model.fields,field_description:pan_barcode.field_res_company__id model:ir.model.fields,field_description:pan_barcode.field_res_config_settings__id model:ir.model.fields,field_description:pan_barcode.field_stock_move_line__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking__id model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__id model:ir.model.fields,field_description:pan_barcode.field_stock_quant__id model:ir.model.fields,field_description:pan_barcode.field_stock_request_count__id
 msgid "ID"
 msgstr ""
 
@@ -995,8 +1024,19 @@ msgid "Quantities cannot be typed on this operation type."
 msgstr ""
 
 #. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_stock_quant
+msgid "Quants"
+msgstr ""
+
+#. module: pan_barcode
 #: model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_extra__refuse model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_lot__refuse model:ir.model.fields.selection,name:pan_barcode.selection__stock_picking_type__pan_barcode_over__refuse
 msgid "Refuse"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "Requested Counts"
 msgstr ""
 
 #. module: pan_barcode
@@ -1043,6 +1083,12 @@ msgstr ""
 #. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_source
 msgid "Scan Source Location"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.js:0
+msgid "Scan a location"
 msgstr ""
 
 #. module: pan_barcode
@@ -1143,6 +1189,11 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/scrap.js:0
 msgid "Scrapped: %s"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_quant__pan_barcode_requested
+msgid "Set by Request a Count, for its date. Another date, as applying gives, ends it."
 msgstr ""
 
 #. module: pan_barcode
@@ -1251,6 +1302,11 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/app/work_screen.js:0
 msgid "Start counting"
+msgstr ""
+
+#. module: pan_barcode
+#: model:ir.model,name:pan_barcode.model_stock_request_count
+msgid "Stock Request an Inventory Count"
 msgstr ""
 
 #. module: pan_barcode
@@ -1471,7 +1527,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-python
-#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
+#: code:addons/pan_barcode/models/pan_barcode_count.py:0 code:addons/pan_barcode/models/pan_barcode_request.py:0 code:addons/pan_barcode/models/pan_barcode_save.py:0
 msgid "Unknown scan."
 msgstr ""
 
@@ -1537,6 +1593,11 @@ msgid "Which package?"
 msgstr ""
 
 #. module: pan_barcode
+#: model:ir.model.fields,help:pan_barcode.field_stock_quant__pan_barcode_assigned_id
+msgid "Who had to count this, while Assigned To is who counted it."
+msgstr ""
+
+#. module: pan_barcode
 #: model:ir.model.fields,help:pan_barcode.field_stock_picking_type__pan_barcode_all
 msgid "With nothing scanned, take all quantities as asked, after a question."
 msgstr ""
@@ -1593,6 +1654,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_count.py:0
 msgid "this product"
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
+#: code:addons/pan_barcode/static/src/app/home.xml:0
+msgid "to count"
 msgstr ""
 
 #. module: pan_barcode

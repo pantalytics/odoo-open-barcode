@@ -50,7 +50,7 @@ module.exports = async ({w}) => {
     const ownerId = await a.create("res.partner", {name: owner});
 
     const person = async (name) => {
-        const {login} = await w.person(`${name}${process.env.SEED || 7}`, groups, more);
+        const {login, id} = await w.person(`${name}${process.env.SEED || 7}`, groups, more);
         const u = await browser(login, {phone: true});
         await u.context.addInitScript((prefix) => {
             window.pushed = [];
@@ -78,7 +78,7 @@ module.exports = async ({w}) => {
                 return set.call(this, key, value);
             };
         }, OPS);
-        return {name, u, page: u.page};
+        return {name, id, u, page: u.page};
     };
     const people = [await person("ann"), await person("bob")];
     let shelves = w.shelves;
@@ -143,6 +143,29 @@ module.exports = async ({w}) => {
         await a.call("stock.quant", "action_apply_inventory", [made]);
     }
 
+    // The office asks for a few of the products on the shelf, of ann, of bob or of anybody. All lots of a product.
+    async function request(floor, products) {
+        const [ann, bob] = people;
+        const some = products.filter(() => random() < 0.6);
+        for (const p of some) {
+            const whom = pick([ann, bob, null]);
+            await w.request([p], shelves.A.id, {user: whom ? whom.id : false, show: random() < 0.5});
+            floor.request(p, whom);
+        }
+        return true;
+    }
+
+    // The first screen: how many products of this shelf ann still has to count.
+    async function toCount(who) {
+        const home_ = await who.page.evaluate(async () => {
+            const params = {model: "pan.barcode", method: "home", args: [], kwargs: {}};
+            const headers = {"content-type": "application/json"};
+            const response = await fetch("/web/dataset/call_kw/pan.barcode/home", {method: "POST", headers, body: JSON.stringify({jsonrpc: "2.0", params})});
+            return (await response.json()).result;
+        });
+        return home_.requests.find(({id}) => id === shelves.A.id)?.count || 0;
+    }
+
     async function makeDocument(mode, products, floor) {
         const wanted = (p) => (p.kind === "dozen" ? [p, int(1, 2), w.dozen] : [p, p.kind === "serial" ? int(1, 4) : int(1, 14)]);
         if (mode === "int") {
@@ -172,7 +195,8 @@ module.exports = async ({w}) => {
             return {ids: [], order, path: order.path};
         }
         if (mode === "count") {
-            return {ids: [], path: `odoo/barcode?screen=stock.location-${shelves.A.id}`};
+            const asked = random() < 0.6 && (await request(floor, products));
+            return {ids: [], path: `odoo/barcode?screen=stock.location-${shelves.A.id}${asked ? "-requested" : ""}`};
         }
         const transfer = await w.transfer(mode, products.map(wanted));
         return {ids: [transfer.id], path: transfer.path};
@@ -485,6 +509,15 @@ module.exports = async ({w}) => {
         if (dice < 0.96) {
             return floor.undo(who, await go(floor, who, "OBTUNDO"));
         }
+        if (floor.requested && random() < 0.3) {
+            // The menu, and the box in it.
+            await who.page.click("button[name=menu]");
+            await who.page.click("input[name=whole]");
+            const worker = floor.workers.get(who);
+            worker.whole = !worker.whole;
+            await who.page.waitForTimeout(100);
+            return floor.note(`${who.name} counts ${worker.whole ? "the entire location" : "what was requested"}`);
+        }
         const leaves = random() < 0.5 && !(await panel(who).count());
         if (leaves) {
             await raw(who.page, "OBTHOME");
@@ -492,7 +525,10 @@ module.exports = async ({w}) => {
             await raw(who.page, floor.code);
             await who.page.locator(".o_pan_footer, button[name=count]").first().waitFor();
             const open = who.page.locator("button[name=count]"); // a location: count it, or see what is there
-            (await open.count()) && (await open.click());
+            if (await open.count()) {
+                await open.click();
+                floor.workers.get(who).whole = true;
+            }
         } else {
             await who.page.reload();
         }
@@ -537,6 +573,14 @@ module.exports = async ({w}) => {
             await who.page.waitForTimeout(250);
         }
         return got;
+    }
+
+    // Counting what was requested: those products and what was counted besides, nothing else.
+    async function lists(floor, who, moved) {
+        const shown = await who.page.locator(".o_pan_row").evaluateAll((rows) => rows.map((row) => Number(row.dataset.product)));
+        const wanted = floor.toSee(who);
+        // The last one can have been sold.
+        return moved ? shown.every((id) => wanted.includes(id)) : same(shown.sort(), wanted.sort());
     }
 
     async function validate(floor, mode, state) {
@@ -642,6 +686,9 @@ module.exports = async ({w}) => {
             wrong.push(...floor.wrong);
             for (const worker of who) {
                 expect(`${worker.name}'s screen`, await shows(floor, worker));
+                if (floor.requested) {
+                    expect(`${worker.name}'s rows`, await lists(floor, worker, moved >= 0));
+                }
             }
             if (first) {
                 expect("first company", same(await w.booked(first.t), {[first.p.id]: first.qty}));
@@ -663,8 +710,11 @@ module.exports = async ({w}) => {
             if (doc.order && !wrong.length) {
                 expect("the backorder", await restIs(floor, products, doc.order));
             }
+            if (floor.requested && moved < 0) {
+                expect("still requested", same(await toCount(ann), floor.left(ann, state.zeroed)));
+            }
             for (const p of products) {
-                expect(`stock of ${p.name}`, same(await stockOf(floor, p, mode), floor.expected(p, state.zeroed)));
+                expect(`stock of ${p.name}`, same(await stockOf(floor, p, mode), floor.expected(p, state.zeroed, ann)));
             }
             for (const [name, qty] of Object.entries(floor.perTransfer())) {
                 const lines = await a.call("stock.move.line", "search_read", [[["picking_id.name", "=", name], ["state", "=", "done"], ["move_id.scrap_id", "=", false]], ["quantity_product_uom"]]);

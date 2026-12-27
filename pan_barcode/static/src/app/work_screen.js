@@ -9,7 +9,7 @@ import "../core/count";
 import { buildRows } from "../core/rows";
 import { Transfer } from "../core/transfer";
 import { works } from "../core/work";
-import { callServer } from "./barcode_service";
+import { callServer, countScreen } from "./barcode_service";
 import { Camera } from "./camera";
 import { Notes } from "./notes";
 import { Numpad } from "./numpad";
@@ -27,7 +27,7 @@ const isLost = (error) => error instanceof ConnectionLostError || error instance
 export class WorkScreen extends WorkActions {
     static template = "pan_barcode.WorkScreen";
     static components = { Camera, Message, Notes, Numpad, QueueStatus, Row, TransferCard };
-    static props = { model: String, id: Number };
+    static props = { model: String, id: Number, requested: { type: Boolean, optional: true }, rename: { type: Function, optional: true } };
 
     setup() {
         this.barcode = useService("pan_barcode");
@@ -109,6 +109,9 @@ export class WorkScreen extends WorkActions {
             return;
         }
         this._work = new (works.get(model, Transfer))(payload);
+        if (this.counting) {
+            this.work.countWhole(!this.props.requested);
+        }
         this.parser = new BarcodeParser({ nomenclature: payload.settings.nomenclature });
         this.work.open(payload, queue.of(model, id).map((entry) => entry.op));
         this.restoreScreen();
@@ -402,7 +405,8 @@ export class WorkScreen extends WorkActions {
         this.saveScreen();
         this.endScrap();
         if (result.open) {
-            this.barcode.open(`${result.open.model}-${result.open.id}`, { stackPosition: "replaceCurrentAction" });
+            const { id, requested } = result.open;
+            this.barcode.open(countScreen(id, requested), { stackPosition: "replaceCurrentAction" });
         }
         this.draw();
     }
@@ -599,7 +603,7 @@ export class WorkScreen extends WorkActions {
                 return;
             }
             const { model, id } = this.props;
-            const call = this.counting ? ["apply_count", [id, answers]] : ["validate", [model, id, answers]];
+            const call = this.counting ? ["apply_count", [id, answers, !this.work.whole]] : ["validate", [model, id, answers]];
             answer = await callServer(...call, LONG);
         } catch (error) {
             const text = isLost(error) ? _t("No answer. Press again: it is never done twice.") : error.data?.message || error.message;
@@ -703,6 +707,14 @@ export class WorkScreen extends WorkActions {
     async cancel() {
         this.state.question = null;
         await this.call("cancel", [this.props.model, this.props.id], () => this.back());
+    }
+
+    /** The entire location, or only what was requested. A reload keeps it: it is in the address. */
+    toggleWhole() {
+        this.state.menu = false;
+        this.work.countWhole(!this.work.whole);
+        this.props.rename?.(countScreen(this.props.id, !this.work.whole));
+        this.draw();
     }
 
     async clearCount(sure = false) {

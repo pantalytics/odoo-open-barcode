@@ -224,3 +224,21 @@ class TestScrap(BarcodeCase):
             ["closed"],
         )
         self.assertEqual(self._there(self.product, self.stock), 5)
+
+    def test_what_a_count_hides(self):
+        """A blind count hides what Odoo has: the screen of a scrap is told that it is hidden, and a
+        refusal does not say it."""
+        self._put(self.product, 41739, self.shelf_a)
+        picking = self._transfer("outgoing", (self.product, 1))
+        for blind in (False, True):
+            self.env.company.pan_barcode_blind = blind
+            with self.subTest(blind=blind):
+                payload = self.app.open_document(picking._name, picking.id)
+                self.assertEqual(
+                    [quant.get("hidden", False) for quant in payload["stock"]], [blind]
+                )
+                [refused] = self._scrap(
+                    picking, self.product, 50000, location=self.shelf_a.id
+                )
+                self.assertEqual(refused["code"], "stock")
+                self.assertNotIn("41739", refused["message"])

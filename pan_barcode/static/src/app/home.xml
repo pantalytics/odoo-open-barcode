@@ -30,8 +30,11 @@
                             <span class="o_pan_number fs-1 fw-bold" t-att-class="type.ready ? 'text-primary' : 'text-muted'" t-out="type.ready"/>
                         </span>
                     </button>
-                    <button t-if="!state.data.locations and state.data.stock_location" type="button" class="o_pan_card btn btn-light border text-start" name="count" t-on-click="() => this.count(state.data.stock_location)">
-                        <strong class="fs-4">Inventory Count</strong>
+                    <button t-if="toCount or (!state.data.locations and state.data.stock_location)" type="button" class="o_pan_card btn btn-light border text-start" name="counts" t-on-click="openCounts">
+                        <span class="d-flex justify-content-between align-items-center gap-2">
+                            <strong class="fs-4">Inventory Count</strong>
+                            <span t-if="toCount" class="o_pan_number fs-1 fw-bold text-primary" t-out="toCount"/>
+                        </span>
                     </button>
                 </div>
                 <t t-if="state.data.locations and state.data.counting.length">
@@ -53,6 +56,15 @@
         <button t-if="state.found.count" type="button" class="btn btn-primary btn-lg w-100 mb-3" name="count" t-on-click="() => this.count(state.found.count)">Count this Location</button>
         <LotInfo t-foreach="state.found.lots || []" t-as="lot" t-key="lot.id" lot="lot" onPrint.bind="printLabel" onSaved.bind="lookAgain"/>
         <button t-if="state.found.label" type="button" class="btn btn-light border btn-lg w-100 mb-3" name="print_package" t-on-click="() => this.printLabel('stock.package', state.found.label)"><i class="fa fa-print me-2"/>Label</button>
+        <t t-if="state.found.requests">
+            <h2 class="fs-5">Requested Counts</h2>
+            <div class="o_pan_cards">
+                <button t-foreach="state.found.requests" t-as="location" t-key="location.id" type="button" class="o_pan_card btn btn-light border text-start" t-att-data-location="location.id" t-on-click="() => this.count(location.id, true)">
+                    <strong class="fs-5 d-block text-truncate" t-out="location.name"/>
+                    <span class="text-muted"><t t-out="location.count"/> to count</span>
+                </button>
+            </div>
+        </t>
         <t t-if="state.found.stock">
             <h2 class="fs-5">In Stock</h2>
             <div t-if="!state.found.stock.length" class="text-muted mb-3">Nothing in stock</div>
@@ -66,7 +78,7 @@
                         <span t-if="quant.owner"><i class="fa fa-user me-1"/><t t-out="quant.owner"/></span>
                     </span>
                 </span>
-                <span class="text-end flex-shrink-0">
+                <span t-if="quant.qty !== false" class="text-end flex-shrink-0">
                     <strong class="fs-4"><t t-out="quant.qty"/> <t t-out="quant.uom"/></strong>
                     <span class="d-block text-muted"><t t-out="quant.free"/> available</span>
                 </span>
