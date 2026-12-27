@@ -242,7 +242,10 @@ module.exports = async ({w}) => {
         } else if (!by) {
             await raw(who.page, code);
         }
-        by && floor.note(`${who.name} by hand: ${by}`);
+        if (by) {
+            Floor.byHand++;
+            floor.note(`${who.name} by hand: ${by}`);
+        }
         let text = await answer(who);
         while (await panel(who).count()) {
             const buttons = panel(who).locator(".btn-lg");
@@ -329,6 +332,7 @@ module.exports = async ({w}) => {
         if (!(await choose(who, "add", p.name, `.o_pan_item[data-id="${p.id}"]`))) {
             return floor.note(`${who.name}: ${p.name} is not in the list`);
         }
+        Floor.byHand++;
         let qty = 1;
         if (p.kind !== "serial") {
             const sheet = who.page.locator(".o_pan_panel[role=dialog]");
@@ -847,7 +851,7 @@ module.exports = async ({w}) => {
         for (let n = 0; n < total; n++) {
             bad += await sequence(n);
             if (n % 25 === 24 || process.env.VERBOSE) {
-                console.log(`     ${n + 1} documents, ${Floor.scans} scans, ${Floor.refused} refused later, ${bad} wrong`);
+                console.log(`     ${n + 1} documents, ${Floor.scans} scans, ${Floor.byHand} by hand, ${Floor.refused} refused later, ${bad} wrong`);
             }
         }
         for (const {u} of people) {

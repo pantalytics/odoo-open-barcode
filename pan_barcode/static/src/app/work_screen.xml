@@ -78,7 +78,7 @@
                     <span class="d-block" t-out="now.unit"/>
                 </button>
             </section>
-            <div t-if="now and now.waiting and byHand.lot" class="px-3 py-2 border-bottom d-grid">
+            <div t-if="byHand.lot" class="px-3 py-2 border-bottom d-grid">
                 <button type="button" class="btn btn-light border btn-lg" name="lot" t-on-click="() => this.openHand('lot')"><i class="fa fa-list me-2"/>Choose a Lot or Serial Number</button>
             </div>
 
@@ -90,7 +90,7 @@
                 <div t-if="!rows.length" class="text-muted text-center p-4">Nothing here yet</div>
             </main>
 
-            <div t-if="byHand.product or byHand.location" class="o_pan_hand d-flex gap-2 px-2 pt-2 border-top">
+            <div t-if="byHand.product or byHand.location" class="o_pan_hand d-flex gap-2 p-2 border-top">
                 <button t-if="byHand.product" type="button" class="btn btn-light border flex-grow-1" name="add" t-att-disabled="state.busy" t-on-click="() => this.openHand('product')"><i class="fa fa-plus me-2"/>Add Product</button>
                 <button t-if="byHand.location" type="button" class="btn btn-light border flex-grow-1" name="location" t-att-disabled="state.busy" t-on-click="() => this.openHand('location')"><i class="fa fa-map-marker me-2"/>Location</button>
             </div>

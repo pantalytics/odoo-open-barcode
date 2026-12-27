@@ -76,6 +76,8 @@ export class TextField extends Component {
     handOver({ code, before }) {
         browser.clearTimeout(this.timer);
         this.value = this.input.el.value = before;
+        // The next scan can come before this field is gone: half of it would end up here.
+        this.input.el.blur();
         this.props.onInput(before);
         this.props.onScan(barcodeService.cleanBarcode(code));
     }

@@ -400,21 +400,25 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
                 await p.waitForFunction((count) => document.querySelector(".o_pan_message")?.dataset.count !== count, before);
                 return said(p);
             };
+            // In a batch the transfer comes first.
+            const counted = (text) => text.split(" · ").find((part) => part.includes(": ")) || text;
+            const order = kind === "mrp" && (await a.call("mrp.production", "read", [[Number(/(\d+)$/.exec(path)[1])], ["name"]]))[0].name;
             const seen = {};
             const from = kind !== "in";
             const to = kind === "in" || kind === "int";
 
-            await openIt({pan_barcode_product: "required"});
-            seen.product = [await there("add"), await typed(x.barcode), (await scanned(p, x.barcode)).split(" · ")[0]];
+            await openIt({pan_barcode_source: "required"});
+            // First: with something counted, a location is where that goes.
+            seen.source = [counted(await scanned(p, x.barcode))];
+            if (from) {
+                seen.source.push(await typed(w.shelves.A.barcode), await scanned(p, w.shelves.A.barcode), counted(await scanned(p, x.barcode)));
+            }
+            await openIt({pan_barcode_source: "optional", pan_barcode_product: "required"});
+            seen.product = [await there("add"), await typed(x.barcode), counted(await scanned(p, x.barcode))];
             await openIt({pan_barcode_product: "optional", pan_barcode_tracking: "required"});
             await typed(y.barcode);
-            seen.lot = [await there("lot"), await typed(lots[0]), (await scanned(p, lots[0])).split(" · ")[0]];
-            await openIt({pan_barcode_tracking: "optional", pan_barcode_source: "required"});
-            seen.source = [(await scanned(p, x.barcode)).split(" · ")[0]];
-            if (from) {
-                seen.source.push(await typed(w.shelves.A.barcode), await scanned(p, w.shelves.A.barcode), (await scanned(p, x.barcode)).split(" · ")[0]);
-            }
-            await openIt({pan_barcode_source: "optional", pan_barcode_destination: "required"});
+            seen.lot = [await there("lot"), await typed(lots[0]), counted(await scanned(p, lots[0]))];
+            await openIt({pan_barcode_tracking: "optional", pan_barcode_destination: "required"});
             seen.dest = to ? [await typed(w.shelves.B.barcode), await scanned(p, "OBTVALI")] : [];
             await openIt({pan_barcode_destination: "optional", pan_barcode_extra: "refuse", pan_barcode_over: "refuse", pan_barcode_typing: false});
             seen.extra = await scanned(p, z.barcode);
@@ -435,11 +439,11 @@ module.exports = async ({w, u, shot, press, finish, yes, no, open}) => {
             const by = (what) => `wrong: ${what} cannot be entered by hand here.`;
             const units = (qty) => `${x.name}: ${qty} / 5 Units`;
             return same(seen, {
-                product: [[0], by("Products"), units(1)],
+                product: [[0], by("Products"), units(2)],
                 lot: [[0], by("Lots and serial numbers"), `${y.name} ${lots[0]}: 1 / 5 Units`],
-                source: from ? ["wrong: Scan the location first", by("Locations"), "Take from Stock/Shelf A", units(2)] : [units(2)],
+                source: from ? ["wrong: Scan the location first", by("Locations"), "Take from Stock/Shelf A", units(1)] : [units(1)],
                 dest: to ? [by("Locations"), `wrong: Scan where these go first: ${[x.name, y.name].join(", ")}`] : [],
-                extra: `wrong: ${z.name} is not on ${{batch: "this batch", mrp: "ORDER"}[kind] || "this transfer"}.`,
+                extra: `wrong: ${z.name} is not on ${{batch: "this batch", mrp: order}[kind] || "this transfer"}.`,
                 over: `wrong: ${x.name}: only 5 Units asked.`,
                 typing: 0,
                 ...(from && {other: `wrong: ${lots[1]} is not the lot that was reserved: ${lots[0]}`}),
