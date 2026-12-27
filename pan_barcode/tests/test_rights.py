@@ -29,6 +29,11 @@ class TestRights(BarcodeCase):
             "cancel": document,
             "print_document": document,
             "make_return": (picking.id,),
+            "search_products": (*document, "bolt"),
+            "product_records": (*document, self.product.id),
+            "search_locations": (*document, "dest", ""),
+            "search_lots": (*document, self.lotted.id),
+            "create_product": (*document, {"name": "New", "barcode": "NEW-1"}),
             "apply_count": (self.stock.id, {"rest": "zero"}),
             "clear_count": (self.stock.id,),
         }

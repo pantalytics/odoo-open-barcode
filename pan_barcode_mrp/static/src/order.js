@@ -123,15 +123,15 @@ export class Order extends Transfer {
     // -- packages ---------------------------------------------------------------------------------
 
     /** With finished goods in it already it is their box. */
-    askWhich(pack, contents) {
-        return contents.some((quant) => this.isMade(quant.product)) ? this.pack({ pack }) : super.askWhich(pack, contents);
+    askWhich(pack, contents, byHand) {
+        return contents.some((quant) => this.isMade(quant.product)) ? this.pack({ pack }) : super.askWhich(pack, contents, byHand);
     }
 
-    takePackage(pack, contents) {
+    takePackage(pack, contents, byHand) {
         if (contents.some((quant) => this.isMade(quant.product))) {
             return wrong(_t("%s is not a component.", pack.name));
         }
-        return super.takePackage(pack, contents);
+        return super.takePackage(pack, contents, byHand);
     }
 
     // -- scrap ------------------------------------------------------------------------------------
@@ -198,7 +198,8 @@ export class Order extends Transfer {
         this.current = item.product;
         this.touch();
         const message = _t("How many to scrap?");
-        return product.tracking === "serial" ? this.scrap(target, 1) : ok(message, { hold: true, keypad: target });
+        const typing = this.settings.type.typing && product.tracking !== "serial";
+        return !typing ? this.scrap(target, item.base) : ok(message, { hold: true, keypad: target });
     }
 
     setQuantity(target, qty) {
@@ -216,9 +217,10 @@ export class Order extends Transfer {
             return wrong(_t("%(name)s: only %(qty)s %(unit)s to scrap. %(place)s", { name, qty: Math.max(this.round(there - taken), 0), unit, place }));
         }
         const text = `${name}: ${qty} ${unit}`;
+        const hand = this.handOf(qty === item.base ? item.hand : [...item.hand, "quantity"], piece);
         const answer = () => {
             const { owner, location, package: pack } = piece;
-            const ops = this.commit([{ kind: "scrap", product: item.product, lot_name: item.lotName, qty, uom: product.uom, location, package: pack, owner }]);
+            const ops = this.commit([{ kind: "scrap", product: item.product, lot_name: item.lotName, qty, uom: product.uom, location, package: pack, owner, here: this.here, hand }]);
             return ok(_t("Scrapped: %s", text), { ops, product: item.product });
         };
         return { ok: false, message: _t("Scrap %s?", text), ask: [text], choices: [{ label: _t("Scrap"), answer }] };

@@ -16,6 +16,20 @@ class StockPickingType(models.Model):
         required=True,
         help="Required: a product only counts after its location was scanned.",
     )
+    pan_barcode_product = fields.Selection(
+        SCAN,
+        "Scan Product",
+        default="optional",
+        required=True,
+        help="Required: a product cannot be chosen from a list or typed.",
+    )
+    pan_barcode_tracking = fields.Selection(
+        SCAN,
+        "Scan Lot/Serial Number",
+        default="optional",
+        required=True,
+        help="Required: a lot or serial number cannot be chosen from a list or typed.",
+    )
     pan_barcode_destination = fields.Selection(
         SCAN,
         "Scan Destination Location",
@@ -55,6 +69,8 @@ class StockPickingType(models.Model):
             name.removeprefix("pan_barcode_"): self[name]
             for name in (
                 "pan_barcode_source",
+                "pan_barcode_product",
+                "pan_barcode_tracking",
                 "pan_barcode_destination",
                 "pan_barcode_pack",
                 "pan_barcode_extra",

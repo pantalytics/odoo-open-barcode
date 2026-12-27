@@ -207,9 +207,18 @@ module.exports = async ({w}) => {
     }
 
     // Scan and answer what is asked. What the screen says in the end, and the numbers of the scans that it made.
-    async function go(floor, who, code) {
+    // Now and then the label is damaged: then the code is typed, or `choose` takes it from a list.
+    async function go(floor, who, code, choose) {
         await who.page.evaluate(() => window.told.splice(0));
-        await raw(who.page, code);
+        const by = random() < 0.12 ? "typed" : choose && random() < 0.4 && (await choose()) ? "chosen" : "";
+        if (by === "typed") {
+            await who.page.click("button[name=type]");
+            await who.page.locator(".o_pan_field").fill(code);
+            await who.page.locator(".o_pan_panel [name=ok]").click();
+        } else if (!by) {
+            await raw(who.page, code);
+        }
+        by && floor.note(`${who.name} by hand: ${by}`);
         let text = await answer(who);
         while (await panel(who).count()) {
             const buttons = panel(who).locator(".btn-lg");
@@ -266,6 +275,68 @@ module.exports = async ({w}) => {
         return `${who.name}: scans still wait`;
     }
 
+    // Search in a list that opens with this button, and take the one it is about. Not in it: closed again.
+    async function choose(who, button, text, item, fresh = false) {
+        const {page} = who;
+        const opens = page.locator(`button[name=${button}]`);
+        if (!(await opens.count())) {
+            return false;
+        }
+        await opens.click();
+        await page.locator(".o_pan_panel .o_pan_field").fill(text);
+        await page.waitForSelector(`.o_pan_found[data-shown="${text}"]`);
+        const found = page.locator(item);
+        const other = page.locator(".o_pan_panel [name=new]");
+        const isThere = (await found.count()) > 0;
+        if (isThere || (fresh && (await other.count()))) {
+            await (isThere ? found.first() : other).click();
+            return true;
+        }
+        await page.locator(".o_pan_panel [aria-label=Close]").click();
+        return false;
+    }
+    const lotOf = (who, name) => () => choose(who, "lot", name, `.o_pan_item:has(strong:text-is("${name}"))`, true);
+    // From or to, as a worker chooses it: the first of the two that the screen proposes.
+    const locationOf = (who, at) => () => choose(who, "location", shelves[at].barcode, `.o_pan_item[data-id="${shelves[at].id}"]`);
+
+    // A product without a label: its name, how many, some of them by the box.
+    async function add(floor, who, p) {
+        await who.page.evaluate(() => window.told.splice(0));
+        if (!(await choose(who, "add", p.name, `.o_pan_item[data-id="${p.id}"]`))) {
+            return floor.note(`${who.name}: ${p.name} is not in the list`);
+        }
+        let qty = 1;
+        if (p.kind !== "serial") {
+            const sheet = who.page.locator(".o_pan_panel[role=dialog]");
+            await sheet.locator(".o_pan_typed").waitFor();
+            if (p.box && random() < 0.6) {
+                const boxes = int(1, 2);
+                for (let i = 0; i < boxes; i++) {
+                    await sheet.locator(`[data-pack="${w.dozen}"]`).click();
+                }
+                qty = boxes * 12;
+            } else {
+                qty = int(1, 6);
+                await sheet.locator(`[data-key="${qty}"]`).click();
+            }
+            await sheet.locator("[name=ok]").click();
+        }
+        let text = await answer(who);
+        while (await panel(who).count()) {
+            text = await press(who, panel(who).locator(random() < 0.6 ? ".btn-lg >> nth=0" : "[name=no]"));
+        }
+        let result = await done(floor, who, `adds ${qty} of ${p.name}`, text);
+        if (/^Now scan/.test(result.text)) {
+            const lot = pick(p.lots);
+            result = await go(floor, who, lot, lotOf(who, lot));
+            if (!result.good || /^Now scan/.test(result.text)) {
+                floor.nothing(result);
+                return floor.nothing(await go(floor, who, "OBTUNDO"));
+            }
+        }
+        floor.item(who, p, qty, result);
+    }
+
     async function type(floor, who) {
         const rows = who.page.locator(".o_pan_row");
         if (!(await rows.count())) {
@@ -286,7 +357,12 @@ module.exports = async ({w}) => {
         }
         const fill = sheet.locator("[name=fill]");
         let qty = cell.p.kind === "serial" ? int(0, 1) : int(0, 14);
-        if ((await fill.count()) && random() < 0.4) {
+        const box = sheet.locator(`[data-pack="${w.dozen}"]`);
+        if (cell.p.box && random() < 0.3) {
+            // On top of what is there.
+            qty = shown + 12;
+            await box.click();
+        } else if ((await fill.count()) && random() < 0.4) {
             qty = Number((await fill.innerText()).replace(/\D+/, ""));
             await fill.click();
         } else {
@@ -440,11 +516,15 @@ module.exports = async ({w}) => {
         if (mode === "mrp" && !p.made && p.kind !== "serial" && dice > 0.5 && dice < 0.55) {
             return scrap(floor, who, p);
         }
+        if (dice < 0.1) {
+            return add(floor, who, p);
+        }
         if (dice < 0.55) {
             const boxed = p.box && random() < 0.25;
             let result = await go(floor, who, boxed ? p.box : p.barcode);
             if (/^Now scan/.test(result.text)) {
-                result = await go(floor, who, pick(p.lots));
+                const lot = pick(p.lots);
+                result = await go(floor, who, lot, lotOf(who, lot));
                 if (!result.good || /^Now scan/.test(result.text)) {
                     floor.nothing(result);
                     return floor.nothing(await go(floor, who, "OBTUNDO"));
@@ -458,7 +538,7 @@ module.exports = async ({w}) => {
                 return floor.counting(who, await go(floor, who, pick([...inside, shelves.A.barcode])));
             }
             const at = pick(["A", "B", "C"]);
-            return floor.location(who, `Shelf ${at}`, await go(floor, who, shelves[at].barcode));
+            return floor.location(who, `Shelf ${at}`, await go(floor, who, shelves[at].barcode, locationOf(who, at)));
         }
         if (dice < 0.77) {
             const known = [...floor.packs.keys()];

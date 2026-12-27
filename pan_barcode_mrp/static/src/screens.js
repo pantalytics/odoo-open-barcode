@@ -42,7 +42,13 @@ patch(WorkScreen.prototype, {
             if (!product || !(await this.booked())) {
                 return;
             }
-            await this.call("next_lot", [this.props.model, this.props.id, product], ({ name }) => this.show(this.work.scan({ product, lotName: name })));
+            await this.call("next_lot", [this.props.model, this.props.id, product], ({ name }) => {
+                // The number is Odoo's own; the product can be one that somebody tapped.
+                const { tapped, waiting } = this.work;
+                const hand = tapped === product ? ["product"] : [];
+                // A product that waits for its lot has its quantity already.
+                this.show(this.work.scan(waiting?.product === product ? { lotName: name } : { product, lotName: name, hand }));
+            });
         });
     },
 });

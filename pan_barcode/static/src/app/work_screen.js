@@ -6,10 +6,12 @@ import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/r
 import { useService } from "@web/core/utils/hooks";
 import { COMMANDS, lookUp } from "../core/meaning";
 import "../core/count";
+import { packsOf, refusedByHand, sidesOf } from "../core/hand";
 import { buildRows } from "../core/rows";
 import { Transfer } from "../core/transfer";
 import { works } from "../core/work";
 import { callServer } from "./barcode_service";
+import { ByHand } from "./by_hand";
 import { Camera } from "./camera";
 import { Numpad } from "./numpad";
 import { Message, QueueStatus, TransferCard } from "./parts";
@@ -24,7 +26,7 @@ const isLost = (error) => error instanceof ConnectionLostError || error instance
 /** One document: a transfer, a batch or a location that is counted. */
 export class WorkScreen extends Component {
     static template = "pan_barcode.WorkScreen";
-    static components = { Camera, Message, Numpad, QueueStatus, Row, TransferCard };
+    static components = { ByHand, Camera, Message, Numpad, QueueStatus, Row, TransferCard };
     static props = { model: String, id: Number };
 
     setup() {
@@ -36,6 +38,7 @@ export class WorkScreen extends Component {
             message: { type: "", text: _t("Scan a product"), count: 0 },
             question: null,
             keypad: null,
+            hand: null, // what is entered by hand now: {kind}
             menu: false,
             camera: false,
             busy: "",
@@ -123,7 +126,8 @@ export class WorkScreen extends Component {
         const left = this.barcode.memory.read("codes", model, id) || [];
         this.barcode.memory.forget("codes", model, id);
         if (this.work.document.open) {
-            left.filter((code) => !COMMANDS[code]).forEach((code) => this.onScan(code));
+            const known = left.map((scan) => (typeof scan === "string" ? { code: scan } : scan));
+            known.filter(({ code }) => !COMMANDS[code]).forEach(({ code, typed }) => this.onScan(code, typed));
         }
     }
 
@@ -254,15 +258,16 @@ export class WorkScreen extends Component {
     /**
      * On the device before anything else: handling it can take a question to the server. Somebody who leaves in
      * the meantime scanned it all the same; when it needs an answer, it waits for who opens this document next.
+     * `typed`: by somebody, not by a scanner.
      */
-    onScan(code) {
-        const scan = { code };
+    onScan(code, typed = false) {
+        const scan = { code, typed };
         this.codes.push(scan);
         this.saveCodes();
         return this.enqueue(async () => {
             let left = false;
             try {
-                left = (await this.handle(code)) === LEFT;
+                left = (await this.handle(code, typed)) === LEFT;
             } finally {
                 this.codes = this.codes.filter((other) => other !== scan);
                 if (left) {
@@ -275,7 +280,7 @@ export class WorkScreen extends Component {
 
     saveCodes() {
         const { model, id } = this.props;
-        const codes = [...this.left, ...this.codes].map((scan) => scan.code);
+        const codes = [...this.left, ...this.codes].map((scan) => (scan.typed ? scan : scan.code));
         if (codes.length) {
             this.barcode.memory.write("codes", model, id, codes);
         } else {
@@ -288,7 +293,7 @@ export class WorkScreen extends Component {
         return this.enqueue(() => this.closed || this.command(name));
     }
 
-    async handle(code) {
+    async handle(code, typed) {
         const { state } = this;
         if (!state.ready) {
             return this.say("wrong", state.failed || _t("One moment"));
@@ -297,6 +302,7 @@ export class WorkScreen extends Component {
             return this.scanAfter(code);
         }
         const scan = await lookUp(code, this.work.records, this.parser, this.work.waiting?.product, (codes) => this.find(codes));
+        Object.assign(scan, { typed });
         if (this.closed) {
             return this.handleClosed(scan);
         }
@@ -315,7 +321,11 @@ export class WorkScreen extends Component {
         if (state.keypad) {
             return this.say("wrong", _t("Not counted. Finish the quantity first."));
         }
+        if (state.hand?.kind === "create") {
+            return this.say("wrong", _t("Not counted. Finish the product first."));
+        }
         state.menu = false;
+        state.hand = null;
         if (scan.command) {
             return this.command(scan.command);
         }
@@ -326,7 +336,11 @@ export class WorkScreen extends Component {
                 return this.say("wrong", _t("Not connected, and %s is not on this document. Scan it again later.", code));
             }
         }
-        return this.show(this.work.scan(scan));
+        const result = this.work.scan(scan);
+        this.show(result);
+        if (result.unknown && this.canCreate(scan)) {
+            this.state.message.create = { code, typed };
+        }
     }
 
     /** Nobody sees this screen any more: a scan that is fine is booked, a button is too late. */
@@ -492,11 +506,7 @@ export class WorkScreen extends Component {
         if (!this.work.document.open || this.state.busy || this.state.question) {
             return;
         }
-        if (this.work.current !== product) {
-            this.work.current = product;
-            this.work.lotName = "";
-            this.work.waiting = null;
-        }
+        this.work.choose(product);
         this.draw();
         if (keypad) {
             this.openKeypad(product, place);
@@ -511,9 +521,13 @@ export class WorkScreen extends Component {
         }
         const target = this.work.target(id, place);
         if (this.work.isTracked(product) && !target.lotName) {
-            this.work.waiting = { product: id, qty: 1, uom: product.uom, tapped: true };
+            this.work.waiting = { product: id, qty: 1, uom: product.uom, tapped: true, hand: target.hand };
             this.draw();
             return this.say("", _t("Scan the lot or serial number of %s", product.name));
+        }
+        const refusal = refusedByHand(target.hand || [], settings.type);
+        if (refusal) {
+            return this.say("wrong", refusal);
         }
         this.state.keypad = { ...target, name: [product.name, target.lotName].filter(Boolean).join(" ") };
     }
@@ -521,7 +535,64 @@ export class WorkScreen extends Component {
     typed(qty) {
         const target = toRaw(this.state.keypad);
         this.state.keypad = null;
+        if (target.adds) {
+            return qty ? this.enter({ product: target.product, qty, hand: ["product", "quantity"] }) : undefined;
+        }
         this.show(this.work.setQuantity(target, qty));
+    }
+
+    /** What can be entered by hand on this document now. */
+    get byHand() {
+        const { work } = this;
+        const can = (name) => work.document.open && !refusedByHand([name], work.settings.type);
+        return { product: can("product"), lot: can("lot") && Boolean(work.waiting), location: work.document.open && sidesOf(work).length > 0 };
+    }
+
+    openHand(kind, more = {}) {
+        const { state } = this;
+        if (!state.busy && !state.question && !state.choose && !state.keypad) {
+            state.menu = false;
+            state.hand = { kind, ...more };
+        }
+    }
+
+    /** Something that was chosen, as if it was scanned. */
+    enter(scan) {
+        this.state.hand = null;
+        return this.enqueue(() => {
+            const { question, choose, keypad, busy, finished } = this.state;
+            if (this.closed || finished) {
+                return;
+            }
+            // A scan just before it can have asked something.
+            if (question || choose || keypad || busy) {
+                return this.say("wrong", busy ? _t("Not counted. One moment.") : _t("Not counted. Answer the question first."));
+            }
+            this.show(this.work.scan(scan));
+        });
+    }
+
+    /** A product from the list: how many, and then it counts as a scan of it. */
+    addProduct(id) {
+        const { work } = this;
+        const product = work.product(id);
+        const isSerial = product.tracking === "serial" && work.isTracked(product);
+        if (isSerial || work.scraps || work.settings.type.typing === false) {
+            return this.enter({ product: id, hand: ["product"] });
+        }
+        this.state.hand = null;
+        this.state.keypad = { adds: true, product: id, name: product.name, place: this.place, unit: work.unit(product.uom), qty: 1, asked: 0 };
+    }
+
+    get packs() {
+        return packsOf(this.work, this.state.keypad.product);
+    }
+
+    /** An unknown code that can be a new product: a plain one, not a label with a lot or a weight in it. */
+    canCreate(scan) {
+        const { creates, type } = this.work.settings;
+        const isPlain = scan.code && scan.unknown?.length === 1 && !scan.hint && !scan.message && !scan.missing;
+        return Boolean(creates && isPlain && !(scan.typed && refusedByHand(["product"], type)));
     }
 
     choosePackage(type) {

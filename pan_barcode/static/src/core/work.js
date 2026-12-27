@@ -1,5 +1,6 @@
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
+import { enteredByHand, refusedByHand } from "./hand";
 import { Records } from "./records";
 
 /** The class that scans a kind of document, by its model. */
@@ -41,7 +42,8 @@ export class Work {
         this.allowed = new Set(); // questions answered with yes: asked once
         this.current = null; // the product that was scanned last
         this.lotName = ""; // its lot
-        this.waiting = null; // {product, qty, uom}: scanned, its lot is not yet
+        this.waiting = null; // {product, qty, uom, hand}: scanned, its lot is not yet
+        this.tapped = null; // a product that somebody chose on the screen and did not scan
         this.dropped = null; // a product of which the lot never came
         this.undoable = []; // [{uids, product, lotName}]
         this.refused = []; // numbers of refused scans that were taken off here
@@ -123,8 +125,8 @@ export class Work {
 
     /** What survives a reload, a crash of the browser included. What was booked comes from the server. */
     remember() {
-        const { current, lotName, waiting } = this;
-        return { current, lotName, waiting, undoable: this.undoable.slice(-50), refused: this.refused.slice(-200), allowed: [...this.allowed] };
+        const { current, lotName, waiting, tapped } = this;
+        return { current, lotName, waiting, tapped, undoable: this.undoable.slice(-50), refused: this.refused.slice(-200), allowed: [...this.allowed] };
     }
 
     /**
@@ -202,6 +204,21 @@ export class Work {
     /** The questions that apply and that somebody said yes to: only those go to the server as answered. */
     answered(reasons) {
         return [...new Set(reasons.filter((reason) => this.allowed.has(reason.key)).map((reason) => reason.kind))];
+    }
+
+    /** Somebody tapped a product: the lot in hand is of another one. */
+    choose(product) {
+        if (this.current !== product) {
+            Object.assign(this, { current: product, lotName: "", waiting: null, tapped: product });
+        }
+    }
+
+    /** What was not scanned of a product that is not named in this scan. */
+    handBefore(scan, product) {
+        if (this.waiting?.product === product) {
+            return this.waiting.hand || [];
+        }
+        return this.tapped === product || (scan.typed && this.current !== product) ? ["product"] : [];
     }
 
     /** Another product was scanned while this one waited for its lot: it is not counted, and somebody has to know. */
@@ -293,7 +310,7 @@ export class Work {
     }
 
     /**
-     * Complete a scan of a product or a lot: {product, uom, qty, base, lotName}, a refusal, or {hold: true} when
+     * Complete a scan of a product or a lot: {product, uom, qty, base, lotName, hand}, a refusal, or {hold: true} when
      * the lot still has to be scanned.
      */
     complete(scan) {
@@ -335,6 +352,15 @@ export class Work {
         if (waiting?.product === id && !scan.product && scan.qty === undefined) {
             ({ qty, uom } = waiting);
         }
+        const isKnown = this.records.lotsNamed(lotName).some((lot) => lot.product === id);
+        const hand = enteredByHand(scan, this.isTracked(product) && lotName, this.handBefore(scan, id), isKnown);
+        const refusal = refusedByHand(hand, this.settings.type);
+        if (refusal) {
+            return wrong(refusal);
+        }
+        if (scan.product) {
+            this.tapped = null;
+        }
         if (!this.isTracked(product)) {
             lotName = "";
         } else if (!lotName) {
@@ -346,14 +372,13 @@ export class Work {
                 this.drop(id);
                 this.current = id;
                 this.lotName = "";
-                this.waiting = { product: id, qty, uom };
+                this.waiting = { product: id, qty, uom, hand };
                 this.touch();
                 const text = isSerial ? _t("Now scan the serial number") : _t("Now scan the lot number");
                 return ok(text, { hold: true, product: id });
             }
         } else {
-            const exists = this.records.lotsNamed(lotName).some((lot) => lot.product === id);
-            if (!exists && !this.createsLots(id)) {
+            if (!isKnown && !this.createsLots(id)) {
                 return wrong(_t("%(lot)s is not a lot of %(product)s.", { lot: lotName, product: product.name }));
             }
         }
@@ -364,6 +389,6 @@ export class Work {
         if (!(base > 0)) {
             return wrong(_t("%s: no quantity in this barcode.", product.name));
         }
-        return { product: id, uom, qty, base, lotName };
+        return { product: id, uom, qty, base, lotName, hand };
     }
 }

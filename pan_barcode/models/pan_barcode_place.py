@@ -367,6 +367,7 @@ class PanBarcode(models.AbstractModel):
                     "owner": quant.owner_id.id,
                     "picking": scan.get("picking"),
                     "yes": scan.get("yes"),
+                    "here": scan.get("here"),
                 },
             )[1]
         if not whole:

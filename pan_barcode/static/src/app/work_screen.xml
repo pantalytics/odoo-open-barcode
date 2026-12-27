@@ -13,6 +13,7 @@
             </div>
             <t t-if="state.ready and !state.finished">
                 <span t-if="!counting and progress.all" class="o_pan_progress fs-4 fw-bold flex-shrink-0"><t t-out="progress.done"/>/<t t-out="progress.all"/></span>
+                <button t-if="work.document.open" type="button" class="btn btn-light" name="type" t-on-click="() => this.openHand('code')" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
                 <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
                 <button type="button" class="btn btn-light" name="menu" t-on-click="() => state.menu = !state.menu" aria-label="Menu"><i class="fa fa-ellipsis-v"/></button>
             </t>
@@ -54,6 +55,9 @@
         <t t-else="">
             <Camera t-if="state.camera" onScan.bind="onScan" onError="(text) => { state.camera = false; this.say('wrong', text); }" close="() => state.camera = false"/>
             <Message message="state.message" waiting="state.waiting"/>
+            <div t-if="state.message.create" class="px-3 py-2 border-bottom d-grid">
+                <button type="button" class="btn btn-primary btn-lg" name="create" t-on-click="() => this.openHand('create', state.message.create)"><i class="fa fa-plus me-2"/>Create Product</button>
+            </div>
 
             <div t-if="place" class="o_pan_place px-3 py-1 fw-bold border-bottom"><i class="fa fa-map-marker me-2"/><t t-out="place"/></div>
 
@@ -71,6 +75,9 @@
                     <span class="d-block" t-out="now.unit"/>
                 </button>
             </section>
+            <div t-if="now and now.waiting and byHand.lot" class="px-3 py-2 border-bottom d-grid">
+                <button type="button" class="btn btn-light border btn-lg" name="lot" t-on-click="() => this.openHand('lot')"><i class="fa fa-list me-2"/>Choose a Lot or Serial Number</button>
+            </div>
 
             <main class="o_pan_scroll flex-grow-1 overflow-auto">
                 <t t-foreach="rows" t-as="row" t-key="row.key">
@@ -80,6 +87,10 @@
                 <div t-if="!rows.length" class="text-muted text-center p-4">Nothing here yet</div>
             </main>
 
+            <div t-if="byHand.product or byHand.location" class="o_pan_hand d-flex gap-2 px-2 pt-2 border-top">
+                <button t-if="byHand.product" type="button" class="btn btn-light border flex-grow-1" name="add" t-att-disabled="state.busy" t-on-click="() => this.openHand('product')"><i class="fa fa-plus me-2"/>Add Product</button>
+                <button t-if="byHand.location" type="button" class="btn btn-light border flex-grow-1" name="location" t-att-disabled="state.busy" t-on-click="() => this.openHand('location')"><i class="fa fa-map-marker me-2"/>Location</button>
+            </div>
             <footer t-if="work.document.open" class="o_pan_footer d-flex gap-2 p-2 border-top">
                 <button t-if="!counting and work.settings.packages" type="button" class="btn btn-light border btn-lg flex-grow-1" name="pack" t-att-disabled="state.busy" t-on-click="() => this.press('pack')">Put in Pack</button>
                 <button type="button" class="btn btn-primary btn-lg flex-grow-1" name="validate" t-att-disabled="state.busy" t-on-click="() => this.press('validate')">
@@ -114,7 +125,8 @@
             </div>
         </div>
 
-        <Numpad t-if="state.keypad" name="state.keypad.name" place="state.keypad.place" unit="state.keypad.unit" qty="state.keypad.qty" asked="state.keypad.asked" onDone.bind="typed" close="() => state.keypad = null"/>
+        <Numpad t-if="state.keypad" name="state.keypad.name" place="state.keypad.place" unit="state.keypad.unit" qty="state.keypad.qty" asked="state.keypad.asked" packs="packs" adds="state.keypad.adds" onDone.bind="typed" close="() => state.keypad = null"/>
+        <ByHand t-if="state.hand" t-key="state.hand.kind" hand="state.hand" work="work" message="state.message" onScan.bind="onScan" onEnter.bind="enter" onProduct.bind="addProduct" close="() => state.hand = null"/>
     </t>
 
     <t t-name="pan_barcode.Row">
@@ -161,6 +173,9 @@
                     <button type="button" class="btn btn-light border btn-lg o_pan_key" t-on-click="() => this.step(-1)" aria-label="Less">−</button>
                     <div class="o_pan_typed flex-grow-1 text-center"><strong class="fs-1" t-out="state.text or '0'"/> <span t-out="props.unit"/></div>
                     <button type="button" class="btn btn-light border btn-lg o_pan_key" t-on-click="() => this.step(1)" aria-label="More">+</button>
+                </div>
+                <div t-if="props.packs and props.packs.length" class="o_pan_packs d-flex flex-wrap gap-2 mb-2">
+                    <button t-foreach="props.packs" t-as="pack" t-key="pack.id" type="button" class="btn btn-light border flex-grow-1" t-att-data-pack="pack.id" t-on-click="() => this.addPack(pack.qty)">+ <t t-out="pack.name"/></button>
                 </div>
                 <div class="o_pan_keys">
                     <button t-foreach="keys" t-as="key" t-key="key" type="button" class="btn btn-light border btn-lg o_pan_key" t-att-data-key="key" t-on-click="() => this.press(key)" t-out="key"/>

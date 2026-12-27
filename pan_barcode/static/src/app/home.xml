@@ -6,11 +6,13 @@
             <button t-else="" type="button" class="btn btn-light" t-on-click="exit" aria-label="Close"><i class="fa fa-times"/></button>
             <h1 class="fs-3 m-0 flex-grow-1 text-truncate">Barcode</h1>
             <button type="button" class="btn btn-light" t-on-click="toggleSound" t-att-aria-label="soundLabel"><i class="fa" t-att-class="state.muted ? 'fa-volume-off' : 'fa-volume-up'"/></button>
+            <button type="button" class="btn btn-light" name="type" t-on-click="() => state.typing = true" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
             <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
         </header>
         <QueueStatus/>
         <Camera t-if="state.camera" onScan.bind="onScan" onError="(text) => { state.camera = false; this.say('wrong', text); }" close="() => state.camera = false"/>
         <Message message="state.message"/>
+        <EnterCode t-if="state.typing" onScan.bind="onCode" onCode.bind="onCode" close="() => state.typing = false"/>
         <main class="o_pan_scroll flex-grow-1 overflow-auto p-2 p-md-3">
             <t t-if="state.found">
                 <t t-call="pan_barcode.Found"/>
@@ -83,12 +85,14 @@
         <header class="o_pan_header d-flex align-items-center gap-2 p-2 border-bottom">
             <button type="button" class="btn btn-light" t-on-click="back" aria-label="Back"><i class="fa fa-arrow-left"/></button>
             <h1 class="fs-3 m-0 flex-grow-1 text-truncate" t-out="state.name"/>
+            <button type="button" class="btn btn-light" name="type" t-on-click="() => state.typing = true" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
             <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
             <button type="button" class="btn btn-primary" name="new" t-att-disabled="state.busy" t-on-click="create">New</button>
         </header>
         <QueueStatus/>
         <Camera t-if="state.camera" onScan.bind="onScan" onError="(text) => { state.camera = false; this.say('wrong', text); }" close="() => state.camera = false"/>
         <Message message="state.message"/>
+        <EnterCode t-if="state.typing" onScan.bind="onCode" onCode.bind="onCode" close="() => state.typing = false"/>
         <main class="o_pan_scroll flex-grow-1 overflow-auto p-2 p-md-3">
             <t t-if="state.found" t-call="pan_barcode.Found"/>
             <t t-else="">

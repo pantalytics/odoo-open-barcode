@@ -123,8 +123,35 @@
         font-size: 1.6rem;
     }
 
+    // Entering something by hand: at the top, a phone puts its keyboard over the rest.
+    .o_pan_panel_top {
+        align-items: flex-start;
+
+        .o_pan_sheet {
+            border-radius: 0 0 12px 12px;
+        }
+    }
+
+    .o_pan_finder {
+        max-height: 92vh;
+    }
+
+    .o_pan_field,
+    .o_pan_tick {
+        min-height: 60px;
+    }
+
+    .o_pan_tick .form-check-input {
+        width: 28px;
+        height: 28px;
+    }
+
+    .o_pan_item {
+        min-height: 60px;
+    }
+
     @media (min-width: 768px) {
-        .o_pan_panel {
+        .o_pan_panel:not(.o_pan_panel_top) {
             align-items: center;
         }
 

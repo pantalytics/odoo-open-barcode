@@ -1,4 +1,5 @@
 import { _t } from "@web/core/l10n/translation";
+import { refusedByHand } from "./hand";
 import { Lines, only, SAME, same, sum } from "./lines";
 import { ok, works, wrong } from "./work";
 
@@ -8,6 +9,7 @@ export class Transfer extends Lines {
         super(payload);
         this.here = null; // the location scanned to take from
         this.there = null; // the location scanned to put in, before the products
+        this.byHand = { source: false, dest: false }; // whether those were chosen or typed
         this.recent = []; // [{uid, placed, packed}]: scans not put in a location or package yet
     }
 
@@ -32,8 +34,8 @@ export class Transfer extends Lines {
     }
 
     remember() {
-        const { here, there, recent } = this;
-        return { ...super.remember(), here, there, recent: recent.slice(-2000) };
+        const { here, there, byHand, recent } = this;
+        return { ...super.remember(), here, there, byHand, recent: recent.slice(-2000) };
     }
 
     forget(op) {
@@ -68,13 +70,13 @@ export class Transfer extends Lines {
             return this.item(scan);
         }
         if (scan.dest) {
-            return this.scanDestination(scan.dest);
+            return this.scanDestination(scan.dest, scan.typed || scan.chosen);
         }
         if (scan.location) {
-            return this.scanLocation(scan.location);
+            return scan.chosen ? this.takeFrom(scan.location, true) : this.scanLocation(scan.location, scan.typed);
         }
         if (scan.package || scan.packageName) {
-            return this.scanPackage(scan.package, scan.packageName);
+            return this.scanPackage(scan.package, scan.packageName, scan.typed);
         }
         const last = this.newLot(scan);
         if (last?.message) {
@@ -84,10 +86,10 @@ export class Transfer extends Lines {
             if (!this.createsLots(last.id)) {
                 return wrong(_t("%(lot)s is not a lot of %(product)s.", { lot: scan.code, product: last.name }));
             }
-            return this.item({ lotName: scan.code });
+            return this.item({ lotName: scan.code, typed: scan.typed });
         }
         if (scan.hint === "package" && scan.code) {
-            return this.scanPackage(false, scan.code);
+            return this.scanPackage(false, scan.code, scan.typed);
         }
         return wrong(scan.message || _t("Unknown barcode: %s", scan.code), { unknown: true });
     }
@@ -125,6 +127,11 @@ export class Transfer extends Lines {
         if (scan.dest && this.canPut(product.id)) {
             Object.assign(piece, { dest: scan.dest, placed: true });
         }
+        const hand = this.handOf(item.hand, piece, scan.dest && scan.typed);
+        const byHand = refusedByHand(hand, this.settings.type);
+        if (byHand) {
+            return wrong(byHand);
+        }
         const reasons = this.reasons(item, piece, product);
         const question = this.ask(reasons, () => this.item(scan));
         if (question) {
@@ -133,7 +140,7 @@ export class Transfer extends Lines {
         const yes = this.answered(reasons);
         const ops = parts.map((part) => {
             const dest = piece.placed ? piece.dest : this.destOf(item, part.picking);
-            return { kind: "add", ...piece, ...part, dest, yes, expiry: scan.expiry };
+            return { kind: "add", ...piece, ...part, dest, yes, expiry: scan.expiry, here: this.here, hand };
         });
         this.commit(ops);
         this.scanned(ops, item.product, item.lotName, { placed: piece.placed });
@@ -188,8 +195,18 @@ export class Transfer extends Lines {
         return wrong(_t("%(name)s is in %(location)s.", { name: item.lotName, location: where }));
     }
 
-    needsPlace(product) {
-        return (product ? this.takes(product) : this.takesFromStock) && this.settings.locations && this.settings.type.source === "required" && !this.here;
+    /** `location`: where it is taken, when that is not the location that was scanned. */
+    needsPlace(product, location) {
+        const takes = product ? this.takes(product) : this.takesFromStock;
+        const isScanned = this.here && (!location || this.records.within(location, this.here));
+        return takes && this.settings.locations && this.settings.type.source === "required" && !isScanned;
+    }
+
+    /** What was not scanned of a piece, with the locations it comes from and goes to. */
+    handOf(hand, piece, destByHand) {
+        const source = this.byHand.source && this.here && this.takes(piece.product);
+        const dest = destByHand || (this.byHand.dest && this.there && piece.placed && piece.dest === this.there);
+        return [...hand, source && "source", dest && "dest"].filter(Boolean);
     }
 
     // -- which pieces ---------------------------------------------------------------------------
@@ -389,25 +406,39 @@ export class Transfer extends Lines {
 
     // -- locations -----------------------------------------------------------------------------
 
-    scanLocation(id) {
+    scanLocation(id, byHand = false) {
         const location = this.records.locations.get(id);
         const canTake = this.takesFromStock && this.records.within(id, this.document.location);
         const canPut = this.putsInStock && this.records.within(id, this.document.dest);
         const open = this.inHand && this.recent.some((entry) => !entry.placed && this.piecesOf([entry.uid]).length);
         if (canPut && (open || !canTake)) {
-            return this.scanDestination(id);
+            return this.scanDestination(id, byHand);
         }
         if (canTake) {
-            this.here = id;
-            this.touch();
-            return ok(_t("Take from %s", location.name), { location: id });
+            return this.takeFrom(id, byHand);
         }
         const parent = this.takesFromStock ? this.document.location : this.document.dest;
         return wrong(_t("%(location)s is not in %(parent)s.", { location: location.name, parent: this.records.name("locations", parent) }));
     }
 
+    /** What comes next comes from here. */
+    takeFrom(id, byHand = false) {
+        const refusal = byHand && refusedByHand(["source"], this.settings.type);
+        if (refusal) {
+            return wrong(refusal);
+        }
+        this.here = id;
+        this.byHand = { ...this.byHand, source: Boolean(byHand) };
+        this.touch();
+        return ok(_t("Take from %s", this.records.name("locations", id)), { location: id });
+    }
+
     /** What was scanned since the last location goes here; when nothing was, what comes next. */
-    scanDestination(id) {
+    scanDestination(id, byHand = false) {
+        const refusal = byHand && refusedByHand(["dest"], this.settings.type);
+        if (refusal) {
+            return wrong(refusal);
+        }
         const name = this.records.name("locations", id);
         if (!this.records.within(id, this.document.dest)) {
             const parent = this.records.name("locations", this.document.dest);
@@ -416,11 +447,12 @@ export class Transfer extends Lines {
         const open = this.recent.filter((entry) => !entry.placed && this.piecesOf([entry.uid]).length);
         if (!open.length) {
             this.there = id;
+            this.byHand = { ...this.byHand, dest: Boolean(byHand) };
             this.touch();
             return ok(_t("Put in %s", name), { location: id });
         }
         const before = open.map((entry) => ({ ...entry }));
-        const ops = this.commit([{ kind: "place", dest: id, of: open.map((entry) => entry.uid), before }]);
+        const ops = this.commit([{ kind: "place", dest: id, of: open.map((entry) => entry.uid), before, hand: byHand ? ["dest"] : [] }]);
         open.forEach((entry) => (entry.placed = true));
         this.recent = this.recent.filter((entry) => !entry.packed || !entry.placed);
         return ok(_t("%(count)s scans put in %(name)s", { count: open.length, name }), { ops });
@@ -428,24 +460,24 @@ export class Transfer extends Lines {
 
     // -- packages ------------------------------------------------------------------------------
 
-    scanPackage(id, name) {
+    scanPackage(id, name, byHand) {
         const pack = id ? this.records.packages.get(id) : null;
         const contents = pack ? this.records.contents(pack) : [];
         if (this.takesFromStock && contents.length) {
             const inside = contents.every((quant) => this.records.within(quant.location, this.document.location));
             const loose = this.inHand && this.putsInStock && this.recent.some((entry) => !entry.packed);
             if (inside && loose && !this.taken(contents)) {
-                return this.askWhich(pack, contents);
+                return this.askWhich(pack, contents, byHand);
             }
             if (inside && !(loose && this.taken(contents))) {
-                return this.takePackage(pack, contents);
+                return this.takePackage(pack, contents, byHand);
             }
         }
         return this.pack({ pack, name });
     }
 
     /** Products in hand and a package that is not empty: it can be the goods or the box. */
-    askWhich(pack, contents) {
+    askWhich(pack, contents, byHand) {
         const message = _t("Put the products in %s?", pack.name);
         return {
             ok: false,
@@ -453,7 +485,7 @@ export class Transfer extends Lines {
             ask: [message],
             choices: [
                 { label: _t("Put in %s", pack.name), answer: () => this.pack({ pack }) },
-                { label: _t("Take %s", pack.name), answer: () => this.takePackage(pack, contents) },
+                { label: _t("Take %s", pack.name), answer: () => this.takePackage(pack, contents, byHand) },
             ],
         };
     }
@@ -472,12 +504,18 @@ export class Transfer extends Lines {
         return this.document.pickings.find(fits)?.id;
     }
 
-    takePackage(pack, contents) {
+    takePackage(pack, contents, byHand = false) {
         if (this.taken(contents)) {
             return wrong(_t("%s was already scanned.", pack.name));
         }
-        if (this.needsPlace()) {
+        if (contents.some((quant) => this.needsPlace(null, quant.location))) {
             return wrong(_t("Scan the location first"));
+        }
+        const lots = contents.some((quant) => quant.lot);
+        const typed = byHand ? ["product", ...(lots ? ["lot"] : [])] : [];
+        const refused = refusedByHand(typed, this.settings.type);
+        if (refused) {
+            return wrong(refused);
         }
         const totals = new Map();
         for (const quant of contents) {
@@ -501,7 +539,7 @@ export class Transfer extends Lines {
             return wrong(_t("%s does not fit one transfer. Scan what is in it.", pack.name));
         }
         const once = reasons.filter((reason, at) => reasons.findIndex((other) => other.key === reason.key) === at);
-        const question = this.ask(once, () => this.takePackage(pack, contents));
+        const question = this.ask(once, () => this.takePackage(pack, contents, byHand));
         if (question) {
             return question;
         }
@@ -510,7 +548,7 @@ export class Transfer extends Lines {
         const dest = this.staysWhole ? this.there || planned?.dest || this.document.dest : this.endOf(contents[0].product);
         const placed = Boolean(this.staysWhole && this.there);
         const show = contents.map((quant) => this.quantPiece(quant, { dest, picking, placed, outer: this.staysWhole && pack.id }));
-        const op = { kind: "take", package: pack.id, products, dest, placed, picking, seen: Object.fromEntries(totals), yes: this.answered(once), show };
+        const op = { kind: "take", package: pack.id, products, dest, placed, picking, seen: Object.fromEntries(totals), yes: this.answered(once), show, here: this.here, hand: this.handOf(typed, { product: products[0], dest, placed }) };
         const ops = this.commit([op]);
         this.scanned(ops, products[0], "", { placed, packed: true, name: pack.name });
         const whom = this.forWhom(ops);
@@ -627,6 +665,8 @@ export class Transfer extends Lines {
             piece,
             like,
             qty,
+            // Of what nobody counted yet: the row was tapped, and its lot is the one Odoo planned.
+            hand: qty ? [] : [this.tapped === id && "product", lotName && !lot && "lot"].filter(Boolean),
             each: (this.document.pickings || []).map(({ id: one }) => [one, this.round(sum(this.alike(piece, one), "base"))]),
             unit: this.unit(product.uom),
             asked: this.document.planned ? this.round(qty + more) : 0,
@@ -653,8 +693,12 @@ export class Transfer extends Lines {
         if (product.tracking === "serial" && this.isTracked(product) && qty > 1) {
             return wrong(_t("%s is a serial number: it is one piece.", lotName));
         }
-        if (!target.qty && this.needsPlace(id)) {
+        if (!target.qty && this.needsPlace(id, piece.location)) {
             return wrong(_t("Scan the location first"));
+        }
+        const refused = refusedByHand(target.hand, this.settings.type);
+        if (refused) {
+            return wrong(refused);
         }
         const more = this.round(qty - target.qty);
         if (more && target.qty && piece.package && piece.result === piece.package) {
@@ -673,7 +717,7 @@ export class Transfer extends Lines {
         }
         const parts = this.divideTyped({ ...target, piece }, qty).filter((part) => part.qty !== part.base);
         const before = this.recent.map((entry) => ({ ...entry }));
-        const ops = this.commit(parts.map((part) => ({ kind: "set", ...piece, ...part, yes, like: target.like })));
+        const ops = this.commit(parts.map((part) => ({ kind: "set", ...piece, ...part, yes, like: target.like, here: this.here, hand: this.handOf(target.hand, piece) })));
         this.current = id;
         this.lotName = lotName;
         this.waiting = null;

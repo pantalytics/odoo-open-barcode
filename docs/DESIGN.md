@@ -84,6 +84,18 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
   Our own part of a scan is about 20 ms of that; the slowest scans are the browser that draws (the first one) or cleans its memory.
 - Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.
+- **By hand is a scan of the same thing**: typed or chosen, it goes the same way, with the same questions. The device says what nobody scanned (`hand`), and
+  the server refuses that where the operation type says Required. A typed code and a choice from a list are both by hand; a row that is tapped is a product
+  by hand, with the lot Odoo planned. What was counted already may be typed over. A number that New Number gives is Odoo's own, not by hand.
+- **A scanner that types in a field is still a scanner.** It is known by its speed: half of its keys within 50 ms of the one before. The field gets back what
+  was in it, and the code goes to the document. Without Enter at the end it takes 6 keys within 30 ms. While a product is created a scan sounds the alarm.
+- **Scan Source Location: Required** means that the pieces come from the location that was scanned, or one in it. The server checks it too, also for a whole
+  package, a tapped row and scrap.
+- **Validate Without Scanning** is its own setting: Take Everything needs no scan of a product or lot, also where those are required.
+- **The lists** come from the device at once and then from the server. Without a connection there is only what the device knows: a new product cannot be
+  created, and one that is not on the document only when it was scanned here before.
+- **Create Product** gives name, barcode and unit, for who may create products in Odoo. The same barcode again is the same product. Undo takes the scan
+  off, not the product.
 
 ## Manufacturing orders (`pan_barcode_mrp`)
 
@@ -127,8 +139,8 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
 ## Open
 
 - Finished goods are scrapped in Manufacturing, after Validate. Unbuild is not in the app.
-- Migrate (done 4): barcodes, packagings and nomenclatures are Community's own fields and stay. The settings per operation type of an Enterprise
-  backup are not carried over to the `pan_barcode_` fields yet: that mapping belongs in Migrate.
+- Migrate (done 4): barcodes, packagings and nomenclatures are Community's own fields and stay. What the settings per operation type mean here is in
+  PARITY.md under For Migrate; carrying them over from a backup belongs in Migrate.
 - The camera was tried with a film of a label in Chromium, not on a real phone. No rugged scanner was tried either.
 
 ## Rules
