@@ -19,7 +19,7 @@ class Floor {
         return this.mode !== "mrp" || Boolean(piece.p.made);
     }
     start(who, text) {
-        this.workers = new Map(who.map((worker) => [worker, {here: "", there: "", pack: "", pieces: [], done: []}]));
+        this.workers = new Map(who.map((worker) => [worker, {here: "", there: "", pack: "", pieces: [], done: [], whole: !this.requested}]));
         this.note(text);
     }
     note(text) {
@@ -349,7 +349,31 @@ class Floor {
     hasWork() {
         return [...this.now.values()].some((at) => at.qty || (this.mode === "count" && at.typed));
     }
-    expected(p, zeroed) {
+    // -- counts that were requested -----------------------------------------------------------------
+
+    request(p, whom) {
+        this.requested ||= new Map();
+        this.requested.set(p.id, whom);
+        this.note(`requested: ${p.name} of ${whom ? whom.name : "anybody"}`);
+    }
+    isAsked(p, who) {
+        return Boolean(this.requested?.has(p.id)) && [null, who].includes(this.requested.get(p.id));
+    }
+    onShelf(p) {
+        return (this.stock.get(p.id) || []).filter((cell) => cell.place === "Shelf A" && cell.qty).map((cell) => this.key(cell.place, cell.lot, cell.pack, cell.owner));
+    }
+    counted(p) {
+        return [...this.now].filter(([piece]) => piece.p === p).map(([piece]) => this.key(piece.from.place, piece.lot, piece.from.pack, piece.from.owner));
+    }
+    toSee(who) {
+        const {whole} = this.workers.get(who);
+        return this.products.filter((p) => this.counted(p).length || (this.onShelf(p).length && (whole || this.isAsked(p, who)))).map((p) => p.id);
+    }
+    // Products with something that was asked and that nobody counted or set to 0.
+    left(who, zeroed) {
+        return zeroed ? 0 : this.products.filter((p) => this.isAsked(p, who) && this.onShelf(p).some((key) => !this.counted(p).includes(key))).length;
+    }
+    expected(p, zeroed, who) {
         const all = {};
         const add = (key, qty) => (all[key] = round((all[key] || 0) + qty));
         for (const cell of this.stock.get(p.id) || []) {
@@ -376,7 +400,8 @@ class Floor {
             }
         }
         if (this.mode === "count") {
-            if (zeroed) {
+            // "Set to 0" is for what the question was about.
+            if (zeroed && (!this.requested || this.workers.get(who).whole || this.isAsked(p, who))) {
                 Object.keys(all).filter((key) => key.startsWith("Shelf A")).forEach((key) => delete all[key]);
             }
             counted.forEach((qty, key) => (all[key] = round(qty)));

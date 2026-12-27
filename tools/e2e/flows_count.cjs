@@ -4,7 +4,7 @@
 const {RUN, check, scan, scanned} = require("./lib.cjs");
 const {same, ean} = require("./data.cjs");
 
-module.exports = async ({w, u, shot, press, finish, yes, open}) => {
+module.exports = async ({w, u, picker, shot, press, finish, yes, open}) => {
     const {page} = u;
     const a = w.admin;
     const shelf = async (name) => {
@@ -140,6 +140,146 @@ module.exports = async ({w, u, shot, press, finish, yes, open}) => {
         await scanned(page, "OBTUNDO");
         await finish();
         return same(await w.stockOf(x), {[`Count 8 CB-${RUN}`]: 2});
+    });
+
+    // -- requested in Physical Inventory
+    const rows = async () => (await page.locator(".o_pan_row .o_pan_name").allInnerTexts()).map((name) => name.replace(` ${RUN}`, "")).sort();
+    const card = page.locator("button[name=counts]");
+    const number = async () => {
+        await u.go("odoo/barcode");
+        await page.locator(".o_pan_card").first().waitFor();
+        const found = card.locator(".o_pan_number");
+        return (await found.count()) ? Number(await found.innerText()) : 0;
+    };
+    const whole = async () => {
+        await press("menu");
+        await page.click("input[name=whole]");
+        await page.locator("input[name=whole]").waitFor({state: "detached"});
+        await u.settle();
+    };
+    await check("C09", "a requested count: the number, the locations, only what was requested; then it is over", async () => {
+        const place = await shelf("Count 9");
+        const [x, y, z, other] = [await w.product("Hat"), await w.product("Cap"), await w.product("Belt"), await w.product("Tie")];
+        for (const [product, qty] of [[x, 5], [y, 4], [z, 8], [other, 6]]) {
+            await w.put(product, qty, {at: place.id});
+        }
+        const before = await number();
+        await w.request([x, y], place.id, {user: picker.id});
+        await w.request([other], place.id, {user: 2});
+        const after = await number();
+        await shot("count-requested-home");
+        await card.click();
+        await page.locator(`[data-location="${place.id}"]`).waitFor();
+        await shot("count-requested-list");
+        await page.locator(`[data-location="${place.id}"]`).click();
+        await page.waitForSelector(".o_pan_footer");
+        const asked = await rows();
+        await scan(page, x.barcode, x.barcode, z.barcode);
+        await scanned(page, z.barcode);
+        const seen = await rows();
+        await shot("count-requested");
+        await press("validate");
+        await page.waitForSelector(".o_pan_panel");
+        const question = (await page.locator(".o_pan_panel li").allInnerTexts()).map((name) => name.replace(` ${RUN}`, ""));
+        await pick("Set to 0");
+        await page.waitForSelector("button[name=home]");
+        const stock = [await w.total(x), await w.total(y), await w.total(z), await w.total(other)];
+        return same([after - before, asked, seen, question, stock, (await number()) - before], [2, ["Cap", "Hat"], ["Belt", "Cap", "Hat"], ["Cap"], [2, 0, 2, 6], 0]);
+    });
+    await check("C10", "Count Entire Location: all of it, also after a reload; the first screen opens all of it", async () => {
+        const place = await shelf("Count 10");
+        const [x, y] = [await w.product("Lamp"), await w.product("Bulb")];
+        await w.put(x, 5, {at: place.id});
+        await w.put(y, 4, {at: place.id});
+        await w.request([x], place.id, {user: picker.id});
+        await number();
+        await card.click();
+        await page.locator(`[data-location="${place.id}"]`).waitFor();
+        await scan(page, place.barcode); // walk there and scan it: the request is opened
+        await page.waitForSelector(".o_pan_footer");
+        const asked = await rows();
+        await press("menu");
+        await shot("count-whole");
+        await press("menu");
+        await whole();
+        const all = await rows();
+        await u.settle(500);
+        await page.reload();
+        await page.waitForSelector(".o_pan_footer");
+        const again = await rows();
+        await whole();
+        const back = await rows();
+        await number();
+        await scanned(page, place.barcode);
+        await page.click("button[name=count]");
+        await page.waitForSelector(".o_pan_footer");
+        const first = await rows();
+        await scanned(page, x.barcode);
+        await press("validate");
+        await page.waitForSelector(".o_pan_panel");
+        const question = await page.locator(".o_pan_panel li").allInnerTexts();
+        await pick("Leave as they are");
+        await page.waitForSelector("button[name=home]");
+        const both = ["Bulb", "Lamp"];
+        return same([asked, all, again, back, first, question.map((name) => name.split(" ")[0]), await w.total(x), await w.total(y)], [["Lamp"], both, both, ["Lamp"], both, ["Bulb"], 1, 4]);
+    });
+    await check("C11", "Show Expected Quantity of the request: when it is off, no answer of the server has it", async () => {
+        const seen = [];
+        const listen = async (response) => response.url().includes("/pan.barcode/") && seen.push(await response.text().catch(() => ""));
+        const told = [];
+        for (const show of [false, true]) {
+            const place = await shelf(`Count 11${show ? "b" : "a"}`);
+            const [x, y] = [await w.product("Plug"), await w.product("Wire")];
+            await w.put(x, 41739, {at: place.id});
+            await w.put(y, 58262, {at: place.id});
+            await w.request([x, y], place.id, {user: picker.id, show});
+            seen.splice(0);
+            page.on("response", listen);
+            await number();
+            await scanned(page, place.barcode);
+            await page.goto("about:blank");
+            await u.go(`odoo/barcode?screen=stock.location-${place.id}-requested`);
+            await page.waitForSelector(".o_pan_footer");
+            await scanned(page, x.barcode);
+            const text = await page.locator("main").innerText();
+            await press("validate");
+            await page.waitForSelector(".o_pan_panel");
+            const question = await page.locator(".o_pan_panel").innerText();
+            await u.settle();
+            page.off("response", listen);
+            const has = (value) => /41739|58262|100001/.test(value);
+            told.push([has(seen.join(" ")), has(text), has(question), seen.length > 4]);
+            await pick("Leave as they are");
+            await page.waitForSelector("button[name=home]");
+        }
+        return same(told, [[false, false, false, true], [true, true, true, true]]);
+    });
+    await check("C12", "without storage locations the button opens the request on the one stock location", async () => {
+        const place = await shelf("Count 12");
+        const [x, y] = [await w.product("Desk"), await w.product("Chair")];
+        await w.put(x, 5, {at: place.id});
+        await w.put(y, 5, {at: place.id});
+        await w.request([x], place.id, {user: picker.id});
+        // The setting is of the database: here only the answer to this screen says it is off.
+        const home = "**/pan.barcode/home";
+        await page.route(home, async (route) => {
+            const response = await route.fetch();
+            const body = await response.json();
+            Object.assign(body.result, {locations: false, stock_location: place.id, requests: body.result.requests.filter(({id}) => id === place.id)});
+            await route.fulfill({response, json: body});
+        });
+        const one = await number();
+        await card.click();
+        await page.waitForSelector(".o_pan_footer");
+        const asked = await rows();
+        await scanned(page, x.barcode);
+        await finish();
+        const none = await number();
+        await card.click();
+        await page.waitForSelector(".o_pan_footer");
+        const all = await rows();
+        await page.unroute(home);
+        return same([one, asked, none, all, await w.total(x)], [1, ["Desk"], 0, ["Chair", "Desk"], 1]);
     });
 
     // -- GS1: with Odoo's own GS1 nomenclature on the company, put back after.

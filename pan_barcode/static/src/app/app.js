@@ -8,11 +8,11 @@ import { WorkScreen } from "./work_screen";
 
 /** Which screen, from its name in the address: a reload and the back button of a phone keep working. */
 export function readScreen(name) {
-    const [, model, id] = /^([a-z._]+)-(\d+)$/.exec(name || "") || [];
+    const [, model, id, requested] = /^([a-z._]+)-(\d+)(-requested)?$/.exec(name || "") || [];
     if (model === "type") {
         return { screen: "type", id: Number(id) };
     }
-    return model ? { screen: "work", model, id: Number(id) } : { screen: "home" };
+    return model ? { screen: "work", model, id: Number(id), requested: Boolean(requested) } : { screen: "home" };
 }
 
 export class BarcodeApp extends Component {
@@ -34,6 +34,7 @@ export class BarcodeApp extends Component {
             document.addEventListener("click", letGo);
             this.timer = setTimeout(() => name && this.props.updateActionState?.({ screen: name }));
         });
+        this.rename = (screen) => this.props.updateActionState?.({ screen });
         onWillUnmount(() => {
             clearTimeout(this.timer);
             document.removeEventListener("click", letGo);

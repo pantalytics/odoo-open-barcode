@@ -8,9 +8,11 @@ from . import pan_barcode_undo
 from . import pan_barcode_place
 from . import pan_barcode_validate
 from . import pan_barcode_waiting
+from . import pan_barcode_request
 from . import pan_barcode_count
 from . import pan_barcode_home
 from . import stock_move_line
 from . import stock_picking
+from . import stock_quant
 from . import stock_picking_type
 from . import res_company
