@@ -136,6 +136,13 @@ export class Count extends Work {
         return [text, where.filter(Boolean).join(", ")].filter(Boolean).join(" · ");
     }
 
+    /** The same for a barcode with several in it. */
+    boxesOf(scans) {
+        const other = [...new Set(scans.map((one) => one.package || false))].filter((pack) => pack !== this.inPackage);
+        const packs = other.filter(Boolean).map((pack) => this.records.name("packages", pack));
+        return [packs.length && _t("In %s", packs.join(", ")), other.includes(false) && _t("Not in a package")].filter(Boolean).join(" · ");
+    }
+
     /** Odoo has this serial number on another location: it cannot be on both. */
     reasons(item) {
         const lot = this.records.lotsNamed(item.lotName).find((other) => other.product === item.product);

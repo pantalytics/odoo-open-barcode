@@ -194,6 +194,15 @@ describe("one scan", () => {
         expect(work.linesOf(DRILL).length).toBe(1);
     });
 
+    test("a count of what Odoo only has in a package: the screen says where it was counted", () => {
+        const work = comma(count([{ id: 1, product: GLUE, uom: 1, lot: 1, lot_name: "L1", package: 1, owner: false, location: A, expected: 4, base: 0, picked: false }]));
+        const { ok, message, ops } = scan(work, "GLUE,L1,L2");
+        expect(ok).toBe(true);
+        expect(ops[0].scans.map((one) => one.package)).toEqual([1, false]);
+        expect(message).toInclude(`In ${work.records.name("packages", 1)}`);
+        expect(message).not.toInclude("Not in a package");
+    });
+
     test("a blind count: what Odoo had goes along sealed, and nothing tells it", () => {
         const work = comma(count([{ id: 1, product: DRILL, uom: 1, lot: 3, lot_name: "S1", package: false, owner: false, location: A, seen: "sealed", base: 0, picked: false }]));
         const { message, ops } = scan(work, "DRILL,S1,S1");

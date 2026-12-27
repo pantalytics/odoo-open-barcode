@@ -147,6 +147,17 @@ class Floor {
         const counted = [...this.workers.values()].flatMap((one) => one.pieces).some((piece) => piece.p === p && piece.lot === lot && piece.from.pack === pack && !piece.from.owner);
         return cells.length && !counted && cells.every((cell) => cell.owner) ? this.owner : "";
     }
+    // In which package it is counted: the one that was scanned, or the only place it is known, and then the screen says so.
+    packHere(p, lot, worker, text) {
+        const cells = (this.stock.get(p.id) || []).filter((cell) => cell.place === "Shelf A" && cell.qty && cell.lot === lot);
+        const counted = [...this.workers.values()].flatMap((one) => one.pieces).some((piece) => piece.p === p && piece.lot === lot && !piece.from.pack);
+        if (worker.pack || counted || !cells.length || cells.some((cell) => !cell.pack)) {
+            return worker.pack;
+        }
+        const said = (text.split(" · ").find((part) => part.startsWith("In PACK")) || "").slice(3).split(", ");
+        const pack = cells.find((cell) => said.includes(cell.pack))?.pack;
+        return pack || this.fail(`"${text}" does not say in which package ${p.name} ${lot} was counted`) || "";
+    }
     // One code with several in it, items: [[product, lot], ...], one of each. A serial number is in one place.
     several(who, items, {text, ops, good}) {
         Floor.scans++;
@@ -162,7 +173,8 @@ class Floor {
         const pieces = items.map(([p, lot], at) => {
             const cell = (this.stock.get(p.id) || []).find((other) => other.lot === lot);
             const isNew = this.mode === "in" || p.made;
-            const from = this.mode === "count" ? {place: "Shelf A", pack: worker.pack, owner: this.ownerHere(p, lot, worker.pack)} : {place: isNew ? "" : cell.place, pack: "", owner: ""};
+            const pack = this.mode === "count" ? this.packHere(p, lot, worker, text) : "";
+            const from = this.mode === "count" ? {place: "Shelf A", pack, owner: this.ownerHere(p, lot, pack)} : {place: isNew ? "" : cell.place, pack: "", owner: ""};
             const transfer = this.transfers.get(scans[at].picking) || "";
             const box = scans[at].box ? this.boxOf(text, transfer) : "";
             return {uid, p, lot, qty: 1, from, dest: worker.there, result: box, planned: box, picking: scans[at].picking, transfer};
