@@ -104,7 +104,7 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 - **Hide Reserved Lots** leaves the reserved lot out of what the server sends. Another lot is then no question. When other lots are refused the server says so
   without naming the right one; in a batch a lot is refused until it is the turn of the transfer it was reserved for.
 - **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
-  Our own part of a scan is about 20 ms of that; the slowest scans are the browser that draws (the first one) or cleans its memory.
+  Not always met on a busy machine: see N10. Our own part of a scan is about 20 ms of that; the slowest scans are the browser that draws (the first one) or cleans its memory.
 - **The barcode of an operation type** opens a new receipt, internal transfer, pick or order, and the empty one of yours when there is one. Of deliveries it opens
   the list: those come from an order.
 - **Scrap is not a scan of the document:** it asks what, where, how many and yes, cannot be undone, and is Odoo's own scrap, linked to the transfer. On an open
@@ -199,6 +199,7 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
   - Undo right after a scrap takes back the scan before the scrap. The message names the product. A scrap itself has no undo, as in Odoo.
   - Print and Return on a transfer that was deleted meanwhile end in an error of Odoo, not in "does not exist any more".
   - A blind count hides amounts on every screen; what the browser receives still has them, for who opens the developer tools.
+  - A blind count can still say that Odoo has 0 of a product in a place where there is none. Read in the code, not tried.
   - A tab that stays open on the old version during an update has to be reloaded before it scans where the source location is required.
 
 ## Rules

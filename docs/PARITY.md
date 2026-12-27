@@ -34,7 +34,7 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | Instructions | Description of the product for receipts, deliveries and internal transfers; the note of the transfer | there | P24, with the reference of the vendor | |
 | Lot details | Expiration date and properties, view and edit | there | P25 | |
 | Packaging on the keypad | A button for a box of 6 | there | E10 | |
-| Create a product from an unknown barcode | On a receipt, filled in by a paid lookup service | there | E11 to E13: name, barcode, unit. No lookup service | |
+| Create a product from an unknown barcode | On a receipt, filled in by a paid lookup service | there | E11 to E13: name, barcode, unit. The lookup is apart: see Barcode Lookup | |
 | Who is on it | The first one who scans is the responsible of the transfer | there | P26: a batch too | |
 | Signature at delivery | Signed on the scanner | there | P23: Odoo's own signature, with its setting on | |
 | Batch: a colour per transfer, the box to put it in | On each line | there | M15 | |
