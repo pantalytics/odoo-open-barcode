@@ -29,6 +29,7 @@ module.exports = async ({w, u, shot, press, yes, open, finish}) => {
         const undo = await scanned(page, "OBTUNDO");
         await sent();
         const undone = await w.booked(t);
+        u.errors.splice(0); // the network was away
         await scanned(page, [drill.barcode, ...list].join(","));
         await sent();
         await finish();
@@ -120,6 +121,8 @@ module.exports = async ({w, u, shot, press, yes, open, finish}) => {
         }
     });
     await check("H11", "on the list of an operation type: a product, package or transfer finds what waits with it", async () => {
+        // Odoo batches deliveries of a new warehouse by itself: then the batch is in the list too.
+        await a.call("stock.picking.type", "write", [[w.out], {auto_batch: false}]);
         const [x, y] = [await w.product("Filter"), await w.product("Sieve")];
         await w.put(x, 5);
         const pack = await a.create("stock.package", {name: `PACK-F${RUN}`});

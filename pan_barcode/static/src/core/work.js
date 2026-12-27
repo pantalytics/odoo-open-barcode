@@ -334,6 +334,9 @@ export class Work {
         this.asking = asked;
         try {
             for (const [at, part] of scan.many.entries()) {
+                if (part.product && !part.lotName && !part.serialName) {
+                    this.lotName = ""; // its number comes next: not another one of the lot in hand
+                }
                 const result = this.takePart(part, scan.offline);
                 const gone = this.takeDropped();
                 if (gone && at) {

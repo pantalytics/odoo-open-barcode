@@ -111,6 +111,21 @@ describe("one scan", () => {
         expect(JSON.stringify([work.lines, work.remember(), work.pending])).toBe(before);
     });
 
+    test("a lot in hand is not counted again by the product in front of the next ones", () => {
+        const work = comma(receipt([[GLUE, 20]]));
+        scan(work, "GLUE", "L1");
+        expect(scan(work, "GLUE,L2,L2").ops[0].scans.map((op) => op.lot_name)).toEqual(["L2", "L2"]);
+        expect(scan(work, "GLUE,L1,GLUE,L2").ops[0].scans.map((op) => op.lot_name)).toEqual(["L1", "L2"]);
+        expect(scan(work, "GLUE,L1,GLUE").message).toBe("Glue: the lot or serial number is missing. Nothing of this barcode was counted.");
+        expect(work.picked(GLUE)).toBe(5);
+        const counting = comma(count());
+        scan(counting, "GLUE", "L1").answer?.();
+        const before = counting.counted(GLUE);
+        const next = scan(counting, "GLUE,L2");
+        (next.answer ? next.answer() : next).ops.forEach((op) => expect(op.scans.length).toBe(1));
+        expect(counting.counted(GLUE)).toBe(before + 1);
+    });
+
     test("questions are asked in one go", () => {
         const work = comma(receipt([[NUT, 1]]));
         const result = scan(work, "NUT,NUT,NUT,DRILL,N1,N2");

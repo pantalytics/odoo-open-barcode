@@ -205,6 +205,21 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | S05 | Warehouse manager | Comes with settings per operation type | They do what they did | | ✗: not mapped yet, see DESIGN.md |
 | S06 | Administrator | Uninstalls, also while scans wait on a device | Transfers, lots and stock stay; the scans stay on the device and are booked once when the app is back | | hand: transfers, quants and lines the same before and after; two scans waited, and were booked after installing again |
 
+## Several in one code, boxes and hidden lots
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| Q01 | Receiver | Scans a code with a product and 20 new serial numbers, without a network; undoes it; scans it again | One scan: 20 booked once, all off at once * | must | browser Q01, unit |
+| Q02 | Receiver | One number in it was scanned before, or is twice in it | It is named; nothing of the code counts * | must | browser Q02, unit |
+| Q03 Q04 | Picker, counter | A code with serial numbers from two shelves; a count with new numbers; a manufacturing order | Each from where it is; what is new is asked once | must | browser Q03 Q04, unit (also orders) |
+| Q05 | Office | Prints the lots of a transfer or a selection in one code | Scanned on the next delivery it is the same lots; what cannot be in a code is named * | | browser Q05 (the text of the codes, not from paper), unit |
+| Q06 | Receiver | A product or lot with the separator in it; GS1 codes with their own separator | Stays one code * | must | unit |
+| Q07 | Receiver | A lot is in hand and a code starts with that product | Only what is in the code counts | must | unit; found by Z01, which was not run again after the repair |
+| N15 | Receiver | 200 serial numbers in one code on 300 lines | On the screen within a second * | must | browser N15: 619 ms in one run, the processor slowed 4 times |
+| M15 | Picker | A batch of which the lines have a box; scans another box for the last | The box is on the row and the products go in it; the scanned one takes its place; each transfer its colour and name, complete in green * | must | browser M15, looked at on 390, unit |
+| H10 | Picker | Hide Reserved Lots; takes another lot than reserved | The reserved one is nowhere on the screen; no question * | must | browser H10, unit (also refused, first screen, orders) |
+| H11 | Picker | Scans a product, package or transfer on the list of an operation type | One match opens, more are listed, batches first * | | browser H11, unit |
+
 ## All of it at once
 
 | Id | Who | What | Expected | Must | How |
