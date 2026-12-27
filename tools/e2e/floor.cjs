@@ -12,6 +12,11 @@ class Floor {
         Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set(), known: new Set()});
         this.stock = new Map(); // "place|lot|pack|owner" per product id
         this.packs = new Map(); // name: {place, parent}
+        this.scrapped = []; // pieces that were off the stock at once
+    }
+    // On a manufacturing order only what is made goes somewhere; a component is used up.
+    goesSomewhere(piece) {
+        return this.mode !== "mrp" || Boolean(piece.p.made);
     }
     start(who, text) {
         this.workers = new Map(who.map((worker) => [worker, {here: "", there: "", pack: "", pieces: [], done: []}]));
@@ -95,7 +100,7 @@ class Floor {
         }
         const from = this.where(parts[at + 1]);
         from.pack = from.pack === "Not in a package" ? "" : from.pack || worker.pack;
-        from.place ||= this.mode === "in" ? "" : this.mode === "count" ? "Shelf A" : worker.here || "Stock";
+        from.place ||= this.mode === "in" || p.made ? "" : this.mode === "count" ? "Shelf A" : worker.here || "Stock";
         const whom = at ? parts[0].split(", ") : [];
         // One scan for two transfers of a batch: how much for each is for the app to say, together it is this.
         if (ops.length > 1 && round(ops.reduce((sum, op) => sum + op.qty, 0)) !== qty) {
@@ -139,7 +144,7 @@ class Floor {
             }
             return;
         }
-        const targets = this.open(worker).filter((item) => !item.placed).map((item) => item.piece.uid);
+        const targets = this.open(worker).filter((item) => !item.placed && this.goesSomewhere(item.piece)).map((item) => item.piece.uid);
         const said = Number(text.split(" ")[0]);
         if (said !== new Set(targets).size && !this.known.size && !this.refusals.size && this.workers.size === 1) {
             this.fail(`"${text}", but ${new Set(targets).size} scans had no place`);
@@ -159,7 +164,7 @@ class Floor {
             for (const p of this.products) {
                 for (const cell of this.stock.get(p.id) || []) {
                     if (cell.pack && (cell.pack === code || this.packs.get(cell.pack).parent === code)) {
-                        pieces.push({uid: op.uid, p, lot: cell.lot, qty: cell.qty, from: cell, dest: worker.there, result: cell.pack, picking: op.picking, transfer: whom});
+                        pieces.push({uid: op.uid, p, lot: cell.lot, qty: cell.qty, from: cell, dest: worker.there, result: this.mode === "mrp" ? "" : cell.pack, picking: op.picking, transfer: whom});
                     }
                 }
             }
@@ -170,7 +175,7 @@ class Floor {
         if (!/^Packed/.test(text)) {
             return this.fail(`scanned ${code}, "${text}"`);
         }
-        const targets = this.open(worker).filter((item) => !item.packed && !item.result).map((item) => item.piece.uid);
+        const targets = this.open(worker).filter((item) => !item.packed && !item.result && this.goesSomewhere(item.piece)).map((item) => item.piece.uid);
         const [{uid, of}] = ops;
         if (Boolean(of) !== Boolean(targets.length) && !this.known.size && !this.refusals.size && this.workers.size === 1) {
             this.fail(`"${text}": ${of ? "nothing new was scanned" : "it took everything, not what was scanned"}`);
@@ -261,7 +266,7 @@ class Floor {
         const now = new Map();
         const isIn = (piece, cell, picking) => {
             const at = now.get(piece);
-            const from = ["place", "pack", "owner"].every((name) => (piece.from[name] || "") === (cell.from[name] || "") || (this.mode === "in" && name === "place"));
+            const from = ["place", "pack", "owner"].every((name) => (piece.from[name] || "") === (cell.from[name] || "") || ((this.mode === "in" || piece.p.made) && name === "place"));
             return piece.p === cell.p && piece.lot === cell.lot && from && at.place === cell.dest && at.result === cell.result && (!picking || !piece.picking || piece.picking === picking);
         };
         for (const {uid} of order) {
@@ -269,7 +274,7 @@ class Floor {
             const targets = new Set(op.targets);
             const mine = [...now.keys()].filter((piece) => targets.has(piece.uid));
             if (op.kind === "add") {
-                op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result), outer: op.took}));
+                op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result), outer: this.goesSomewhere(piece) ? op.took : undefined}));
             } else if (op.kind === "undo") {
                 mine.forEach((piece) => now.delete(piece));
             } else if (op.kind === "place") {
@@ -284,7 +289,7 @@ class Floor {
                 const outer = inside ? inside.outer : this.packs.get(op.name)?.parent || op.name;
                 const home = inside ? inside.place : this.packs.get(op.name)?.place;
                 const loose = targets.size ? mine : [...now.keys()];
-                for (const piece of loose.filter((other) => !now.get(other).result)) {
+                for (const piece of loose.filter((other) => !now.get(other).result && this.goesSomewhere(other))) {
                     const at = now.get(piece);
                     now.set(piece, {...at, result: op.name, outer, packed: true, place: home ?? at.place, placed: at.placed || (inside ? inside.placed : home !== undefined)});
                 }
@@ -310,6 +315,28 @@ class Floor {
             }
         }
         this.now = this.state(order.filter((scan) => scan.result.ok));
+        this.scrapped = order.filter((scan) => scan.result.ok).flatMap((scan) => this.log.get(scan.uid).scrapped || []);
+    }
+    scrap(who, cell, qty, {text, ops, good}) {
+        Floor.scans++;
+        if (!good) {
+            return this.nothing({text, ops});
+        }
+        if (ops.length !== 1 || ops[0].kind !== "scrap") {
+            return this.fail(`scrapped ${qty} of ${cell.p.name}, sent ${ops.map((op) => op.kind)}`);
+        }
+        this.log.set(ops[0].uid, {worker: this.workers.get(who), kind: "scrap", scrapped: [{...cell, qty}]});
+    }
+    // Per lot: what of these pieces is in the books when the order is done.
+    lotsOf(test) {
+        const all = {};
+        for (const [piece, at] of this.now) {
+            if (at.qty && test(piece.p)) {
+                const key = this.key(piece.p.id, piece.lot);
+                all[key] = round((all[key] || 0) + at.qty);
+            }
+        }
+        return all;
     }
     // Per product, what was scanned.
     done() {
@@ -328,6 +355,9 @@ class Floor {
         for (const cell of this.stock.get(p.id) || []) {
             add(this.key(cell.place, cell.lot, cell.pack, cell.owner), cell.qty);
         }
+        for (const {from, lot, qty} of this.scrapped.filter((piece) => piece.p === p)) {
+            add(this.key(from.place, lot, from.pack, from.owner), -qty);
+        }
         const counted = new Map();
         for (const [piece, at] of this.now) {
             if (piece.p !== p) {
@@ -338,10 +368,10 @@ class Floor {
                 counted.set(from, (counted.get(from) || 0) + at.qty);
                 continue;
             }
-            if (this.mode !== "in") {
+            if (this.mode !== "in" && !p.made) {
                 add(from, -at.qty);
             }
-            if (this.mode === "in" || this.mode === "int") {
+            if (this.mode === "in" || this.mode === "int" || p.made) {
                 add(this.key(at.place || "Stock", piece.lot, at.result, piece.from.owner), at.qty);
             }
         }

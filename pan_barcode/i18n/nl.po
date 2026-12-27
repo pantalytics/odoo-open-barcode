@@ -62,6 +62,12 @@ msgid "%(package)s is in %(location)s."
 msgstr "%(package)s staat op %(location)s."
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "%(product)s goes to %(location)s."
+msgstr "%(product)s gaat naar %(location)s."
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%(product)s in %(place)s is of %(owner)s."
@@ -331,7 +337,7 @@ msgstr "%s annuleren?"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Cancel the Transfer"
 msgstr "Verplaatsing annuleren"
 
@@ -544,7 +550,7 @@ msgstr "Volgende scan"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Next Transfers"
 msgstr "Volgende verplaatsingen"
 
@@ -761,7 +767,7 @@ msgstr "Open eerst een verplaatsing"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Open in Inventory"
 msgstr "Openen in Voorraad"
 
@@ -895,7 +901,7 @@ msgstr "Retour"
 #. module: pan_barcode
 #: model_terms:ir.ui.view,arch_db:pan_barcode.view_picking_form
 msgid "Scan"
-msgstr "Scan"
+msgstr "Scannen"
 
 #. module: pan_barcode
 #: model:ir.model.fields,field_description:pan_barcode.field_stock_picking_type__pan_barcode_destination
@@ -1186,7 +1192,7 @@ msgstr "Dit is een verplaatsing van %s. Schakel eerst naar dat bedrijf."
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "This is done. Scan the next transfer."
 msgstr "Dit is gereed. Scan de volgende verplaatsing."
 
@@ -1220,7 +1226,7 @@ msgstr "Verplaatsing"
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/home.xml:0
+#: code:addons/pan_barcode/static/src/app/home.js:0
 msgid "Transfers"
 msgstr "Verplaatsingen"
 

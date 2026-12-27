@@ -7,6 +7,7 @@
 const {BASE, RUN, check, open: browser, scan: raw, scanned, said} = require("./lib.cjs");
 const {same} = require("./data.cjs");
 const {Floor} = require("./floor.cjs");
+const {Making, MAKER} = require("./making.cjs");
 const SAVE = "**/pan.barcode/save";
 const FIND = "**/pan.barcode/find";
 const cut = (route) => route.abort("connectionreset");
@@ -41,7 +42,10 @@ module.exports = async ({w}) => {
         await a.create("stock.warehouse", {name: `Second ${tag}`, code: `X${tag.slice(-4)}`, company_id: company});
     }
     const [other] = await a.call("stock.warehouse", "search_read", [there, ["lot_stock_id", "in_type_id"]], {limit: 1});
-    const [groups, more] = [["stock.group_stock_user"], {company_id: home, company_ids: [[6, 0, [home, company]]]}];
+    const makes = (await a.count("ir.module.module", [["name", "=", "pan_barcode_mrp"], ["state", "=", "installed"]])) > 0;
+    const m = makes && (await new Making(w).setup());
+    const modes = (process.env.MODES && process.env.MODES.split(" ")) || ["in", "in", "out", "out", "int", "int", "batch", "count", "company", ...(makes ? ["mrp", "mrp"] : [])];
+    const [groups, more] = [makes ? MAKER : ["stock.group_stock_user"], {company_id: home, company_ids: [[6, 0, [home, company]]]}];
     const owner = `Owner ${tag}`;
     const ownerId = await a.create("res.partner", {name: owner});
 
@@ -155,6 +159,14 @@ module.exports = async ({w}) => {
             await a.call("stock.picking.batch", "action_confirm", [[id]]);
             floor.code = (await a.call("stock.picking.batch", "read", [[id], ["name"]]))[0].name;
             return {ids, names: all.map((transfer) => transfer.name), path: `odoo/barcode?screen=stock.picking.batch-${id}`};
+        }
+        if (mode === "mrp") {
+            const [main, by] = products.filter((p) => p.made);
+            const line = (p) => [p, p.kind === "serial" ? 1 : int(1, 3)];
+            await m.bom(main, products.filter((p) => !p.made).map(line), {made: by ? [line(by)] : [], consumption: pick(["flexible", "warning"])});
+            const order = await m.order(main, int(1, 4));
+            floor.code = order.name;
+            return {ids: [], order, path: order.path};
         }
         if (mode === "count") {
             return {ids: [], path: `odoo/barcode?screen=stock.location-${shelves.A.id}`};
@@ -289,6 +301,96 @@ module.exports = async ({w}) => {
         floor.typed(who, cell, qty, shown, await done(floor, who, label, text));
     }
 
+    // What comes out of an order: never in stock before, with lots that nobody knows.
+    async function makeMade(n) {
+        const made = [];
+        for (let i = 0; i < (random() < 0.4 ? 2 : 1); i++) {
+            const kind = pick(["plain", "lot", "serial"]);
+            const p = {...(await w.product(`made${kind}${n}x${i}`, {tracking: kind === "plain" ? "none" : kind})), kind, made: true};
+            p.lots = {plain: [], lot: ["MA", "MB"], serial: ["MA", "MB", "MC", "MD", "ME"]}[kind].map((name) => `${name}${n}x${i}${tag}`);
+            made.push(p);
+        }
+        return made;
+    }
+
+    // Something broke: one or two off, and not of what was scanned.
+    async function scrap(floor, who, p) {
+        await who.page.evaluate(() => window.told.splice(0));
+        await who.page.click("button[name=menu]");
+        await who.page.click("button[name=scrap]");
+        await answer(who);
+        // The number pad comes with the answer: that is not a question for go().
+        const hear = async (code) => {
+            await who.page.evaluate(() => window.told.splice(0));
+            await raw(who.page, code);
+            return answer(who);
+        };
+        let said_ = await hear(p.barcode);
+        if (/^Now scan/.test(said_)) {
+            said_ = await hear(pick(p.lots));
+        }
+        const sheet = who.page.locator(".o_pan_panel[role=dialog]");
+        const words = async (selector) => (await sheet.locator(selector).innerText()).trim();
+        if (!(await sheet.count())) {
+            floor.nothing(await done(floor, who, `scrap ${p.name}`, said_));
+            return floor.nothing(await go(floor, who, "OBTUNDO"));
+        }
+        const cell = floor.cell((await words(".o_pan_name")).replace("Scrap ", ""), await words(".o_pan_keypad_place"));
+        const qty = int(1, 2);
+        await sheet.locator(`[data-key="${qty}"]`).click();
+        const label = `scrap ${qty} of ${p.name}`;
+        let text = await press(who, sheet.locator("[name=ok]"));
+        if (await panel(who).count()) {
+            text = await press(who, panel(who).locator(random() < 0.7 ? ".btn-lg >> nth=0" : "[name=no]"));
+        }
+        floor.scrap(who, cell, qty, await done(floor, who, label, text));
+    }
+
+    // An order is validated with something made: so the count says all there is to say.
+    async function makeOne(floor, products) {
+        const [ann] = people;
+        const main = products.find((p) => p.made);
+        for (let i = 0; i < 8 && !Object.keys(floor.lotsOf((p) => p === main)).length; i++) {
+            let result = await go(floor, ann, main.barcode);
+            if (/^Now scan/.test(result.text)) {
+                result = await go(floor, ann, main.lots[i % main.lots.length]);
+            }
+            floor.item(ann, main, 1, result);
+            await settle(ann);
+            await read(floor, ann);
+            await inOrder(floor);
+        }
+    }
+
+    // The server only tells in which order it took the scans, and what it refused.
+    async function inOrder(floor) {
+        const domain = [["uid", "in", floor.uids()]];
+        floor.replay(await a.call("pan.barcode.scan", "search_read", [domain, ["uid", "result"]], {order: "id"}));
+    }
+
+    // The books of the order itself: what went in and what came out, per lot.
+    async function orderIs(floor, products, {id}) {
+        const main = products.find((p) => p.made);
+        const [order] = await a.call("mrp.production", "read", [[id], ["state", "qty_produced", "lot_producing_ids"]]);
+        const lines = async (field) => {
+            const domain = [[`move_id.${field}`, "=", id], ["state", "=", "done"], ["location_dest_id.usage", "!=", "inventory"]];
+            const all = {};
+            for (const line of await a.call("stock.move.line", "search_read", [domain, ["product_id", "lot_id", "quantity_product_uom"]])) {
+                const key = floor.key(line.product_id[0], line.lot_id && line.lot_id[1]);
+                all[key] = Math.round(((all[key] || 0) + line.quantity_product_uom) * 100) / 100;
+            }
+            return all;
+        };
+        const lots = await a.call("stock.lot", "read", [order.lot_producing_ids, ["name"]]);
+        const mine = floor.lotsOf((p) => p === main);
+        const sum = Object.values(mine).reduce((total, qty) => total + qty, 0);
+        const names = Object.keys(mine).map((key) => key.split(" ")[1]).filter(Boolean);
+        return same(
+            [order.state, order.qty_produced, lots.map((lot) => lot.name).sort(), await lines("raw_material_production_id"), await lines("production_id")],
+            ["done", sum, names.sort(), floor.lotsOf((p) => !p.made), floor.lotsOf((p) => p.made)]
+        );
+    }
+
     async function step(floor, who, mode, products, state) {
         const [p, dice] = [pick(products), random()];
         if (state.dropping && random() < 0.15) {
@@ -306,6 +408,9 @@ module.exports = async ({w}) => {
         }
         if (p.kind === "plain" && (mode === "in" || mode === "count") && dice < 0.12) {
             return burst(floor, who, p, int(2, 8));
+        }
+        if (mode === "mrp" && !p.made && p.kind !== "serial" && dice > 0.5 && dice < 0.55) {
+            return scrap(floor, who, p);
         }
         if (dice < 0.55) {
             const boxed = p.box && random() < 0.25;
@@ -414,7 +519,7 @@ module.exports = async ({w}) => {
                 break;
             }
             const labels = await buttons.allInnerTexts();
-            const at = Math.max(labels.indexOf("Keep my Count"), labels.indexOf("Set to 0") > 0 && state.zero ? labels.indexOf("Set to 0") : 0, 0);
+            const at = Math.max(labels.indexOf("Only What Was Scanned"), labels.indexOf("Keep my Count"), labels.indexOf("Set to 0") > 0 && state.zero ? labels.indexOf("Set to 0") : 0, 0);
             floor.note(`validate: ${labels[at]}`);
             state.zeroed ||= labels[at] === "Set to 0";
             await buttons.nth(at).click();
@@ -424,7 +529,7 @@ module.exports = async ({w}) => {
     }
 
     async function sequence(n) {
-        const mode = pick(["in", "in", "out", "out", "int", "int", "batch", "count", "company"]);
+        const mode = pick(modes);
         const transfer = mode === "company" ? "in" : mode;
         const products = await makeProducts(mode, n);
         shelves = w.shelves;
@@ -441,6 +546,9 @@ module.exports = async ({w}) => {
         try {
             if (!["in", "company"].includes(mode)) {
                 await fill(floor, products, n);
+            }
+            if (mode === "mrp") {
+                products.push(...(await makeMade(n)));
             }
             let first = null;
             if (mode === "company") {
@@ -484,9 +592,10 @@ module.exports = async ({w}) => {
                 await worker.page.waitForTimeout(100);
                 expect("refused", await read(floor, worker));
             }
-            const domain = [["uid", "in", floor.uids()]];
-            const order = await a.call("pan.barcode.scan", "search_read", [domain, ["uid", "result"]], {order: "id"});
-            floor.replay(order);
+            await inOrder(floor);
+            if (doc.order) {
+                await makeOne(floor, products);
+            }
             wrong.push(...floor.wrong);
             for (const worker of who) {
                 expect(`${worker.name}'s screen`, await shows(floor, worker));
@@ -496,6 +605,9 @@ module.exports = async ({w}) => {
             }
             if (floor.hasWork()) {
                 expect("validate", await validate(floor, transfer, state));
+            }
+            if (doc.order) {
+                expect("the order", await orderIs(floor, products, doc.order));
             }
             for (const p of products) {
                 expect(`stock of ${p.name}`, same(await stockOf(floor, p, mode), floor.expected(p, state.zeroed)));

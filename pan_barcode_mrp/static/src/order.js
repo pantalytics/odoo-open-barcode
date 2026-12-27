@@ -190,7 +190,7 @@ export class Order extends Transfer {
         }
         const piece = this.piece(item, this.picking);
         const name = [product.name, item.lotName].filter(Boolean).join(" ");
-        const target = { scrap: true, item, piece, name, place: "", unit: this.unit(product.uom), qty: item.base, asked: 0, product: item.product };
+        const target = { scrap: true, item, piece, title: name, name: _t("Scrap %s", name), place: "", unit: this.unit(product.uom), qty: item.base, asked: 0, product: item.product };
         const { location, package: pack } = piece;
         target.place = _t("From %s", [this.records.name("locations", location), this.records.name("packages", pack)].filter(Boolean).join(", "));
         this.stopScrap();
@@ -206,7 +206,7 @@ export class Order extends Transfer {
     }
 
     /** It cannot be undone: so it is asked, each time. */
-    scrap({ item, piece, name, place, unit }, qty) {
+    scrap({ item, piece, title: name, place, unit }, qty) {
         const product = this.product(item.product);
         if (!(qty > 0)) {
             return wrong(_t("A quantity of 0 was not booked."));

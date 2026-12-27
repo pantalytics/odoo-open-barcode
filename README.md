@@ -8,9 +8,10 @@ how is in [docs/SCENARIOS.md](docs/SCENARIOS.md).
 | Module | What | Needs |
 |---|---|---|
 | `pan_barcode` | The app | `stock`, `barcodes`, `barcodes_gs1_nomenclature` |
+| `pan_barcode_mrp` | Manufacturing orders; installs itself with Manufacturing | `pan_barcode`, `mrp` |
 | `pan_barcode_batch` | Batches and waves; installs itself with Batch Transfers | `pan_barcode`, `stock_picking_batch` |
 
-Manufacturing orders (`pan_barcode_mrp`) are not built yet. All modules are LGPL-3.
+All modules are LGPL-3.
 
 ![A receipt](docs/screens/receipt-390.png) ![A batch](docs/screens/batch-390.png)
 
@@ -20,12 +21,15 @@ Manufacturing orders (`pan_barcode_mrp`) are not built yet. All modules are LGPL
 - Receipts, deliveries, internal moves and each step of a route: products, boxes, lots, serial numbers, packages, locations and owners.
 - Too many, a wrong product, lot or location: a red bar, a sound, and nothing is counted without a yes.
 - Counting a location, with a blind count as a setting.
+- Manufacturing orders: components, the finished product with its lot, by-products, scrap and a backorder. New orders too.
 - GS1 codes with lot, date and quantity, and barcodes with a weight, as set in the nomenclature.
 - Without a network it scans on. The scans wait on the device and are booked once, for whoever made them.
 - Two people on one transfer see each other's scans.
 - A sheet with barcodes for Validate, Put in Pack, Undo and others.
 
-It books through Odoo's own transfers and inventory adjustments. Users need the rights of Inventory, nothing more.
+It books through Odoo's own transfers, manufacturing orders and inventory adjustments. Users need the rights of Inventory, and of
+Manufacturing for its orders. Next to the shop floor tablets of Open Manufacturing, its quality checks and allowed operators hold for a
+scanner too.
 
 ## Installing
 

@@ -91,6 +91,10 @@ describe("locations and packages", () => {
         const [taken] = work.lines.filter((item) => item.picked);
         expect([taken.package, taken.result, taken.dest, taken.qty]).toEqual([1, false, PRODUCTION, 8]);
         expect(scan(work, "PACK1").ok).toBe(false);
+        // The box stays where it stands, and what is made can go in it.
+        scan(work, "NUT", "PACK1");
+        const made = work.lines.find((item) => item.picked && item.product === NUT);
+        expect([made.result, made.dest]).toEqual([1, STOCK]);
     });
 
     test("a box with the same product in it: the product goes with it", () => {
@@ -144,7 +148,7 @@ describe("scrap", () => {
         scan(work, BOLT_CODE);
         work.startScrap();
         const { keypad } = scan(work, BOLT_CODE);
-        expect([keypad.name, keypad.place, keypad.qty]).toEqual(["Bolt", "From Stock", 1]);
+        expect([keypad.name, keypad.place, keypad.qty]).toEqual(["Scrap Bolt", "From Stock", 1]);
         expect(work.setQuantity(keypad, 10).message).toBe("Bolt: only 9 Units to scrap. From Stock");
         const asked = work.setQuantity(keypad, 2);
         expect(asked.choices.map((choice) => choice.label)).toEqual(["Scrap"]);
@@ -168,7 +172,7 @@ describe("scrap", () => {
         const again = order([[BOLT, 8], [GLUE, 1]], [[NUT, 2]], { stock });
         again.restore(JSON.parse(JSON.stringify(work.remember())));
         expect(again.scraps).toBe(true);
-        expect(scan(again, "L1").keypad.name).toBe("Glue L1");
+        expect(scan(again, "L1").keypad.name).toBe("Scrap Glue L1");
         expect([again.scraps, again.pending.length]).toEqual([false, 0]);
     });
 

@@ -60,6 +60,12 @@ msgid "%(package)s is in %(location)s."
 msgstr ""
 
 #. module: pan_barcode
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0
+msgid "%(product)s goes to %(location)s."
+msgstr ""
+
+#. module: pan_barcode
 #. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%(product)s in %(place)s is of %(owner)s."
@@ -329,7 +335,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.js:0 code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Cancel the Transfer"
 msgstr ""
 
@@ -542,7 +548,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Next Transfers"
 msgstr ""
 
@@ -759,7 +765,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.xml:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "Open in Inventory"
 msgstr ""
 
@@ -1184,7 +1190,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/work_screen.js:0
+#: code:addons/pan_barcode/static/src/core/work.js:0
 msgid "This is done. Scan the next transfer."
 msgstr ""
 
@@ -1218,7 +1224,7 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
-#: code:addons/pan_barcode/static/src/app/home.xml:0
+#: code:addons/pan_barcode/static/src/app/home.js:0
 msgid "Transfers"
 msgstr ""
 

@@ -183,9 +183,10 @@ class PanBarcode(models.AbstractModel):
             "confirmed",
             "waiting",
         )
-        name = "reservation_state" if self._is_open(order) and waits else "state"
+        planned = self._is_open(order) and order.state != "draft"
+        name = "reservation_state" if planned and order.reservation_state else "state"
         names = dict(fields[name]._description_selection(self.env))
-        ready = self._is_open(order) and not waits and order.state != "draft"
+        ready = planned and not waits
         return "assigned" if ready else order[name], names[order[name]]
 
     @api.model
