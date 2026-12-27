@@ -151,7 +151,7 @@ class PanBarcode(models.AbstractModel):
                 locations=stock.location_id,
                 owners=stock.owner_id,
             ),
-            "stock": [self._stock_values(quant) for quant in stock],
+            "stock": self._stock_values(stock),
         }
 
     @api.model
