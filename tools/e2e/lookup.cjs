@@ -67,7 +67,7 @@ const DRINK = "5449000000996";
         await u.settle();
     };
 
-    await check("Q01", "scan on a new product, see what was found, take it, save", async () => {
+    await check("K01", "scan on a new product, see what was found, take it, save", async () => {
         await blank();
         await shot("lookup-button");
         await look();
@@ -94,7 +94,7 @@ const DRINK = "5449000000996";
         const ok = made.name === "Red Running Shoes - Size 10" && made.barcode === SHOE && made.image_1920 && made.weight === 3.18 && made.list_price === 1 && made.pan_lookup_source === "barcodelookup" && /5 year warranty/.test(made.description) && !/script/.test(made.description);
         return ok || {...made, image_1920: Boolean(made.image_1920)};
     });
-    await check("Q02", "the barcode is on another product: said, with a link, nothing to take", async () => {
+    await check("K02", "the barcode is on another product: said, with a link, nothing to take", async () => {
         await blank();
         await look();
         await scan(page, `0${SHOE}`);
@@ -104,7 +104,7 @@ const DRINK = "5449000000996";
         const link = await page.getAttribute(`${box} .o_pan_lookup_message a`, "href");
         return (/Already the barcode of Red Running Shoes/.test(said) && /product.template\/\d+$/.test(link) && (await page.isDisabled(".modal button[name=apply]"))) || said;
     });
-    await check("Q03", "a price in another currency is shown and cannot be ticked", async () => {
+    await check("K03", "a price in another currency is shown and cannot be ticked", async () => {
         await blank();
         await look();
         await scan(page, BOOK);
@@ -114,7 +114,7 @@ const DRINK = "5449000000996";
         const right = (await price.locator("input").isDisabled()) && !(await price.locator("input").isChecked());
         return (right && /other currency/.test(said) && /9.99 GBP/.test(said)) || said;
     });
-    await check("Q04", "Open Food Facts is named with its licences; weight without packaging is not ticked", async () => {
+    await check("K04", "Open Food Facts is named with its licences; weight without packaging is not ticked", async () => {
         await page.click(".modal button[name=discard]");
         await blank();
         await page.fill("div[name=barcode] input", SPREAD);
@@ -125,7 +125,7 @@ const DRINK = "5449000000996";
         const right = /Source: Open Food Facts, ODbL, CC BY-SA/.test(said.replace(/\s+/g, " ")) && !(await ticked()).includes("weight");
         return (right && !(await ticked()).includes("barcode")) || said;
     });
-    await check("Q05", "what somebody typed stays, unless it is ticked", async () => {
+    await check("K05", "what somebody typed stays, unless it is ticked", async () => {
         await page.click(".modal button[name=discard]");
         await blank();
         await page.fill("div[name=name] textarea", "My own name");
@@ -141,7 +141,7 @@ const DRINK = "5449000000996";
         const made = await last();
         return (made.name === "My own name" && made.barcode === SPREAD && made.pan_lookup_source === "openfoodfacts") || made.name;
     });
-    await check("Q06", "nothing found: said, and the barcode can be used", async () => {
+    await check("K06", "nothing found: said, and the barcode can be used", async () => {
         await blank();
         await look();
         await scan(page, "4006381333931");
@@ -150,7 +150,7 @@ const DRINK = "5449000000996";
         const said = await text();
         return (/Nothing found for 4006381333931/.test(said) && (await ticked()).join() === "barcode") || said;
     });
-    await check("Q07", "a wrong check digit and a shop's own number: said, nothing found", async () => {
+    await check("K07", "a wrong check digit and a shop's own number: said, nothing found", async () => {
         await page.fill(`${box} input`, "4006381333932");
         await page.press(`${box} input`, "Enter");
         await page.waitForSelector(`${box} [data-state=invalid]`);
@@ -158,7 +158,7 @@ const DRINK = "5449000000996";
         await page.press(`${box} input`, "Enter");
         await page.waitForSelector(`${box} [data-state=internal]`);
     });
-    await check("Q08", "scanned twice, fast: asked once; the next scan replaces the first", async () => {
+    await check("K08", "scanned twice, fast: asked once; the next scan replaces the first", async () => {
         await page.click(".modal button[name=discard]");
         await blank();
         await look();
@@ -172,7 +172,7 @@ const DRINK = "5449000000996";
         await page.waitForFunction((box) => document.querySelector(box).innerText.includes("A Book"), box);
         return (times === 1 && asked.length === 2) || `${times} ${asked.length}`;
     });
-    await check("Q09", "the key is wrong: said; Open Food Facts still answers", async () => {
+    await check("K09", "the key is wrong: said; Open Food Facts still answers", async () => {
         await set({pan_barcodelookup_key: "wrong", pan_open_food_facts: true});
         await page.click(".modal button[name=discard]");
         await blank();
@@ -183,7 +183,7 @@ const DRINK = "5449000000996";
         const said = await text();
         return (/refuses the API key/.test(said) && /Cola/.test(said)) || said;
     });
-    await check("Q10", "fifteen a minute: the next one is told to wait", async () => {
+    await check("K10", "fifteen a minute: the next one is told to wait", async () => {
         await set({pan_barcodelookup_key: false, pan_open_food_facts: true});
         const session = await new Session().login(maker);
         for (let i = 0; i < 15; i++) {
@@ -195,7 +195,7 @@ const DRINK = "5449000000996";
         const said = await text();
         return /allows 15 products a minute. Try again in \d+ seconds/.test(said) || said;
     });
-    await check("Q11", "an employee without the right to create products has no button and is refused", async () => {
+    await check("K11", "an employee without the right to create products has no button and is refused", async () => {
         const login = await person("reader", [await group("base.group_user")]);
         const reader = await open(login);
         await reader.go(`odoo/product.template/${(await last()).id}`);
@@ -205,7 +205,7 @@ const DRINK = "5449000000996";
         const refused = await session.call("product.template", "pan_lookup_barcode", [DRINK]).then(() => "answered", (error) => error.message);
         return (buttons === 0 && /not allowed to create/.test(refused)) || `${buttons} ${refused}`;
     });
-    await check("Q12", "Settings: the key is not readable on the screen, and it says what is sent", async () => {
+    await check("K12", "Settings: the key is not readable on the screen, and it says what is sent", async () => {
         await set({pan_barcodelookup_key: "fake-key-of-the-tests", pan_open_food_facts: true});
         const a = await open("admin");
         await a.go("odoo/settings");
