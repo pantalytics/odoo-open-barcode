@@ -130,7 +130,7 @@ export class WorkScreen extends Component {
     /** What was scanned but has no place yet survives a reload, and the browser being killed. */
     saveScreen() {
         const { model, id } = this.props;
-        if (!this.work) {
+        if (!this.work || this.state.finished) {
             return this.barcode.memory.forget("work", model, id);
         }
         this.barcode.memory.write("work", model, id, this.work.remember());
@@ -552,7 +552,7 @@ export class WorkScreen extends Component {
     }
 
     async validate(answers = {}) {
-        if (this.state.busy || !this.state.ready) {
+        if (this.state.busy || !this.state.ready || this.state.finished) {
             return;
         }
         if (!this.work.document.open) {
