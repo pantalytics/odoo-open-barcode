@@ -21,6 +21,7 @@ from . import pan_barcode_scrap
 from . import pan_barcode_print
 from . import pan_barcode_details
 from . import stock_move_line
+from . import stock_package
 from . import stock_picking
 from . import stock_quant
 from . import stock_picking_type
