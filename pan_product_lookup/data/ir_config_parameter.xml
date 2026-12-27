@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- On when installed. Turned off, the parameter is gone: an update does not bring it back. -->
+    <record id="open_food_facts" model="ir.config_parameter" forcecreate="0">
+        <field name="key">pan_product_lookup.open_food_facts</field>
+        <field name="value">True</field>
+    </record>
+</odoo>

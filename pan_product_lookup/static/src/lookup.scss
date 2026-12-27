@@ -1,0 +1,10 @@
+.o_pan_product_lookup {
+    .o_pan_lookup_text { white-space: pre-line; }
+    .o_pan_lookup_value { min-width: 0; overflow-wrap: anywhere; }
+    .o_pan_lookup_image { max-width: 100%; max-height: 160px; }
+    .o_pan_lookup_notes {
+        max-height: 160px;
+        overflow-y: auto;
+        p { margin-bottom: 0; }
+    }
+}

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="pan_product_lookup.LookupDialog">
+        <Dialog title.translate="Look Up Barcode" size="'md'">
+            <div class="o_pan_product_lookup">
+                <div class="input-group mb-3">
+                    <input type="text" class="form-control" t-ref="barcode" t-model="state.barcode" name="barcode"
+                        inputmode="numeric" autocomplete="off" maxlength="40" placeholder="Barcode" aria-label="Barcode"
+                        t-on-keydown="onKeydown"/>
+                    <button t-if="hasCamera" type="button" class="btn btn-secondary" name="camera" t-on-click="onCamera"
+                        title="Scan" aria-label="Scan"><i class="fa fa-camera"/></button>
+                    <button type="button" class="btn btn-primary" name="look_up" t-att-disabled="state.busy or !state.barcode.trim()"
+                        t-on-click="lookUp"><i t-if="state.busy" class="fa fa-circle-o-notch fa-spin me-1"/>Look Up</button>
+                </div>
+                <t t-set="answer" t-value="state.answer"/>
+                <div t-if="answer and answer.message" class="o_pan_lookup_message alert" t-attf-class="alert-{{alert}}" role="alert" t-att-data-state="answer.state">
+                    <span class="o_pan_lookup_text" t-esc="answer.message"/>
+                    <a t-if="answer.product" t-att-href="productUrl" target="_blank" class="alert-link ms-1">Open</a>
+                </div>
+                <div t-foreach="state.rows" t-as="row" t-key="row.field" class="o_pan_lookup_row d-flex border-bottom py-2" t-att-data-field="row.field">
+                    <input type="checkbox" class="form-check-input flex-shrink-0 me-2" t-attf-id="pan_lookup_{{row.field}}"
+                        t-model="row.take" t-att-disabled="!row.allowed"/>
+                    <label class="flex-grow-1 o_pan_lookup_value" t-attf-for="pan_lookup_{{row.field}}" t-att-class="{'text-muted': !row.allowed}">
+                        <span class="fw-bold d-block"><t t-esc="row.label"/><span t-if="row.note" class="fw-normal text-muted ms-2" t-esc="row.note"/></span>
+                        <img t-if="row.field === 'image_1920'" class="o_pan_lookup_image" alt="" t-attf-src="data:image;base64,{{row.shown}}"/>
+                        <div t-elif="row.field === 'description'" class="o_pan_lookup_notes" t-out="row.shown"/>
+                        <span t-else="" t-esc="row.shown"/>
+                        <span t-if="row.current" class="d-block text-warning-emphasis small">Replaces the current value<t t-if="!['image_1920', 'description', 'categ_id'].includes(row.field)">: <t t-esc="row.current"/></t></span>
+                    </label>
+                </div>
+                <div t-if="answer and answer.source" class="o_pan_lookup_source small text-muted mt-2">
+                    Source: <a t-if="answer.source.url" t-att-href="answer.source.url" target="_blank" rel="noreferrer" t-esc="answer.source.name"/>
+                    <t t-else="" t-esc="answer.source.name"/>
+                    <t t-foreach="answer.source.licences" t-as="licence" t-key="licence.name">, <a t-att-href="licence.url" target="_blank" rel="noreferrer" t-esc="licence.name"/></t>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" name="apply" t-att-disabled="!canApply" t-on-click="onApply">Apply</button>
+                <button type="button" class="btn btn-secondary" name="discard" t-on-click="props.close">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="pan_product_lookup.LookupButton">
+        <button t-if="props.record.isInEdition" type="button" class="btn btn-link p-0 mb-2" name="pan_lookup" t-on-click="onClick">
+            <i class="fa fa-search me-1"/>Look Up Barcode
+        </button>
+    </t>
+
+</templates>
