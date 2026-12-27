@@ -251,8 +251,11 @@ class TestOrderClose(OrderCase):
 
     def test_new_order(self):
         found = self.app.scan([self.table.barcode])
-        self.assertEqual(found["make"]["id"], self.table.id)
-        self.assertNotIn("make", self.app.scan([self.product.barcode]))
+        self.assertIn(
+            (self.table.id, self.make.id),
+            [(make["id"], make["type"]) for make in found["make"]],
+        )
+        self.assertFalse(self.app.scan([self.product.barcode])["make"])
         product = self.app.product_to_make([self.table.barcode], self.make.id)
         self.assertEqual(product["id"], self.table.id)
         answer = self.app.new_order(product["id"], 3, self.make.id)
@@ -270,6 +273,27 @@ class TestOrderClose(OrderCase):
         ):
             with self.subTest(code=code):
                 self.assertEqual(self.app.new_order(*args)["refused"], code)
+
+    def test_new_order_in_the_right_warehouse(self):
+        """With a second warehouse nobody guesses where; a bill of materials of one of them decides."""
+        other = self.env["stock.warehouse"].create({"name": "Second", "code": "SEC"})
+        made = self.app.scan([self.table.barcode])["make"]
+        self.assertLessEqual(
+            {self.make.id, other.manu_type_id.id}, {make["type"] for make in made}
+        )
+        self.assertTrue(all(make["where"] for make in made))
+        for args in ((), (other.in_type_id.id,)):
+            refused = self.app.new_order(self.table.id, 1, *args)
+            self.assertEqual(refused["refused"], "type")
+        answer = self.app.new_order(self.table.id, 1, other.manu_type_id.id)
+        order = self.env["mrp.production"].browse(answer["id"])
+        self.assertEqual(order.location_src_id, other.lot_stock_id)
+        self.bom.picking_type_id = other.manu_type_id
+        [make] = self.app.scan([self.table.barcode])["make"]
+        self.assertEqual((make["type"], make["where"]), (other.manu_type_id.id, ""))
+        answer = self.app.new_order(self.table.id, 1)
+        order = self.env["mrp.production"].browse(answer["id"])
+        self.assertEqual(order.picking_type_id, other.manu_type_id)
 
     def test_first_screen(self):
         order = self._order(qty=2, origin="SO-77")

@@ -71,7 +71,8 @@ module.exports = async ({w, u: other, shot: shoot}) => {
         await m.bom(table, [[leg, 4]]);
         await u.go("odoo/barcode");
         await scan(page, table.barcode);
-        await press("make");
+        // Every warehouse has its own Manufacturing: no guess.
+        await page.click(`.o_pan_barcode button[name=make][data-type="${m.type}"]`);
         await shot("mrp-how-many");
         await type(3);
         await page.waitForSelector(".o_pan_footer");
@@ -83,7 +84,8 @@ module.exports = async ({w, u: other, shot: shoot}) => {
         await page.waitForSelector(".o_pan_panel [name=ok]");
         await type(5);
         await page.waitForSelector(".o_pan_footer");
-        return same([first, wrong, await m.orders(table)], [["Foot 0", "Desk 0"], `wrong: ${leg.name} has no bill of materials.`, [[3, "confirmed"], [5, "confirmed"]]]);
+        const [one] = await a.call("mrp.production", "search_read", [[["product_id", "=", table.id]], ["picking_type_id"]], {order: "id", limit: 1});
+        return same([one.picking_type_id[0] === m.type, first, wrong, await m.orders(table)], [true, ["Foot 0", "Desk 0"], `wrong: ${leg.name} has no bill of materials.`, [[3, "confirmed"], [5, "confirmed"]]]);
     });
 
     await check("W03", "components and product scanned as asked, Validate: no question", async () => {

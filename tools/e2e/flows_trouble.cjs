@@ -219,6 +219,29 @@ module.exports = async ({w, u, shot, press, finish, open}) => {
         await finish();
         return same([state, await w.total(x)], ["assigned", 1]);
     });
+    await check("T25", "Validate while the screen looks whether somebody else changed something: that was not somebody else", async () => {
+        const x = await w.product("Elm");
+        const t = await w.transfer("in", [[x, 1]]);
+        await open(t);
+        await scanned(page, x.barcode);
+        let looked, finished;
+        const looking = new Promise((resolve) => (looked = resolve));
+        const done = new Promise((resolve) => (finished = resolve));
+        await page.route("**/pan.barcode/check", async (route) => {
+            looked();
+            await done;
+            return route.continue();
+        });
+        await looking;
+        await press("validate");
+        await page.waitForSelector("button[name=home]");
+        const answer = page.waitForResponse("**/pan.barcode/check");
+        finished();
+        await answer;
+        await page.waitForTimeout(300);
+        await page.unroute("**/pan.barcode/check");
+        return same(await said(page), `${t.name} is done`);
+    });
     await check("N04b", "Validate while the answer is lost: pressed again, booked once", async () => {
         const x = await w.product("Box Tree");
         const t = await w.transfer("in", [[x, 1]]);

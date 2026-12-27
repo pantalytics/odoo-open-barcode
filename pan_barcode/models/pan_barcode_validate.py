@@ -1,6 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo import _, api, models
+from odoo.addons.web.controllers.utils import clean_action
 from odoo.exceptions import UserError, ValidationError
 
 from .pan_barcode import Refused
@@ -41,7 +42,8 @@ class PanBarcode(models.AbstractModel):
         done = self._is_done(document)
         return {
             "done": done,
-            "action": action if isinstance(action, dict) else False,
+            # As behind a button of a form: a screen of another app comes without its views.
+            "action": isinstance(action, dict) and clean_action(action, self.env),
             "next": self._next(document) if done else [],
         }
 

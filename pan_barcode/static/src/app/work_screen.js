@@ -130,7 +130,7 @@ export class WorkScreen extends Component {
     /** What was scanned but has no place yet survives a reload, and the browser being killed. */
     saveScreen() {
         const { model, id } = this.props;
-        if (!this.work || this.state.finished) {
+        if (!this.work) {
             return this.barcode.memory.forget("work", model, id);
         }
         this.barcode.memory.write("work", model, id, this.work.remember());
@@ -199,7 +199,7 @@ export class WorkScreen extends Component {
         try {
             const payload = await callServer("check", [this.props.model, this.props.id, this.work.sig]);
             // An answer from before our own scan says less than we know.
-            if (!payload || saves !== queue.saves || queue.entries.length || this.state.busy) {
+            if (!payload || saves !== queue.saves || queue.entries.length || this.state.busy || this.state.finished) {
                 return;
             }
             if (payload.refused) {
@@ -552,7 +552,7 @@ export class WorkScreen extends Component {
     }
 
     async validate(answers = {}) {
-        if (this.state.busy || !this.state.ready || this.state.finished) {
+        if (this.state.busy || !this.state.ready) {
             return;
         }
         if (!this.work.document.open) {

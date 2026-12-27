@@ -29,7 +29,7 @@
 
     <t t-name="pan_barcode_mrp.Found" t-inherit="pan_barcode.Found" t-inherit-mode="extension">
         <xpath expr="//button[@name='count']" position="before">
-            <button t-if="state.found.make" type="button" class="btn btn-primary btn-lg w-100 mb-3" name="make" t-on-click="() => this.askHowMany(state.found.make)">New Manufacturing Order</button>
+            <button t-foreach="state.found.make || []" t-as="make" t-key="make.type" type="button" class="btn btn-primary btn-lg w-100 mb-3" name="make" t-att-data-type="make.type" t-on-click="() => this.askHowMany(make)">New Manufacturing Order<div t-if="make.where" class="small" t-esc="make.where"/></button>
         </xpath>
     </t>
 </templates>

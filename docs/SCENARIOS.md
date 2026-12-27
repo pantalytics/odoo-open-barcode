@@ -165,6 +165,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | T09 | Receiver | Scans of one company wait, goes on in another | Each goes to its own company; one document that fails does not hold up another | must | browser T09, unit, js |
 | T17 | Receiver | The storage of the device is full | Said; the scans are still sent while the page is open | | browser T17, js |
 | T22 T23 | Receiver | Goes back while a scan is still looked up or booked, with or without opening the transfer again | Counted once; the screen shows what was booked | must | browser T22 T23 |
+| T25 | Receiver | Validates while the screen looks whether somebody else changed something | It says this is done, not that somebody else did it | | browser T25 |
 | T24 | Receiver | The server booked a scan, the answer got lost, and the transfer is opened again | The screen counts it once | must | browser T24, unit |
 | | Two people | One answers "Set to 0", "No Backorder" or "Take Everything" while the other changed the document | Asked again with what is there now | must | unit |
 | | Receiver | Scans a product with a lot or serial number, forgets the number and scans the next product | Amber, not green; then it says which product was not counted | | browser L06, js, looked at on 360 and 390 px |

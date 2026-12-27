@@ -115,6 +115,7 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
    a work center with allowed operators is refused for anybody else, by the employee of the user, and so is Validate at the last work center. What the tablet
    said was used is not asked again. Without a shop floor Odoo finishes the work orders, as its own button does.
 10. **New order:** New on Manufacturing, or New Manufacturing Order under a scanned product, asks how many, confirms and reserves. Odoo picks the bill of materials.
+    With several warehouses that can make it, there is a button for each: nobody guesses where.
 11. **Scrap** is for a component, says what and how many, and cannot be undone: so it asks. It is booked once, by number, like a scan.
 12. **Rights** are those of Manufacturing and Inventory together.
 

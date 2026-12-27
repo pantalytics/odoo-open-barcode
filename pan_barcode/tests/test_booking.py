@@ -1,5 +1,6 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
+from unittest.mock import patch
 from uuid import uuid4
 
 from odoo.tests import tagged
@@ -289,6 +290,25 @@ class TestBooking(BarcodeCase):
         self._scan(picking, {"product": self.product.id, "qty": 2, "yes": ["over"]})
         self.assertTrue(self.app.validate(picking._name, picking.id)["done"])
         self.assertEqual(self._on_hand(self.product), 6)
+
+    def test_question_of_another_app(self):
+        """Its screen opens as behind Odoo's own button, which adds the views; nothing is done yet."""
+        picking = self._transfer("incoming", (self.product, 1))
+        self._scan(picking, {"product": self.product.id, "qty": 1})
+        action = {
+            "type": "ir.actions.act_window",
+            "name": "Check",
+            "res_model": "res.partner",
+            "view_mode": "form",
+            "target": "new",
+        }
+        with patch.object(
+            type(picking), "button_validate", autospec=True, return_value=action
+        ):
+            answer = self.app.validate(picking._name, picking.id)
+        self.assertFalse(answer["done"])
+        self.assertEqual(answer["action"]["views"], [(False, "form")])
+        self.assertEqual(answer["action"]["target"], "new")
 
     def test_command_sheet(self):
         html = (

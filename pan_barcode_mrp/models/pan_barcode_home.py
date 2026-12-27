@@ -117,6 +117,14 @@ class PanBarcode(models.AbstractModel):
         }
 
     @api.model
+    def _where_to_make(self, product):
+        """The operation types that have a bill of materials for it: with several the user says which."""
+        types = self.env["stock.picking.type"].search(
+            [("code", "=", "mrp_operation"), ("company_id", "=", self.env.company.id)]
+        )
+        return types.filtered(lambda one: self._bom_of(product, one))
+
+    @api.model
     def _bom_of(self, product, picking_type):
         return self.env["mrp.bom"]._bom_find(
             product,
@@ -136,6 +144,15 @@ class PanBarcode(models.AbstractModel):
             if not product or product.uom_id.compare(qty, 0) <= 0:
                 raise Refused("zero", _("Enter how many to make."))
             picking_type = self._readable("stock.picking.type", type_id)
+            if not picking_type:
+                picking_type = self._where_to_make(product)
+            if len(picking_type) > 1 or picking_type.code not in (
+                False,
+                "mrp_operation",
+            ):
+                raise Refused(
+                    "type", _("Choose where to make %s.", product.display_name)
+                )
             bom = self._bom_of(product, picking_type)
             if not bom:
                 raise Refused(
@@ -209,10 +226,16 @@ class PanBarcode(models.AbstractModel):
             domain & Domain("state", "in", WAITING), limit=PAGE
         )
         info["transfers"] += self._order_values(orders)
-        if record._name == "product.product" and self._bom_of(
-            record, self.env["stock.picking.type"]
-        ):
-            info["make"] = self._to_make(record)
+        if record._name == "product.product":
+            types = self._where_to_make(record)
+            info["make"] = [
+                {
+                    **self._to_make(record),
+                    "type": one.id,
+                    "where": one.display_name if len(types) > 1 else "",
+                }
+                for one in types
+            ]
         return info
 
     @api.model

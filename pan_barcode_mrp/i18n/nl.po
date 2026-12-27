@@ -118,6 +118,12 @@ msgid "Cancel the Order"
 msgstr "Order annuleren"
 
 #. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "Choose where to make %s."
+msgstr "Kies waar %s gemaakt wordt."
+
+#. module: pan_barcode_mrp
 #. odoo-javascript
 #: code:addons/pan_barcode_mrp/static/src/order.js:0
 msgid "Components"

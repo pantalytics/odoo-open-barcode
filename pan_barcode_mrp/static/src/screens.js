@@ -77,14 +77,14 @@ patch(Home.prototype, {
     },
 
     async makeOrder(qty) {
-        const { id } = this.state.make;
+        const { id, type } = this.state.make;
         this.state.make = null;
         if (this.state.busy) {
             return;
         }
         this.state.busy = true;
         try {
-            const answer = await callServer("new_order", [id, qty, this.props.typeId || false]);
+            const answer = await callServer("new_order", [id, qty, type || this.props.typeId || false]);
             if (answer.refused) {
                 return this.say("wrong", answer.message);
             }

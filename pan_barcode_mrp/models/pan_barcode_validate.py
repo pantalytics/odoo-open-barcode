@@ -43,7 +43,7 @@ class PanBarcode(models.AbstractModel):
         if todo:
             raise Refused(
                 "steps",
-                _("Work orders to do: %s", ", ".join(todo.mapped("display_name"))),
+                _("Work orders to do: %s", ", ".join(todo.mapped("name"))),
             )
         # Closing is work of the last one there, as on the tablet.
         self._check_allowed(active[-1:].workcenter_id)

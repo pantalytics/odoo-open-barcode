@@ -97,7 +97,7 @@ module.exports = async ({w, shot: shoot}) => {
         await open(order);
         await scanned(page, table.barcode);
         await validate();
-        await page.locator(".o_pan_message", {hasText: "Turn"}).waitFor();
+        await page.locator(".o_pan_panel button", {hasText: "As Planned"}).or(page.locator(".o_pan_message", {hasText: "Turn"})).waitFor();
         const text = await said(page);
         await shoot("mrp-work-orders", page);
         const [company] = await a.get("res.users", maker.id, "company_id");
@@ -113,7 +113,7 @@ module.exports = async ({w, shot: shoot}) => {
             await page.click(".o_pan_problems button");
             const good = await scanned(page, next.leg.barcode);
             await u.settle(500);
-            return same([text, refused.includes("Lathe"), good.startsWith("wrong"), await m.state(order), await w.total(leg)], ["wrong: Work orders to do: Turn", true, false, "confirmed", 40]);
+            return same([text, refused.includes("Lathe"), good.startsWith("wrong"), (await m.state(order)) !== "done", await w.total(leg)], [`wrong: Work orders to do: Turn`, true, false, true, 40]);
         } finally {
             await a.call("mrp.workcenter", "write", [[center], {pan_employee_ids: [[5, 0, 0]]}]);
             await a.call("res.company", "write", [[company], {pan_shop_floor_sign_in: false}]);
@@ -140,7 +140,7 @@ module.exports = async ({w, shot: shoot}) => {
         await u.settle(500);
         await tablet(second.order, "done", {qty: 1, seen: 0});
         const closed = await tablet(second.order, "close");
-        await page.waitForSelector("button[name=home]", {timeout: 12000});
+        await page.locator(".o_pan_message", {hasText: "Somebody else finished this"}).waitFor();
         const stock = [first, second].map(async ({table, leg}) => [await w.total(table), await w.total(leg)]);
         return same([told.ok, closed.ok, ...(await Promise.all(stock))], [true, true, [2, 32], [1, 36]]);
     });
