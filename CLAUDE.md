@@ -11,6 +11,7 @@ Scanning for Odoo 19 Community. [docs/DESIGN.md](docs/DESIGN.md) is the goal and
 | `pan_barcode/static/src/core/` | No Owl, no network: `meaning.js` (what a code is), `transfer.js` and `count.js` (what a scan does), `queue.js` (kept on the device, sent in order), `rows.js` |
 | `pan_barcode/static/src/app/` | The screens |
 | `pan_barcode_batch/` | A batch as a document, installs itself with `stock_picking_batch` |
+| `pan_product_lookup/` | Fills in a new product from its barcode, apart from the app. `services/` is the only way out; tests and lab use `tests/fake.py`, never the real services |
 | `docs/SCENARIOS.md` | One line per expectation, with how it was run |
 | `tools/` | The checks below |
 
@@ -22,6 +23,7 @@ MODULES=pan_barcode tools/ci_test.sh              # one module
 BASE_REF=origin/main tools/ci_version_bump.sh
 ruff check . && ruff format --check .             # the version in .github/workflows/ci.yml
 BASE=http://127.0.0.1:8069 DB=barcode node tools/e2e/run.cjs [transfer] [count] [trouble] [large] [batch] [camera]
+tools/e2e/lookup_lab.sh FOLDER                    # addons path for node tools/e2e/lookup.cjs, with fake services
 ```
 
 The e2e checks need a running Odoo with both modules and admin/admin, and write to its database. CI does not run them: run them by hand.

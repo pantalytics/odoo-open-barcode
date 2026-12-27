@@ -20,6 +20,7 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
 |---|---|---|
 | `pan_barcode` | The scanning screens. Depends on `stock`, `barcodes`, `barcodes_gs1_nomenclature` | LGPL-3 |
 | `pan_barcode_batch`, `pan_barcode_mrp` | Install themselves: batches and waves; components and finished products of a manufacturing order | LGPL-3 |
+| `pan_product_lookup` | Fills in a new product from its barcode. Installed apart, needs only `product` and `base_setup` | LGPL-3 |
 
 ## Decisions
 
@@ -124,8 +125,26 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
 13. **Orders of a subcontractor** are not in the lists: their receipt closes them. Goods on that receipt come from the location on their move, not
     from the vendor of the transfer.
 
+## Product lookup (`pan_product_lookup`)
+
+**Goal:** somebody scans the barcode of a new product and does not have to type what others know already, without a double product or a wrong value.
+
+1. **A button, never by itself.** What was found is shown, somebody chooses, it goes in the form and is saved with it. Ticked is what the product does
+   not have yet. Not ticked: what it has, a price, and a weight without packaging. A price in another currency or for another unit cannot be taken.
+2. **Barcode Lookup first, then Open Food Facts:** who pays for the one expects its answer. The other is asked when the first has nothing or fails.
+3. **What goes out:** the barcode, the key to Barcode Lookup, the user's language to Open Food Facts for the names. Nothing for a wrong check digit, a
+   number for use inside a shop, or a barcode Odoo has already. The app is named, not who uses it.
+4. **What comes in is not trusted:** fixed hosts over https, no redirects, a time and size limit; text without tags; an image is drawn again from its pixels.
+5. **No new categories or attributes.** A category of that name that is there already is taken; color and size go in the internal notes. No tax: a rate of a
+   shop in America is not ours.
+6. **Open Food Facts allows 15 products a minute** for one address: counted per database, for all users. It is named with its licences in the window, and by
+   name on the product. Our users only read, so there are no changes to share back.
+7. **Rights:** who may create products. The key is a system parameter, for administrators.
+8. **For another app:** `pan.product.lookup._find(barcode)` and `_create_values(found)`. Tests and the lab use a service on the same machine.
+
 ## Open
 
+- The product lookup was not tried with the real services: that needs a key. One look-up per variant is not there, only on a product without variants.
 - Finished goods are scrapped in Manufacturing, after Validate. Unbuild is not in the app.
 - Migrate (done 4): barcodes, packagings and nomenclatures are Community's own fields and stay. The settings per operation type of an Enterprise
   backup are not carried over to the `pan_barcode_` fields yet: that mapping belongs in Migrate.

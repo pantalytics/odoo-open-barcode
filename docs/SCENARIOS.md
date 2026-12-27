@@ -188,6 +188,27 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | A04 | User of company A | Scans a transfer of company B | Not opened, and not told what it is; who may work in B is told to switch * | must | unit |
 | A05 | Attacker | Sends a line, lot or location of another transfer with the scan; endless quantities, made-up numbers and ids | Refused, one by one | must | unit |
 
+## Product lookup
+
+`browser` here is `tools/e2e/lookup.cjs`, with both services on the same machine, in the shape of their public documentation. The real ones were not asked.
+
+| Id | Who | What | Expected | Must | How |
+|---|---|---|---|---|---|
+| Q01 | Buyer | Scans a barcode on a new product, applies, saves | Name, image, notes, weight and volume are filled in; no product before Save | must | browser Q01, unit, js |
+| Q02 | Buyer | The barcode is on another product, archived or not, on a packaging, or written with other zeros | Said, with a link; nothing is sent | must | browser Q02, unit |
+| | Buyer | The barcode is on a product of another company | Said without its name; the product can be made for this company | | unit |
+| Q03 | Buyer | The price is in another currency, or the product is sold per kilo | Shown, cannot be taken. A price in our currency is not ticked | must | browser Q03, js, unit |
+| Q04 | Buyer | Looks up food | Open Food Facts is named with its licences; a weight without packaging is not ticked | must | browser Q04, unit, js |
+| Q05 | Buyer | Has filled in a name already | Not ticked, the current value is named; replaced only when ticked | must | browser Q05, js |
+| Q06 | Buyer | Nobody knows the barcode | Said; the barcode itself can be used | must | browser Q06, unit |
+| Q07 | Buyer | Wrong check digit; a number of the shop itself, or with a weight in it | Said, and nothing is sent | must | browser Q07, unit |
+| Q08 | Buyer | Scans twice, or something else after it | Asked once; the next answer replaces the first | | browser Q08 |
+| Q09 | Buyer | The key is wrong, the plan is used up, a service is down, slow or answers nonsense | Said which one and why; the other source is still asked | must | browser Q09 (the key), unit |
+| Q10 | Buyers | More than 15 products a minute at Open Food Facts | Not sent; told how many seconds to wait | must | browser Q10, unit |
+| Q11 | Employee | May not create products | No button, refused over RPC | must | browser Q11, unit |
+| Q12 | Administrator | Sets the key | Shown as dots; other users cannot read it; not in logs, errors or answers | must | browser Q12, unit |
+| Q13 | Attacker | A service sends scripts, a redirect, an image from elsewhere, a file that is no image or a huge one | Text only, not followed, not fetched, no image | must | unit |
+
 ## Settings, coming from Enterprise
 
 | Id | Who | What | Expected | Must | How |

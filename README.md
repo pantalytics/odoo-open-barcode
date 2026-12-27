@@ -10,6 +10,7 @@ how is in [docs/SCENARIOS.md](docs/SCENARIOS.md).
 | `pan_barcode` | The app | `stock`, `barcodes`, `barcodes_gs1_nomenclature` |
 | `pan_barcode_mrp` | Manufacturing orders; installs itself with Manufacturing | `pan_barcode`, `mrp` |
 | `pan_barcode_batch` | Batches and waves; installs itself with Batch Transfers | `pan_barcode`, `stock_picking_batch` |
+| `pan_product_lookup` | Fills in a new product from its barcode. Installed apart, also without the app | `product`, `base_setup` |
 
 All modules are LGPL-3.
 
@@ -26,6 +27,7 @@ All modules are LGPL-3.
 - Without a network it scans on. The scans wait on the device and are booked once, for whoever made them.
 - Two people on one transfer see each other's scans.
 - A sheet with barcodes for Validate, Put in Pack, Undo and others.
+- With Product Lookup: Look Up Barcode on a new product, and choose what to take of what Barcode Lookup or Open Food Facts has.
 
 It books through Odoo's own transfers, manufacturing orders and inventory adjustments. Users need the rights of Inventory, and of
 Manufacturing for its orders. Next to the shop floor tablets of Open Manufacturing, its quality checks and allowed operators hold for a
@@ -36,6 +38,10 @@ scanner too.
 1. Put this folder on `addons_path`, next to Odoo's own.
 2. Restart Odoo, choose Update Apps List, and install Open Barcode.
 3. The menu Barcode is there for users of Inventory. Settings are on each operation type, tab Barcode.
+
+Product Lookup is installed by itself. Under Settings > General Settings > Integrations you enter your own key of Barcode Lookup, a paid
+service, and turn Open Food Facts (free, food only) on or off. Only the barcode is sent, and to Open Food Facts your language, when
+somebody presses Look Up. It was tried with fake services that answer as their documentation says, not with the real ones.
 
 A scanner has to type like a keyboard and end with Enter or Tab. The camera needs https. The sheet with commands is under
 Inventory > Configuration > Settings.

@@ -41,7 +41,7 @@ There: SCENARIOS.md shows it. Order: what a small European company uses most com
 | List of product barcodes | Fill in many at once | missing | | 15 |
 | Install as an app on a phone | From the browser | missing | | 16 |
 | RFID and EPC | A reader reads all tags at once | not doing | Needs special readers; few small companies have them | |
-| Barcode Lookup | A paid database fills in a new product | not doing | American, paid, needs a contract. A lookup of our own is for later | |
+| Barcode Lookup | A paid database fills in a new product: name, price, description, tax, image, weight, attributes, category, volume | partly | Q01 to Q13: `pan_product_lookup`, with the same service and the customer's own key, and Open Food Facts for free. By a button, you choose what to take. Color and size go in the notes, not in attributes; no tax. Not tried with the real services | |
 | Demo barcodes to print | A sheet with test products | not doing | It is for trying the app out, not for work | |
 | Printing straight to a printer | With the IoT box | not doing | Odoo's own hardware and subscription. The browser prints | |
 | Work order commands | Start, pause, done by barcode | not doing | The shop floor of Open Manufacturing does work orders | |
