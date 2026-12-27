@@ -10,6 +10,7 @@ const UNIT = 1;
 const FIELDS = ["name", "barcode", "description", "image_1920", "categ_id", "weight", "volume", "list_price"];
 const EMPTY = { fields: FIELDS, currency: EUR, uom: UNIT, list_price: 1 };
 const PRICE = { amount: 39.95, currency: "EUR", currency_id: EUR, uom_id: UNIT, store: "Euro Store" };
+const DOLLARS = { ...PRICE, amount: 41.38, currency: "USD", currency_id: 3, store: "Dollar Store" };
 const ANSWER = {
     state: "found",
     barcode: "3017620422003",
@@ -24,13 +25,12 @@ const ANSWER = {
         net: false,
         volume: 0.2,
         volume_unit: "m³",
-        price: PRICE,
+        prices: [DOLLARS, PRICE],
     },
 };
 
 const ticked = (rows) => rows.filter((row) => row.take).map((row) => row.field);
 const row = (answer, now, field) => rowsOf(answer, now).find((one) => one.field === field);
-const withPrice = (price) => ({ ...ANSWER, values: { ...ANSWER.values, price: { ...PRICE, ...price } } });
 
 test("a new product: everything is ticked but the price", () => {
     const rows = rowsOf(ANSWER, EMPTY);
@@ -64,9 +64,10 @@ test("what the product has stays, unless it is ticked", () => {
 test("a price in another currency or for another unit cannot be taken", () => {
     const own = row(ANSWER, EMPTY, "list_price");
     expect([own.allowed, own.take, own.shown, own.note]).toEqual([true, false, "39.95 EUR", "Euro Store"]);
-    const dollars = withPrice({ currency: "USD", currency_id: false });
+    const only = (price) => ({ ...ANSWER, values: { ...ANSWER.values, prices: [price] } });
     for (const [answer, now, note] of [
-        [dollars, EMPTY, "other currency"],
+        [only(DOLLARS), EMPTY, "other currency"],
+        [only({ ...DOLLARS, currency_id: false }), { ...EMPTY, currency: false }, "other currency"],
         [ANSWER, { ...EMPTY, currency: 2 }, "other currency"],
         [ANSWER, { ...EMPTY, uom: 12 }, "price is per unit"],
     ]) {

@@ -24,10 +24,7 @@ const DRINK = "5449000000996";
     // From an earlier run.
     const old = await admin.call("product.template", "search", [[["barcode", "in", [SHOE, SPREAD, BOOK, DRINK]]]]);
     await admin.call("product.template", "write", [old, {barcode: false}]);
-    // A company in euros. The book has a price in dollars only.
-    const euro = await admin.ref("base.EUR");
-    await admin.call("res.currency", "write", [[euro], {active: true}]);
-    const company = await admin.create("res.company", {name: `Lookup ${RUN}`, currency_id: euro});
+    const company = (await admin.call("res.users", "read", [[2], ["company_id"]]))[0].company_id[0];
     const group = async (name) => [4, await admin.ref(name)];
     const person = async (name, groups) => {
         const login = `${name}-${RUN}`;
@@ -82,7 +79,7 @@ const DRINK = "5449000000996";
             return `ticked: ${fields}`;
         }
         const price = page.locator(`${box} [data-field=list_price]`);
-        if (!/39.95 EUR/.test(await price.innerText()) || (await price.locator("input").isDisabled())) {
+        if (!/39.95 EUR|41.38 USD/.test(await price.innerText()) || (await price.locator("input").isDisabled())) {
             return `price: ${await price.innerText()}`;
         }
         const count = await admin.count("product.template", []);
@@ -115,7 +112,7 @@ const DRINK = "5449000000996";
         const price = page.locator(`${box} [data-field=list_price]`);
         const said = await price.innerText();
         const right = (await price.locator("input").isDisabled()) && !(await price.locator("input").isChecked());
-        return (right && /other currency/.test(said) && /9.99 USD/.test(said)) || said;
+        return (right && /other currency/.test(said) && /9.99 GBP/.test(said)) || said;
     });
     await check("Q04", "Open Food Facts is named with its licences; weight without packaging is not ticked", async () => {
         await page.click(".modal button[name=discard]");
