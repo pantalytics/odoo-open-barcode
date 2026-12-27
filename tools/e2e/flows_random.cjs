@@ -261,7 +261,9 @@ module.exports = async ({w}) => {
         while (await panel(who).count()) {
             const buttons = panel(who).locator(".btn-lg");
             const last = (await buttons.count()) - 1;
-            const answer = random() < 0.6 ? int(0, last - 1) : last;
+            // The code has several numbers in it: nobody says it is one.
+            const most = /one number or several/.test(text) ? 0 : last - 1;
+            const answer = random() < 0.6 ? int(0, most) : last;
             floor.note(`${who.name} ? ${text} -> ${await buttons.nth(answer).innerText()}`);
             text = await press(who, buttons.nth(answer));
         }
