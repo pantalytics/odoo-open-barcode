@@ -672,7 +672,9 @@ test("what a move says more, and the date of a lot, are on the row", () => {
     work.moves = [{ ...work.moves[0], text: "Keep cold" }];
     work.records.add({ records: { lots: [{ id: 1, name: "L1", product: GLUE, expires: "01/31/2020", expired: true }] } });
     scan(work, "GLUE", "L1");
-    const [row] = buildRows(work);
-    expect(row.text).toBe("Keep cold");
-    expect(row.details.filter((line) => line.expired).map((line) => line.expires)).toEqual(["01/31/2020"]);
+    // One row for what waits, one for what was taken from A.
+    const rows = buildRows(work);
+    expect(rows.map((row) => row.text)).toEqual(["Keep cold", "Keep cold"]);
+    const dates = rows.map((row) => [row.location, row.details.filter((line) => line.expired).map((line) => line.expires)]);
+    expect(dates).toEqual([["Stock", []], ["A", ["01/31/2020"]]]);
 });
