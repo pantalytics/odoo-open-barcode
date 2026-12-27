@@ -106,9 +106,8 @@ class PanBarcode(models.AbstractModel):
             [("product_id", "=", product.id)]
             + [(name, "=", piece[name].id) for name in ("location_id", "package_id")]
         )
-        there = sum(
-            quant.quantity for quant in quants if is_it(quant, quant.lot_id.name)
-        )
+        own = quants.filtered(lambda quant: is_it(quant, quant.lot_id.name))
+        there = sum(own.mapped("quantity"))
         lines = self._open_moves(document).move_line_ids
         taken = sum(
             line.quantity_product_uom
@@ -132,14 +131,22 @@ class PanBarcode(models.AbstractModel):
                     piece["lot_id"], elsewhere.package_id or elsewhere.location_id
                 )
         if "stock" not in yes:
+            names = {
+                "product": " ".join(
+                    filter(None, [product.display_name, self._lot_name(piece)])
+                ),
+                "place": (piece["package_id"] or piece["location_id"]).display_name,
+            }
+            if self._count_hidden(own):
+                raise Refused(
+                    "stock",
+                    _("Odoo has less of %(product)s in %(place)s.", **names),
+                )
             raise Refused(
                 "stock",
                 _(
                     "Odoo has %(there)s of %(product)s in %(place)s.",
                     there=f"{there - taken:g}",
-                    product=" ".join(
-                        filter(None, [product.display_name, self._lot_name(piece)])
-                    ),
-                    place=(piece["package_id"] or piece["location_id"]).display_name,
+                    **names,
                 ),
             )

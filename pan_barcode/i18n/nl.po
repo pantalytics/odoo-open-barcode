@@ -1046,6 +1046,13 @@ msgstr "OK"
 #. odoo-javascript
 #. odoo-python
 #: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Odoo has less of %(product)s in %(place)s."
+msgstr "Volgens Odoo ligt er minder van %(product)s in %(place)s."
+
+#. module: pan_barcode
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_check.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "Odoo has %(there)s of %(product)s in %(place)s."
 msgstr "Volgens Odoo ligt er %(there)s van %(product)s in %(place)s."
 

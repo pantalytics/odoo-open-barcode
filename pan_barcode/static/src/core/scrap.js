@@ -156,11 +156,6 @@ export class Scraps extends Lines {
         return Math.max(this.round(there - (this.document.open ? taken : 0)), 0);
     }
 
-    /** A count does not tell how many there are: then this does not either. */
-    isHidden(piece) {
-        return this.quantsAt(piece).some((quant) => quant.hidden);
-    }
-
     tooMany({ name, unit, place, piece }, qty) {
         if (this.isHidden(piece)) {
             return _t("%(name)s: not that many to scrap. %(place)s", { name, place });
