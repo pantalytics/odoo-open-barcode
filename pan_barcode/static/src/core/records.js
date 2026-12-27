@@ -98,13 +98,15 @@ export class Records {
         return this._locations.get(code);
     }
 
+    /** Whether a package is this one, or is in it. */
+    isIn(id, pack) {
+        const path = this.packages.get(id)?.path;
+        return id === pack.id || Boolean(path && pack.path && path.startsWith(pack.path));
+    }
+
     /** What is in a package, packages in it included. */
     contents(pack) {
-        const inside = (id) => {
-            const path = this.packages.get(id)?.path;
-            return id === pack.id || Boolean(path && pack.path && path.startsWith(pack.path));
-        };
-        return [...this.stock.values()].flat().filter((quant) => quant.package && inside(quant.package));
+        return [...this.stock.values()].flat().filter((quant) => quant.package && this.isIn(quant.package, pack));
     }
 
     /** `qty` of one unit in another, or null when they do not measure the same. */

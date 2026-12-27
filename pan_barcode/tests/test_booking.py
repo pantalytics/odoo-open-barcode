@@ -293,6 +293,26 @@ class TestBooking(BarcodeCase):
         self.assertEqual(package.location_id, self.customers)
         self.assertEqual(sum(package.quant_ids.mapped("quantity")), 5)
 
+    def test_a_package_that_something_was_put_in_stays(self):
+        """It cannot stay where it stands and go along: that was only told when validating."""
+        shelf = self.env["stock.location"].create(
+            {"name": "Shelf", "location_id": self.stock.id}
+        )
+        package = self.env["stock.package"].create({"name": "BOX"})
+        self._put(self.product, 3, location=shelf, package_id=package)
+        self._put(self.product, 5)
+        picking = self._transfer("internal")
+        one = {"product": self.product.id, "yes": ["add"]}
+        [scanned] = self._scan(picking, one)
+        pack = {"kind": "pack", "package": package.id, "of": [scanned["uid"]]}
+        take = {"kind": "take", "package": package.id, "yes": ["add"]}
+        self.assertEqual(
+            self._codes(self._scan(picking, pack, take)), ["ok", "package"]
+        )
+        self.assertTrue(self.app.validate(picking._name, picking.id)["done"])
+        self.assertEqual(package.location_id, shelf)
+        self.assertEqual(sum(package.quant_ids.mapped("quantity")), 4)
+
     def test_return(self):
         self._put(self.product, 2)
         picking = self._transfer("outgoing", (self.product, 2))

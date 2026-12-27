@@ -263,6 +263,13 @@ msgstr ""
 
 #. module: pan_barcode
 #. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode/models/pan_barcode_place.py:0 code:addons/pan_barcode/static/src/core/transfer.js:0
+msgid "Products were put in %s. Undo that to move it."
+msgstr ""
+
+#. module: pan_barcode
+#. odoo-javascript
 #: code:addons/pan_barcode/static/src/core/transfer.js:0
 msgid "%s was scanned by somebody else."
 msgstr ""

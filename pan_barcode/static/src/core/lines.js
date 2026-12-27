@@ -69,6 +69,11 @@ export class Lines extends Work {
         return this.lines.find((line) => line.picked && line.outer && around.includes(line.outer));
     }
 
+    /** Whether something was put in this package, or in one that is in it. */
+    isFilled(pack) {
+        return this.lines.some((line) => line.picked && line.result && this.records.isIn(line.result, pack));
+    }
+
     /** Whether the location of a package was scanned, or it stands there already. */
     isSettled(pack) {
         const inside = this.goesWith(pack);

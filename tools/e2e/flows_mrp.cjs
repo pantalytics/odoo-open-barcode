@@ -363,6 +363,7 @@ module.exports = async ({w, u: other, shot: shoot}) => {
         await page.route("**/pan.barcode/save", (route) => route.abort("connectionreset"));
         await scan(page, ...Array(6).fill(leg.barcode), ...Array(3).fill(table.barcode));
         await page.waitForSelector(".o_pan_offline");
+        await page.locator(".o_pan_row", {hasText: "Gate"}).filter({hasText: "3"}).waitFor();
         const before = await rows();
         await page.unroute("**/pan.barcode/save");
         await page.click(".o_pan_offline button");

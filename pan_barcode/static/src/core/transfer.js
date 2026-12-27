@@ -576,6 +576,10 @@ export class Transfer extends Lines {
         if (this.taken(contents)) {
             return wrong(_t("%s was already scanned.", pack.name));
         }
+        // What was put in it stays where it stands: it cannot go along any more.
+        if (this.staysWhole && this.isFilled(pack)) {
+            return wrong(_t("Products were put in %s. Undo that to move it.", pack.name));
+        }
         if (contents.some((quant) => this.needsPlace(null, quant.location))) {
             return wrong(_t("Scan the location first"));
         }

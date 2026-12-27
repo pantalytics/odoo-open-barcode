@@ -96,7 +96,7 @@ module.exports = async ({w, u, shot, press, open}) => {
         await shot("batch-boxes");
         const colours = await page.locator(".o_pan_transfer").evaluateAll((all) => new Set(all.map((one) => getComputedStyle(one).borderLeftColor)).size);
         const complete = await page.locator(".o_pan_transfer_name.text-success .fa-check").count();
-        const other = await scanned(page, `PACK-N${w.code}`);
+        const other = await scanned(page, `PACK-O${w.code}`);
         await scanned(page, x.barcode);
         await press("validate");
         await page.waitForSelector("button[name=home]");
@@ -104,6 +104,6 @@ module.exports = async ({w, u, shot, press, open}) => {
         const got = {};
         lines.forEach((line) => (got[`${line.picking_id[1]} ${line.result_package_id[1]}`] = (got[`${line.picking_id[1]} ${line.result_package_id[1]}`] || 0) + line.quantity));
         return same([boxes.every((name) => planned.includes(name)), texts, colours, complete > 0, other.startsWith("Packed"), got],
-            [true, [boxes[0], boxes[0], boxes[1]].map((name) => `To ${name}`), 2, true, true, {[`${t[0].name} ${boxes[0]}`]: 2, [`${t[1].name} PACK-N${w.code}`]: 1, [`${t[1].name} ${boxes[1]}`]: 1}]);
+            [true, [boxes[0], boxes[0], boxes[1]].map((name) => `To ${name}`), 2, true, true, {[`${t[0].name} ${boxes[0]}`]: 2, [`${t[1].name} PACK-O${w.code}`]: 1, [`${t[1].name} ${boxes[1]}`]: 1}]);
     });
 };

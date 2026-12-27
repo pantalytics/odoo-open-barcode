@@ -349,10 +349,16 @@ class PanBarcode(models.AbstractModel):
         for quant in quants:
             if not self._within(quant.location_id, source):
                 self._is_elsewhere(package, quant.location_id)
-        if self._open_moves(document).move_line_ids.filtered(
-            lambda line: line.picked and line.package_id in quants.package_id
-        ):
+        picked = self._open_moves(document).move_line_ids.filtered("picked")
+        if picked.package_id & quants.package_id:
             raise Refused("package", _("%s was already scanned.", package.name))
+        # What was put in it stays where it stands: it cannot go along any more.
+        inside = self.env["stock.package"].search([("id", "child_of", package.ids)])
+        if self._stays_whole(document) and picked.result_package_id & inside:
+            raise Refused(
+                "package",
+                _("Products were put in %s. Undo that to move it.", package.name),
+            )
         self._check_contents(document, package, quants, scan)
         whole = self._stays_whole(document)
         booked = []

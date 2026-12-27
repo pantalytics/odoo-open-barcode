@@ -422,6 +422,17 @@ describe("packages", () => {
         expect(other.picked(NUT)).toBe(5);
     });
 
+    test("a package that something was put in does not go along any more", () => {
+        const work = move([], { stock });
+        scan(work, "NUT", "PACK6").choices[0].answer();
+        for (const code of ["PACK6", "PALLET"]) {
+            const last = scan(work, code);
+            expect([last.ok, last.message, last.choices]).toEqual([false, `Products were put in ${code}. Undo that to move it.`, undefined]);
+        }
+        expect(scan(work, "PACK7").ok).toBe(true);
+        expect(work.picked(NUT)).toBe(1);
+    });
+
     test("a package that stands somewhere: what goes in it goes there", () => {
         const work = receipt([[NUT, 5]]);
         scan(work, "NUT", "PACK6");
