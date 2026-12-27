@@ -5,9 +5,12 @@ import { isThere } from "./count";
 const COLOURS = 8;
 
 function detail(work, line, counting, done) {
+    const dated = line.expires ? line : work.records.lotsNamed(line.lot_name).find((lot) => lot.product === line.product);
     const parts = {
         id: line.id,
         lot: line.lot_name || "",
+        expires: dated?.expires || "",
+        expired: Boolean(dated?.expired),
         package: work.records.name("packages", line.package),
         owner: work.records.name("owners", line.owner),
         qty: line.picked ? line.base : 0,
@@ -120,6 +123,10 @@ export function buildRows(work, before = new Map()) {
     const counting = work.document.model === "stock.location";
     const built = counting ? countRows(work) : transferRows(work);
     const done = complete(work);
+    const texts = new Map(); // what a move says more than its product
+    for (const { product, text } of work.moves) {
+        text && texts.set(product, [...new Set([...(texts.get(product) || []), text])]);
+    }
     const rows = [...built.values()].map((row) => {
         const product = work.product(row.product);
         const values = {
@@ -127,6 +134,7 @@ export function buildRows(work, before = new Map()) {
             product: row.product,
             name: product.name,
             code: product.code,
+            text: (texts.get(row.product) || []).join("\n"),
             barcode: product.barcode,
             tracked: work.isTracked(product),
             unit: work.unit(product.uom),

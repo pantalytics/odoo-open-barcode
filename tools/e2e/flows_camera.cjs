@@ -79,7 +79,7 @@ module.exports = async ({w, u, picker, press, open}) => {
             await browser.close();
         }
     });
-    await check("S03", "the sheet with commands is a PDF, and its codes work", async () => {
+    await check("S03", "the sheet is a PDF, commands and operation types, and its codes work", async () => {
         const res = await w.admin.fetch(`/report/pdf/pan_barcode.command_sheet/1`);
         const pdf = Buffer.from(await res.arrayBuffer());
         if (process.env.SHOTS) {
@@ -89,6 +89,7 @@ module.exports = async ({w, u, picker, press, open}) => {
         await open(await w.transfer("in", [[x, 2]]));
         await scanned(u.page, x.barcode);
         const undone = await scanned(u.page, "OBTUNDO");
-        return same([pdf.subarray(0, 5).toString(), (pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length, /wrong/.test(undone)], ["%PDF-", 1, false]);
+        const pages = (pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length;
+        return same([pdf.subarray(0, 5).toString(), pages > 1, /wrong/.test(undone)], ["%PDF-", true, false]);
     });
 };

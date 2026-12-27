@@ -290,6 +290,15 @@ class TestOrderClose(OrderCase):
             with self.subTest(code=code):
                 self.assertEqual(self.app.new_order(*args)["refused"], code)
 
+    def test_barcode_of_the_type(self):
+        """It opens a new order: the next scan is what is made."""
+        self.make.barcode = "TYPE-MAKE"
+        found = self.app.scan(["TYPE-MAKE"])
+        self.assertEqual(
+            (found["kind"], found["id"], found["code"], found["new"]),
+            ("type", self.make.id, "mrp_operation", True),
+        )
+
     def test_new_order_once(self):
         """Asked again after a lost answer it is the same order, and only for who asked."""
         args = (self.table.id, 3, self.make.id, "number-of-the-screen")

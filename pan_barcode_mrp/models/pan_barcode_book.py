@@ -20,10 +20,7 @@ class PanBarcode(models.AbstractModel):
             return super()._apply(document, scan)
         if document.state == "draft":
             document.action_confirm()
-        if scan.get("kind") == "scrap" and self._is_open(document):
-            result = self._scrap(document, scan)
-        else:
-            result = super()._apply(document, scan)
+        result = super()._apply(document, scan)
         self._check_worker(document, result[0])
         self._tell_order(document, result[0])
         return result
@@ -316,56 +313,33 @@ class PanBarcode(models.AbstractModel):
             return {"refused": "lot", "message": str(error)}
 
     @api.model
-    def _scrap(self, document, scan):
-        """A component that is broken: off the stock now, and on the order as scrap. Not what was
-        scanned for the order: that is in the product."""
-        product = self._readable("product.product", scan.get("product"))
+    def _scraps_now(self, document):
+        """An order that is done has its own scrap in Inventory."""
+        if document._name == ORDER:
+            return self._is_open(document)
+        return super()._scraps_now(document)
+
+    @api.model
+    def _check_scrap(self, document, product):
+        """A component that is broken. Not what was scanned for the order: that is in the product."""
+        if document._name != ORDER:
+            return super()._check_scrap(document, product)
         if product in self._made(document):
             raise Refused(
                 "scrap",
                 _("Validate first. Then scrap %s in Inventory.", product.display_name),
             )
-        used = self._open_moves(document).product_id
-        if product not in used:
+        if not product or product not in self._open_moves(document).product_id:
             raise Refused("extra", self._extra_text(document, product))
-        piece = self._piece(document, {**scan, "uom": False})
-        qty = product.uom_id.round(self._quantity(scan.get("qty")))
-        if product.uom_id.compare(qty, 0) <= 0:
-            raise Refused("zero", _("A quantity of 0 was not booked."))
-        if self._tracked(product, document.picking_type_id):
-            if not piece["lot_id"]:
-                raise Refused(
-                    "lot",
-                    _("Scan the lot or serial number of %s.", product.display_name),
-                )
-            if product.tracking == "serial" and product.uom_id.compare(qty, 1):
-                raise Refused(
-                    "serial",
-                    _(
-                        "%s is a serial number: it is one piece.",
-                        piece["lot_id"].name,
-                    ),
-                )
-        self._check_here(document, product, piece["location_id"], scan.get("here"))
-        self._check_stock(document, piece, qty, [])
-        moves = document.move_raw_ids.filtered(lambda move: move.product_id == product)
-        picked = moves.move_line_ids.filtered("picked")
-        self.env["stock.scrap"].create(
-            {
-                "product_id": product.id,
-                "product_uom_id": product.uom_id.id,
-                "scrap_qty": qty,
-                "lot_id": piece["lot_id"].id,
-                "package_id": piece["package_id"].id,
-                "owner_id": piece["owner_id"].id,
-                "location_id": piece["location_id"].id,
-                "production_id": document.id,
-                "company_id": document.company_id.id,
-            }
-        ).do_scrap()
-        # Odoo takes a lot that is scrapped for not used: what was scanned of it still is.
-        picked.exists().picked = True
-        for move in self._open_moves(document) & moves:
-            if not any(move.move_line_ids.mapped("picked")):
-                move._action_assign()
-        return product, [], {}
+
+    @api.model
+    def _scrap_piece(self, document, product, scan):
+        if document._name == ORDER:
+            return self._piece(document, {**scan, "uom": False})
+        return super()._scrap_piece(document, product, scan)
+
+    @api.model
+    def _scrap_for(self, document, product, scan):
+        if document._name == ORDER:
+            return {"production_id": document.id}
+        return super()._scrap_for(document, product, scan)

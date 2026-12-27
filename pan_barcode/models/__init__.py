@@ -17,6 +17,9 @@ from . import pan_barcode_home
 from . import pan_barcode_filter
 from . import pan_barcode_label
 from . import pan_barcode_hand
+from . import pan_barcode_scrap
+from . import pan_barcode_print
+from . import pan_barcode_details
 from . import stock_move_line
 from . import stock_picking
 from . import stock_quant

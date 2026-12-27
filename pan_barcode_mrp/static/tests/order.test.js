@@ -238,7 +238,9 @@ describe("by hand", () => {
         work.startScrap();
         const asked = scan(work, BOLT_CODE);
         expect(asked.keypad).toBe(undefined);
-        expect(asked.choices[0].answer().ops[0]).toMatchObject({ kind: "scrap", qty: 1, hand: [] });
+        const sure = asked.choices[0].answer();
+        expect([sure.keypad, sure.ask]).toEqual([undefined, ["Bolt: 1 Units"]]);
+        expect(sure.choices[0].answer().ops[0]).toMatchObject({ kind: "scrap", qty: 1, hand: [] });
     });
 
     test("product required", () => {

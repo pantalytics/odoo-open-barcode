@@ -11,12 +11,6 @@ msgstr ""
 
 #. module: pan_barcode_mrp
 #. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "%(name)s: only %(qty)s %(unit)s to scrap. %(place)s"
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
 #. odoo-python
 #: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
 msgid "%(order)s makes lot %(lot)s."
@@ -55,12 +49,6 @@ msgid "%s is a manufacturing order, not a lot number."
 msgstr ""
 
 #. module: pan_barcode_mrp
-#. odoo-python
-#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0
-msgid "%s is a serial number: it is one piece."
-msgstr ""
-
-#. module: pan_barcode_mrp
 #. odoo-javascript
 #. odoo-python
 #: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
@@ -83,13 +71,6 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
 msgid "%s: the bill of materials does not allow another quantity."
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
-#. odoo-python
-#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "A quantity of 0 was not booked."
 msgstr ""
 
 #. module: pan_barcode_mrp
@@ -134,7 +115,7 @@ msgid "Components"
 msgstr ""
 
 #. module: pan_barcode_mrp
-#: model:ir.model.fields,field_description:pan_barcode_mrp.field_mrp_production__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_lot__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_picking_type__display_name
+#: model:ir.model.fields,field_description:pan_barcode_mrp.field_change_production_qty__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_mrp_production__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_lot__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_picking_type__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -152,24 +133,12 @@ msgstr ""
 
 #. module: pan_barcode_mrp
 #. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "From %s"
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
 #: code:addons/pan_barcode_mrp/static/src/screens.js:0
 msgid "How many to make?"
 msgstr ""
 
 #. module: pan_barcode_mrp
-#. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "How many to scrap?"
-msgstr ""
-
-#. module: pan_barcode_mrp
-#: model:ir.model.fields,field_description:pan_barcode_mrp.field_mrp_production__id model:ir.model.fields,field_description:pan_barcode_mrp.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_lot__id model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_picking_type__id
+#: model:ir.model.fields,field_description:pan_barcode_mrp.field_change_production_qty__id model:ir.model.fields,field_description:pan_barcode_mrp.field_mrp_production__id model:ir.model.fields,field_description:pan_barcode_mrp.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_lot__id model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_picking_type__id
 msgid "ID"
 msgstr ""
 
@@ -272,6 +241,12 @@ msgid "Picking Type"
 msgstr ""
 
 #. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode.py:0
+msgid "Production Order"
+msgstr ""
+
+#. module: pan_barcode_mrp
 #: model_terms:ir.ui.view,arch_db:pan_barcode_mrp.mrp_production_form_view
 msgid "Scan"
 msgstr ""
@@ -295,12 +270,6 @@ msgid "Scan the component to scrap"
 msgstr ""
 
 #. module: pan_barcode_mrp
-#. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "Scan the location first"
-msgstr ""
-
-#. module: pan_barcode_mrp
 #. odoo-python
 #: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
 msgid "Scan the lot or serial number of %s."
@@ -314,32 +283,8 @@ msgstr ""
 
 #. module: pan_barcode_mrp
 #. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0 code:addons/pan_barcode_mrp/static/src/screens.js:0
-msgid "Scrap"
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
 #: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "Scrap %s"
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "Scrap %s?"
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/screens.xml:0
 msgid "Scrap a Component"
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "Scrapped: %s"
 msgstr ""
 
 #. module: pan_barcode_mrp
@@ -381,12 +326,6 @@ msgstr ""
 #. odoo-python
 #: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
 msgid "This is for users of Manufacturing."
-msgstr ""
-
-#. module: pan_barcode_mrp
-#. odoo-javascript
-#: code:addons/pan_barcode_mrp/static/src/order.js:0
-msgid "Undone"
 msgstr ""
 
 #. module: pan_barcode_mrp

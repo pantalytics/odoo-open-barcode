@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { allowTranslations } from "@web/../tests/web_test_helpers";
 import { buildRows } from "@pan_barcode/core/rows";
-import { A, B, BOLT, confirm, CUSTOMER, delivery, DRILL, ELSEWHERE, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, VENDOR, waiting } from "./kit";
+import { A, B, BOLT, confirm, CUSTOMER, delivery, DRILL, ELSEWHERE, GLUE, gs1, line, move, NUT, payload, picked, quant, receipt, refuse, scan, SPICE, STOCK, UNIT, VENDOR, waiting } from "./kit";
 
 describe.current.tags("headless");
 beforeEach(allowTranslations);
@@ -607,4 +607,99 @@ describe("with the server", () => {
         const changed = after.filter((row) => before.get(row.key) !== row);
         expect(changed.map((row) => [row.name, row.done, row.asked, row.status])).toEqual([["Nut", 1, 9, "part"]]);
     });
+});
+
+describe("scrap", () => {
+    const stock = [quant(BOLT, A, 5), quant(BOLT, B, 5), quant(GLUE, A, 3, { lot: 1 })];
+
+    test("from a delivery: where, how many, and yes; it is not for the customer", () => {
+        const work = delivery([[BOLT, 4]], { stock });
+        scan(work, "LOC-A", BOLT_CODE);
+        work.startScrap();
+        // A was scanned to take from: it is broken there.
+        const { keypad } = scan(work, BOLT_CODE);
+        expect([keypad.name, keypad.place]).toEqual(["Scrap Bolt", "From A"]);
+        expect(work.setQuantity(keypad, 5).message).toBe("Bolt: only 4 Units to scrap. From A");
+        const [op] = work.setQuantity(keypad, 2).choices[0].answer().ops;
+        expect(op).toMatchObject({ kind: "scrap", product: BOLT, qty: 2, uom: UNIT, location: A, package: false, owner: false });
+        expect(work.picked(BOLT)).toBe(1);
+        // The next scan is for the customer again.
+        scan(work, BOLT_CODE);
+        expect(work.picked(BOLT)).toBe(2);
+    });
+
+    test("in several places somebody says where, or scans it first", () => {
+        const work = delivery([[BOLT, 4]], { stock });
+        work.startScrap();
+        const asked = scan(work, BOLT_CODE);
+        expect(asked.choices.map((choice) => choice.label)).toEqual(["A: 5 Units", "B: 5 Units"]);
+        expect(asked.choices[1].answer().keypad.place).toBe("From B");
+        expect(work.scraps).toBe(false);
+        work.startScrap();
+        expect(scan(work, "LOC-Elsewhere").ok).toBe(false);
+        expect(scan(work, "LOC-B", BOLT_CODE).keypad.place).toBe("From B");
+        // Where the next piece for the customer is taken did not change.
+        expect(work.here).toBe(null);
+    });
+
+    test("where it is from can be typed, unless it has to be scanned", () => {
+        const work = delivery([[BOLT, 4]], { stock });
+        work.startScrap();
+        work.scan({ location: B, typed: true });
+        const { keypad } = scan(work, BOLT_CODE);
+        expect(work.setQuantity(keypad, 1).choices[0].answer().ops[0]).toMatchObject({ location: B, here: B, hand: ["source"] });
+        const strict = delivery([[BOLT, 4]], { stock, type: { source: "required" } });
+        strict.startScrap();
+        expect(scan(strict, BOLT_CODE).message).toBe("Scan the location first");
+        expect(strict.scan({ location: B, typed: true }).message).toBe("Locations cannot be entered by hand here.");
+        expect(scan(strict, "LOC-B", BOLT_CODE).keypad.place).toBe("From B");
+        expect(scan(strict, "BOLT,NUT").ok).toBe(false);
+    });
+
+    test("what a count hides is not told", () => {
+        const hidden = stock.map((one) => ({ ...one, hidden: true }));
+        const work = delivery([[BOLT, 4]], { stock: hidden });
+        work.startScrap();
+        const { choices } = scan(work, BOLT_CODE);
+        expect(choices.map((choice) => choice.label)).toEqual(["A", "B"]);
+        const { keypad } = choices[0].answer();
+        expect(work.setQuantity(keypad, 6).message).toBe("Bolt: not that many to scrap. From A");
+    });
+
+    test("after Validate: where the goods went, and only with them here", () => {
+        const done = { open: false, state: "done" };
+        const work = move([[BOLT, 2]], { ...done, dest: B, stock: [quant(BOLT, B, 2)] });
+        expect(scan(work, BOLT_CODE).message).toMatch("already done");
+        work.startScrap();
+        expect(scan(work, "LOC-A").ok).toBe(false);
+        expect(scan(work, BOLT_CODE).keypad.place).toBe("From B");
+        expect(work.scan({ product: BOLT }).ok).toBe(false);
+        expect(delivery([[BOLT, 2]], done).startScrap().ok).toBe(false);
+        expect(move([[BOLT, 2]], { ...done, state: "cancel" }).startScrap().ok).toBe(false);
+        expect(receipt([[BOLT, 2]]).startScrap().message).toMatch("Validate");
+    });
+
+    test("not of another product, nor a lot that is not there; undo stops it", () => {
+        const work = delivery([[BOLT, 4], [GLUE, 1]], { stock });
+        work.startScrap();
+        expect(scan(work, "NUT").message).toBe("Nut is not on this transfer.");
+        expect(scan(work, "GLUE").hold).toBe(true);
+        expect(scan(work, "L2").ok).toBe(false);
+        expect(scan(work, "L1").keypad.name).toBe("Scrap Glue L1");
+        work.startScrap();
+        work.undo();
+        expect([work.scraps, work.pending.length]).toEqual([false, 0]);
+    });
+});
+
+test("what a move says more, and the date of a lot, are on the row", () => {
+    const work = delivery([[GLUE, 2]], { stock: [quant(GLUE, A, 3, { lot: 1 })] });
+    work.moves = [{ ...work.moves[0], text: "Keep cold" }];
+    work.records.add({ records: { lots: [{ id: 1, name: "L1", product: GLUE, expires: "01/31/2020", expired: true }] } });
+    scan(work, "GLUE", "L1");
+    // One row for what waits, one for what was taken from A.
+    const rows = buildRows(work);
+    expect(rows.map((row) => row.text)).toEqual(["Keep cold", "Keep cold"]);
+    const dates = rows.map((row) => [row.location, row.details.filter((line) => line.expired).map((line) => line.expires)]);
+    expect(dates).toEqual([["Stock", []], ["A", ["01/31/2020"]]]);
 });

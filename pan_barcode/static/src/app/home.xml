@@ -48,6 +48,7 @@
                         </button>
                     </div>
                 </t>
+                <button t-if="installs" type="button" class="btn btn-link btn-lg w-100 mt-3" name="install" t-on-click="install"><i class="fa fa-mobile me-2"/>Install App</button>
             </t>
             <button t-else="" type="button" class="btn btn-primary btn-lg w-100" t-on-click="load">Try Again</button>
         </main>
@@ -55,6 +56,8 @@
 
     <t t-name="pan_barcode.Found">
         <button t-if="state.found.count" type="button" class="btn btn-primary btn-lg w-100 mb-3" name="count" t-on-click="() => this.count(state.found.count)">Count this Location</button>
+        <LotInfo t-foreach="state.found.lots || []" t-as="lot" t-key="lot.id" lot="lot" onPrint.bind="printLabel" onSaved.bind="lookAgain"/>
+        <button t-if="state.found.label" type="button" class="btn btn-light border btn-lg w-100 mb-3" name="print_package" t-on-click="() => this.printLabel('stock.package', state.found.label)"><i class="fa fa-print me-2"/>Label</button>
         <t t-if="state.found.requests">
             <h2 class="fs-5">Requested Counts</h2>
             <div class="o_pan_cards">

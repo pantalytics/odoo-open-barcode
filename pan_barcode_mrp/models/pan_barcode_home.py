@@ -27,6 +27,11 @@ class PanBarcode(models.AbstractModel):
         return [*codes, "mrp_operation"] if self._may_make() else codes
 
     @api.model
+    def _new_codes(self):
+        codes = super()._new_codes()
+        return [*codes, "mrp_operation"] if self._may_make() else codes
+
+    @api.model
     def _type_counts(self, picking_type):
         if picking_type.code != "mrp_operation":
             return super()._type_counts(picking_type)

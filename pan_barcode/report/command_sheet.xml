@@ -8,11 +8,12 @@
                     <t t-set="commands" t-value="[
                         ('OBTVALI', env._('Validate')), ('OBTPACK', env._('Put in Pack')),
                         ('OBTUNDO', env._('Undo')), ('OBTPRIN', env._('Print')),
+                        ('OBTSLIP', env._('Print Delivery Slip')), ('OBTSCRA', env._('Scrap')), ('OBTSIGN', env._('Sign')),
                         ('OCDNEXT', env._('Next Product')), ('OCDPREV', env._('Previous Product')),
                         ('OBTYESS', env._('Yes')), ('OBTNOOO', env._('No')),
                         ('OCDDISC', env._('Close the Transfer')), ('OBTCANC', env._('Cancel the Transfer')),
                         ('OBTRETU', env._('Return')), ('OBTHOME', env._('Barcode Home'))]"/>
-                    <table class="table table-bordered text-center">
+                    <table class="table table-bordered text-center" style="width: 100%;">
                         <tr t-foreach="range(0, len(commands), 3)" t-as="row" style="page-break-inside: avoid;">
                             <td t-foreach="commands[row:row + 3]" t-as="command" style="width: 33%;" class="py-4">
                                 <h4 t-out="command[1]"/>
@@ -21,6 +22,19 @@
                             </td>
                         </tr>
                     </table>
+                    <t t-set="types" t-value="env.company._pan_barcode_types()"/>
+                    <t t-if="types">
+                        <h2 class="text-center mb-4" style="page-break-before: always;">Operation Types</h2>
+                        <table class="table table-bordered text-center" style="width: 100%;">
+                            <tr t-foreach="range(0, len(types), 3)" t-as="row" style="page-break-inside: avoid;">
+                                <td t-foreach="types[row:row + 3]" t-as="picking_type" style="width: 33%;" class="py-4">
+                                    <h4 t-out="picking_type.display_name"/>
+                                    <div t-out="picking_type.barcode" t-options="{'widget': 'barcode', 'width': 600, 'height': 100, 'img_style': 'width:200px;height:60px'}"/>
+                                    <small t-out="picking_type.barcode"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </t>
                 </div>
             </t>
         </t>

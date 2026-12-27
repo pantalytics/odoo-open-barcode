@@ -1,13 +1,14 @@
 import { _t } from "@web/core/l10n/translation";
 import { refusedByHand } from "./hand";
-import { Lines, only, SAME, same, sum } from "./lines";
+import { only, SAME, same, sum } from "./lines";
+import { Scraps } from "./scrap";
 import { ok, works, wrong } from "./work";
 
 /** Not in a package, or in the one Odoo planned and nobody scanned. */
 const isLoose = (piece) => !piece.result || piece.result === piece.box;
 
 /** A receipt, delivery, internal transfer or batch while it is scanned. */
-export class Transfer extends Lines {
+export class Transfer extends Scraps {
     constructor(payload) {
         super(payload);
         this.here = null; // the location scanned to take from
@@ -63,17 +64,20 @@ export class Transfer extends Lines {
     // -- a scan --------------------------------------------------------------------------------
 
     scan(scan) {
-        if (!this.document.open) {
+        if (!this.document.open && !this.scraps) {
             return wrong(_t("%s is already done or cancelled.", this.document.name));
         }
         if (scan.many) {
-            return this.scanMany(scan);
+            return this.scraps ? wrong(this.scrapLabels.scan) : this.scanMany(scan);
         }
         if (scan.missing) {
             return wrong(_t("Unknown barcode: %s", scan.missing), { unknown: true });
         }
         if (scan.product || scan.lotName || scan.serialName) {
             return this.item(scan);
+        }
+        if (this.scraps && (scan.dest || scan.location || scan.package)) {
+            return this.scrapFrom({ ...scan, location: scan.dest || scan.location });
         }
         if (scan.dest) {
             return this.scanDestination(scan.dest, scan.typed || scan.chosen);
@@ -101,6 +105,9 @@ export class Transfer extends Lines {
     }
 
     item(scan) {
+        if (this.scraps) {
+            return this.scrapItem(scan);
+        }
         const item = this.complete(scan);
         if ("ok" in item) {
             return item;
@@ -332,12 +339,17 @@ export class Transfer extends Lines {
 
     /** How many Odoo has of exactly this: the place, the lot, the package, the owner. And what was scanned of it here. */
     stockAt(piece) {
-        const names = ["location", "package", "owner"];
-        const tracked = this.isTracked(this.product(piece.product));
-        const lot = (name) => !tracked || (name || "") === (piece.lot_name || "");
-        const quants = (this.records.stock.get(piece.product) || []).filter((quant) => same(quant, piece, names) && lot(this.records.name("lots", quant.lot)));
-        const taken = this.linesOf(piece.product).filter((line) => line.picked && same(line, piece, names) && lot(line.lot_name));
-        return { there: this.round(sum(quants, "qty")), taken: this.round(sum(taken, "base")) };
+        const taken = this.linesOf(piece.product).filter((line) => line.picked && this.isAt(piece, line, line.lot_name));
+        return { there: this.round(sum(this.quantsAt(piece), "qty")), taken: this.round(sum(taken, "base")) };
+    }
+
+    quantsAt(piece) {
+        return (this.records.stock.get(piece.product) || []).filter((quant) => this.isAt(piece, quant, this.records.name("lots", quant.lot)));
+    }
+
+    isAt(piece, other, lotName) {
+        const lot = !this.isTracked(this.product(piece.product)) || (lotName || "") === (piece.lot_name || "");
+        return lot && same(other, piece, ["location", "package", "owner"]);
     }
 
     // -- what is refused or asked ---------------------------------------------------------------
@@ -755,6 +767,9 @@ export class Transfer extends Lines {
     }
 
     setQuantity(target, qty) {
+        if (target.scrap) {
+            return this.scrap(target, qty);
+        }
         const { product: id, lotName } = target;
         const piece = { ...target.piece, ...this.whereIs(target.piece, target.like) };
         const product = this.product(id);

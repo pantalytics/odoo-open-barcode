@@ -1,6 +1,6 @@
 import { _t } from "@web/core/l10n/translation";
 import { Transfer } from "@pan_barcode/core/transfer";
-import { ok, works, wrong } from "@pan_barcode/core/work";
+import { works, wrong } from "@pan_barcode/core/work";
 
 export const ORDER = "mrp.production";
 
@@ -136,105 +136,23 @@ export class Order extends Transfer {
 
     // -- scrap ------------------------------------------------------------------------------------
 
-    /** The next component is not for the product: it is broken. */
-    startScrap() {
-        this.scrapping = true;
-        this.waiting = null;
-        return ok(_t("Scan the component to scrap"), { hold: true });
+    get scrapLabels() {
+        return { button: _t("Scrap a Component"), scan: _t("Scan the component to scrap") };
     }
 
-    get scraps() {
-        return Boolean(this.scrapping || this.waiting?.scrap);
+    get canScrap() {
+        return this.document.open;
     }
 
-    stopScrap() {
-        this.scrapping = false;
-        if (this.waiting?.scrap) {
-            this.waiting = null;
-        }
+    get scrapsAfter() {
+        return false;
     }
 
-    undo() {
-        if (this.scraps) {
-            this.stopScrap();
-            this.touch();
-            return ok(_t("Undone"));
-        }
-        return super.undo();
-    }
-
-    scanMany(scan) {
-        return this.scraps ? wrong(_t("Scan the component to scrap")) : super.scanMany(scan);
-    }
-
-    item(scan) {
-        return this.scraps ? this.scrapItem(scan) : super.item(scan);
-    }
-
-    scrapItem(scan) {
-        // The lot in hand is of what was scanned, not of what is broken.
-        this.lotName = "";
-        const item = this.complete(scan);
-        if (item.hold) {
-            this.waiting.scrap = true;
-            return item;
-        }
-        if ("ok" in item) {
-            return item;
-        }
-        const product = this.product(item.product);
-        if (this.isMade(item.product)) {
+    checkScrap(product) {
+        if (this.isMade(product.id)) {
             return wrong(_t("Validate first. Then scrap %s in Inventory.", product.name));
         }
-        if (!this.isOnDocument(item.product)) {
-            return wrong(this.extraText(product));
-        }
-        if (this.needsPlace(item.product)) {
-            return wrong(_t("Scan the location first"));
-        }
-        const piece = this.piece(item, this.picking);
-        const name = [product.name, item.lotName].filter(Boolean).join(" ");
-        const target = { scrap: true, item, piece, title: name, name: _t("Scrap %s", name), place: "", unit: this.unit(product.uom), qty: item.base, asked: 0, product: item.product };
-        const { location, package: pack } = piece;
-        target.place = _t("From %s", [this.records.name("locations", location), this.records.name("packages", pack)].filter(Boolean).join(", "));
-        this.stopScrap();
-        this.waiting = null;
-        this.current = item.product;
-        this.touch();
-        const message = _t("How many to scrap?");
-        const typing = this.settings.type.typing && product.tracking !== "serial";
-        return !typing ? this.scrap(target, item.base) : ok(message, { hold: true, keypad: target });
-    }
-
-    setQuantity(target, qty) {
-        return target.scrap ? this.scrap(target, qty) : super.setQuantity(target, qty);
-    }
-
-    /** It cannot be undone: so it is asked, each time. */
-    scrap({ item, piece, title: name, place, unit }, qty) {
-        const product = this.product(item.product);
-        if (!(qty > 0)) {
-            return wrong(_t("A quantity of 0 was not booked."));
-        }
-        const { there, taken } = this.stockAt(piece);
-        if (product.storable && qty > this.round(there - taken)) {
-            return wrong(_t("%(name)s: only %(qty)s %(unit)s to scrap. %(place)s", { name, qty: Math.max(this.round(there - taken), 0), unit, place }));
-        }
-        const text = `${name}: ${qty} ${unit}`;
-        const hand = this.handOf(qty === item.base ? item.hand : [...item.hand, "quantity"], piece);
-        const answer = () => {
-            const { owner, location, package: pack } = piece;
-            const ops = this.commit([{ kind: "scrap", product: item.product, lot_name: item.lotName, qty, uom: product.uom, location, package: pack, owner, here: this.here, hand }]);
-            return ok(_t("Scrapped: %s", text), { ops, product: item.product });
-        };
-        return { ok: false, message: _t("Scrap %s?", text), ask: [text], choices: [{ label: _t("Scrap"), answer }] };
-    }
-
-    apply(op, products) {
-        if (op.kind !== "scrap") {
-            return super.apply(op, products);
-        }
-        this.knows(op) && this.now.set(op.uid, []);
+        return super.checkScrap(product);
     }
 }
 

@@ -10,6 +10,7 @@ class Floor {
     static several = 0;
     static boxed = 0;
     static byHand = 0; // typed, chosen, added or with the button of a box
+    static scraps = 0;
 
     constructor(n, mode, owner, products) {
         Object.assign(this, {n, mode, owner, products, names: [], notes: [], wrong: [], log: new Map(), refusals: new Set(), known: new Set()});
@@ -294,7 +295,7 @@ class Floor {
             const planned = cell.result ? "" : this.boxOf(text, transfer);
             const into = {...cell, result: cell.result || planned};
             const piece = {uid: op.uid, ...into, planned, qty: ops.length === 1 && this.mode !== "batch" ? qty : op.qty, picking: op.picking, transfer};
-            this.log.set(op.uid, {worker, kind: "set", cell: into, picking: op.picking, pieces: [piece]});
+            this.log.set(op.uid, {worker, kind: "set", cell: into, like: op.like, picking: op.picking, pieces: [piece]});
             worker.pieces.push(piece);
         }
         if (this.mode === "batch" && ops.length && round(ops.reduce((sum, op) => sum + op.qty - op.base, 0)) !== round(qty - shown)) {
@@ -329,6 +330,8 @@ class Floor {
             const targets = new Set(op.targets);
             const mine = [...now.keys()].filter((piece) => targets.has(piece.uid));
             if (op.kind === "add") {
+                // A box off its pallet: what was packed in it goes with the box from now on.
+                [...now].filter(([, at]) => op.took && at.result === op.took).forEach(([piece, at]) => now.set(piece, {...at, outer: op.took}));
                 op.pieces.forEach((piece) => now.set(piece, {qty: piece.qty, place: piece.dest, result: piece.result, placed: Boolean(piece.dest), packed: Boolean(piece.result && !piece.planned), outer: this.goesSomewhere(piece) ? op.took || piece.planned || undefined : undefined}));
             } else if (op.kind === "undo") {
                 mine.forEach((piece) => now.delete(piece));
@@ -349,11 +352,14 @@ class Floor {
                     now.set(piece, {...at, result: op.name, outer, packed: true, place: home ?? at.place, placed: at.placed || (inside ? inside.placed : home !== undefined)});
                 }
             } else if (op.kind === "set") {
-                [...now.keys()].filter((piece) => isIn(piece, op.cell, op.picking)).forEach((piece) => now.delete(piece));
+                // Of a scan they name: a colleague can have packed that before them, in another box.
+                const [, own] = [...now].find(([piece]) => op.like && piece.uid === op.like && piece.p === op.cell.p && piece.lot === op.cell.lot) || [];
+                const cell = own ? {...op.cell, dest: own.place, result: own.result} : op.cell;
+                [...now.keys()].filter((piece) => isIn(piece, cell, op.picking)).forEach((piece) => now.delete(piece));
                 const [piece] = op.pieces;
-                const outer = op.cell.result && (this.goesWith(now, op.cell.result)?.outer || op.cell.result);
+                const outer = cell.result && (this.goesWith(now, cell.result)?.outer || cell.result);
                 if (piece.qty || this.mode === "count") {
-                    now.set(piece, {qty: piece.qty, place: op.cell.dest, result: op.cell.result, placed: Boolean(op.cell.dest), packed: Boolean(op.cell.result && !piece.planned), typed: true, outer});
+                    now.set(piece, {qty: piece.qty, place: cell.dest, result: cell.result, placed: Boolean(cell.dest), packed: Boolean(cell.result && !piece.planned), typed: true, outer});
                 }
             }
         }
@@ -380,6 +386,7 @@ class Floor {
         if (ops.length !== 1 || ops[0].kind !== "scrap") {
             return this.fail(`scrapped ${qty} of ${cell.p.name}, sent ${ops.map((op) => op.kind)}`);
         }
+        Floor.scraps++;
         this.log.set(ops[0].uid, {worker: this.workers.get(who), kind: "scrap", scrapped: [{...cell, qty}]});
     }
     // Per lot: what of these pieces is in the books when the order is done.

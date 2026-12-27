@@ -105,6 +105,15 @@ keyboard, and without a wrong quantity ending up in the stock. It fits what some
   without naming the right one; in a batch a lot is refused until it is the turn of the transfer it was reserved for.
 - **Target: 100 ms** from the last key to the screen with 300 lines, on a processor 4 times slower than a laptop's.
   Our own part of a scan is about 20 ms of that; the slowest scans are the browser that draws (the first one) or cleans its memory.
+- **The barcode of an operation type** opens a new receipt, internal transfer, pick or order, and the empty one of yours when there is one. Of deliveries it opens
+  the list: those come from an order.
+- **Scrap is not a scan of the document:** it asks what, where, how many and yes, cannot be undone, and is Odoo's own scrap, linked to the transfer. On an open
+  document it is about goods that were not taken yet; on one that is done about where they went. A receipt is validated first. Never more than there is, where Odoo's form only warns.
+  Its moves are not lines of the document. How many there are is not said of what a count hides.
+- **Print offers only what gives something on paper.** The Print command of the sheet keeps printing Picking Operations at once.
+- **The first who scans is the responsible** of a transfer or batch without one. Opening is only looking.
+- **A signature is never replaced** from the scanner.
+- **Properties of a lot** are changed in Odoo's own form, by who may write lots.
 - Chat windows of Odoo are hidden while the app is open: they lie over the buttons on a phone.
 - **By hand is a scan of the same thing**: typed or chosen, it goes the same way, with the same questions. The device says what nobody scanned (`hand`), and
   the server refuses that where the operation type says Required. A typed code and a choice from a list are both by hand; a row that is tapped is a product
@@ -153,7 +162,7 @@ next to Open Manufacturing; what the random run counted by itself is what Odoo h
 10. **New order:** New on Manufacturing, or New Manufacturing Order under a scanned product, asks how many, confirms and reserves. Odoo picks the bill of materials.
     With several warehouses that can make it, there is a button for each: nobody guesses where. The order is of the company of its operation type.
     The screen gives each new order a number, as it does a scan: asked again after a lost answer it is the same order.
-11. **Scrap** is for a component, says what and how many, and cannot be undone: so it asks. It is booked once, by number, like a scan.
+11. **Scrap** on an open order is for a component, with the same questions and rules as on a transfer.
 12. **Rights** are those of Manufacturing and Inventory together.
 13. **Orders of a subcontractor** are not in the lists: their receipt closes them. Goods on that receipt come from the location on their move, not
     from the vendor of the transfer.

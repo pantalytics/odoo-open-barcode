@@ -16,6 +16,7 @@
         "views/barcode_menus.xml",
         "views/stock_picking_type_views.xml",
         "views/stock_picking_views.xml",
+        "views/product_views.xml",
         "views/res_config_settings_views.xml",
     ],
     "assets": {

@@ -231,6 +231,18 @@ class PanBarcode(models.AbstractModel):
             order, config=False
         )
 
+    @api.model
+    def _prints(self, document):
+        if document._name != ORDER:
+            return super()._prints(document)
+        return {"order": _("Production Order")}
+
+    @api.model
+    def _print(self, document, name):
+        if document._name != ORDER:
+            return super()._print(document, name)
+        return self.print_document(document._name, document.id)
+
     # -- next to a shop floor ------------------------------------------------------------------
 
     @api.model

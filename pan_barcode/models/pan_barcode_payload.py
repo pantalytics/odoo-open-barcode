@@ -67,9 +67,9 @@ class PanBarcode(models.AbstractModel):
             "only": products.ids if products is not None else False,
         }
         stock = self.env["stock.quant"]
-        if not counting and not self._source(document).should_bypass_reservation():
+        if not counting and not self._stock_place(document).should_bypass_reservation():
             stock = self._stock(document, found) if found else stock
-            payload["stock"] = [self._stock_values(quant) for quant in stock]
+            payload["stock"] = self._stock_values(stock)
         if products is None:
             payload["settings"] = self._settings(document)
             payload["booked"] = {
@@ -127,7 +127,7 @@ class PanBarcode(models.AbstractModel):
     @api.model
     def _stock(self, document, products):
         domain = Domain("product_id", "in", products.ids) & Domain(
-            "location_id", "child_of", self._source(document).id
+            "location_id", "child_of", self._stock_place(document).id
         )
         return self.env["stock.quant"].search(
             domain & Domain("quantity", ">", 0), limit=STOCK
@@ -268,15 +268,21 @@ class PanBarcode(models.AbstractModel):
         }
 
     @api.model
-    def _stock_values(self, quant):
-        return {
-            "product": quant.product_id.id,
-            "location": quant.location_id.id,
-            "lot": quant.lot_id.id,
-            "package": quant.package_id.id,
-            "owner": quant.owner_id.id,
-            "qty": quant.quantity,
-        }
+    def _stock_values(self, quants):
+        """`hidden`: a count does not tell this quantity, so scrap does not say it either."""
+        hidden = self._count_hidden(quants)
+        return [
+            {
+                "product": quant.product_id.id,
+                "location": quant.location_id.id,
+                "lot": quant.lot_id.id,
+                "package": quant.package_id.id,
+                "owner": quant.owner_id.id,
+                "qty": quant.quantity,
+                **({"hidden": True} if quant in hidden else {}),
+            }
+            for quant in quants
+        ]
 
     @api.model
     def _records(
@@ -413,7 +419,7 @@ class PanBarcode(models.AbstractModel):
         return {
             "records": records,
             # A count does not need it, and it can be a blind one.
-            "stock": [self._stock_values(quant) for quant in stock]
+            "stock": self._stock_values(stock)
             if document._name != "stock.location"
             else [],
             "serials": self._serials(lots, document),

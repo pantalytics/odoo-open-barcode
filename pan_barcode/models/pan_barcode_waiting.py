@@ -55,7 +55,7 @@ class PanBarcode(models.AbstractModel):
         stock = self.env["stock.quant"]
         if "stock" in payload:
             stock = self._stock(document, products) if products else stock
-            payload["stock"] += [self._stock_values(quant) for quant in stock]
+            payload["stock"] += self._stock_values(stock)
         more = self._records(
             document,
             products=products,

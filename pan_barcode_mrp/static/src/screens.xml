@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="pan_barcode_mrp.WorkScreen" t-inherit="pan_barcode.WorkScreen" t-inherit-mode="extension">
-        <xpath expr="//button[@name='undo']" position="after">
-            <button t-if="making and work.document.open" type="button" class="btn btn-light border btn-lg" name="scrap" t-on-click="startScrap"><i class="fa fa-trash-o me-2"/>Scrap a Component</button>
-        </xpath>
         <xpath expr="//section[hasclass('o_pan_current')]" position="after">
             <div t-if="making and work.numbered" class="px-3 py-2 border-bottom d-grid">
                 <button type="button" class="btn btn-light border btn-lg" name="number" t-att-disabled="state.busy" t-on-click="newNumber"><i class="fa fa-plus me-2"/>New Number</button>
@@ -16,6 +13,9 @@
     </t>
 
     <t t-name="pan_barcode_mrp.Home" t-inherit="pan_barcode.Home" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click='reset']" position="attributes">
+            <attribute name="t-if">state.found or state.choosing</attribute>
+        </xpath>
         <xpath expr="//main" position="after">
             <t t-call="pan_barcode_mrp.HowMany"/>
         </xpath>
