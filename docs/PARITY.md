@@ -61,7 +61,7 @@ How Enterprise stores them is not known here, and is not looked up: that side of
 | Scan the destination location: has to before validating; or may | `pan_barcode_destination` | `required`, `optional` |
 | Products that are not on the transfer: allowed; or not | `pan_barcode_extra` | `ask`, `refuse` |
 | Validate without scanning everything (nothing scanned: take all as asked): allowed; or not | `pan_barcode_all` | `True`, `False` |
-| Hide the lots and serial numbers that are reserved | `pan_barcode_hide_lots` | `True`, `False`. Not in this version: made separately |
+| Hide the lots and serial numbers that are reserved | `pan_barcode_hide_lots` | `True`, `False` |
 
 - Ours only, with a default that asks or allows: `pan_barcode_over` (more than asked: `ask`, `refuse`), `pan_barcode_lot` (another lot than reserved: `ask`,
   `refuse`), `pan_barcode_typing` (type quantities: `True`, `False`).
