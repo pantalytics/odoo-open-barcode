@@ -1,6 +1,7 @@
 # Copyright 2026 Pantalytics B.V.
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo import Command
+from odoo.addons.pan_barcode_mrp import uninstall_hook
 from odoo.tests import tagged
 
 from .common import OrderCase
@@ -206,6 +207,21 @@ class TestOrderClose(OrderCase):
         self.assertEqual(self._on_hand(self.table, self.shelf_b), 1)
         self.assertEqual(self._on_hand(self.table), 3)
         self.assertEqual(self._used(order, self.product), 9)
+
+    def test_uninstall(self):
+        """Half scanned orders go on in Odoo alone: no finished line is picked, the order says what is made."""
+        self._bom(self.serial, (self.product, 1))
+        order, other = self._order(self.serial, 3), self._order(qty=5)
+        self._scan(order, self._add(self.serial, 1, lot_name="S-1"))
+        self._scan(other, self._add(self.table, 3), self._add(self.product, 7))
+        uninstall_hook(self.env)
+        for one, made in ((order, 1), (other, 3)):
+            moves = one.move_finished_ids
+            self.assertEqual(one.qty_producing, made)
+            self.assertFalse(any(moves.move_line_ids.mapped("picked")))
+            self.assertFalse(any(moves.mapped("picked")))
+        self.assertEqual(order.lot_producing_ids.name, "S-1")
+        self.assertEqual(sum(self._lines(other, self.product).mapped("quantity")), 7)
 
     def test_changed_while_asked(self):
         order = self._order(qty=2)

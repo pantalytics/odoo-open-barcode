@@ -120,6 +120,7 @@ became one. Lines marked `*` are a choice DESIGN.md did not make; they are in it
 | W22 | Maker | Scans the kit itself as a component | Refused: its parts are scanned | | unit |
 | W23 | Maker | Two companies open: New on Manufacturing of the second one | The order is of the second company | must | unit |
 | W24 | Warehouse worker | Receives goods of a subcontractor | On the stock, off the subcontracting location; the subcontractor's order is not in a list here | must | unit |
+| W25 | Admin | Uninstalls Open Barcode for Manufacturing while orders are half scanned | Odoo alone finishes them with what was scanned; the shelf that was scanned is lost | must | unit; by hand on 27-12-2026 |
 
 ## Counting
 

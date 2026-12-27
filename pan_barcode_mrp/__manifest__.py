@@ -18,5 +18,6 @@
         "web.assets_unit_tests": ["pan_barcode_mrp/static/tests/**/*"],
     },
     "auto_install": True,
+    "uninstall_hook": "uninstall_hook",
     "installable": True,
 }
