@@ -174,7 +174,9 @@ class PanBarcode(models.AbstractModel):
             "lot_name": lot_name,
             "package_id": self._readable("stock.package", scan.get("package")),
             "owner_id": self._readable("res.partner", scan.get("owner")),
-            "location_id": starts[:1] if location not in starts and starts else location,
+            "location_id": starts[:1]
+            if location not in starts and starts
+            else location,
             "product_uom_id": self._uom(product, scan.get("uom")),
             "result_package_id": self._readable("stock.package", scan.get("result")),
             "location_dest_id": dest,
