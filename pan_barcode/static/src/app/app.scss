@@ -1,0 +1,198 @@
+/* An instruction keeps its lines. In the list it is two of them at most: all of it is with the current product. */
+.o_pan_text,
+.o_pan_note_text {
+    white-space: pre-line;
+}
+.o_pan_row .o_pan_text {
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+// For a phone in a gloved hand, in the sun: large, high contrast, nothing that needs a careful finger.
+.o_pan_barcode {
+    font-size: 1rem;
+
+    .btn {
+        min-height: 48px;
+        min-width: 48px;
+        touch-action: manipulation;
+    }
+
+    .btn-lg {
+        min-height: 60px;
+        font-size: 1.25rem;
+        font-weight: 600;
+    }
+
+    .text-muted {
+        color: $gray-700 !important;
+    }
+
+    .o_pan_card {
+        min-height: 88px;
+        padding: 12px;
+    }
+
+    .o_pan_cards {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(auto-fill, minmax(#{"min(100%, 320px)"}, 1fr));
+    }
+
+    .o_pan_message {
+        min-height: 56px;
+        overflow-wrap: anywhere;
+    }
+
+    .o_pan_name {
+        overflow-wrap: anywhere;
+        white-space: normal;
+        line-height: 1.25;
+    }
+
+    .o_pan_image {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+    }
+
+    .o_pan_count {
+        min-width: 112px;
+        min-height: 76px;
+    }
+
+    .o_pan_scroll {
+        min-height: 0;
+        overscroll-behavior: contain;
+    }
+
+    .o_pan_row {
+        min-height: 64px;
+        border-left: 8px solid $gray-400;
+        // Only what is in view is laid out: three hundred lines stay fast on an old phone.
+        content-visibility: auto;
+        contain-intrinsic-size: auto 72px;
+
+        &.o_pan_done {
+            border-left-color: $success;
+            background-color: rgba($success, 0.12);
+        }
+
+        &.o_pan_part {
+            border-left-color: $warning;
+        }
+
+        &.o_pan_over {
+            border-left-color: $danger;
+            background-color: rgba($danger, 0.12);
+        }
+
+        &.o_pan_row_current {
+            outline: 3px solid $o-brand-primary;
+            outline-offset: -3px;
+        }
+    }
+
+    // A transfer of a batch: its colour beside its name, never instead of it. No green, amber or red: those say how far it is.
+    $transfers: #1565c0, #7b1fa2, #00838f, #6d4c41, #c2185b, #37474f, #5c6bc0, #9e6c00;
+
+    .o_pan_transfer {
+        border-left: 8px solid;
+        margin-top: 4px;
+        padding-left: 8px;
+    }
+
+    .o_pan_transfer_name {
+        font-weight: 600;
+    }
+
+    @for $at from 1 through length($transfers) {
+        .o_pan_transfer_#{$at} {
+            border-left-color: nth($transfers, $at);
+        }
+    }
+
+    .o_pan_camera {
+        height: 34vh;
+        flex-shrink: 0;
+    }
+
+    .o_pan_panel {
+        position: fixed;
+        inset: 0;
+        z-index: 1050;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background-color: rgba(#000, 0.5);
+    }
+
+    .o_pan_sheet {
+        width: 100%;
+        max-width: 560px;
+        max-height: 92vh;
+        overflow: auto;
+        background-color: $o-view-background-color;
+        border-radius: 12px 12px 0 0;
+    }
+
+    .o_pan_reasons {
+        max-height: 40vh;
+        overflow: auto;
+        overflow-wrap: anywhere;
+    }
+
+    .o_pan_keys {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    .o_pan_key {
+        font-size: 1.6rem;
+    }
+
+    // Entering something by hand: at the top, a phone puts its keyboard over the rest.
+    .o_pan_panel_top {
+        align-items: flex-start;
+
+        .o_pan_sheet {
+            border-radius: 0 0 12px 12px;
+        }
+    }
+
+    .o_pan_finder {
+        max-height: 92vh;
+    }
+
+    .o_pan_field,
+    .o_pan_tick {
+        min-height: 60px;
+    }
+
+    .o_pan_tick .form-check-input {
+        width: 28px;
+        height: 28px;
+    }
+
+    .o_pan_item {
+        min-height: 60px;
+    }
+
+    @media (min-width: 768px) {
+        .o_pan_panel:not(.o_pan_panel_top) {
+            align-items: center;
+        }
+
+        .o_pan_sheet {
+            border-radius: 12px;
+        }
+    }
+}
+
+// A chat that opens by itself would cover the screen of a phone and catch the scans. It waits in Discuss.
+body:has(.o_pan_barcode) .o-mail-ChatHub {
+    display: none !important;
+}

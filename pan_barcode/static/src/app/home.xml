@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pan_barcode.Home">
+        <header class="o_pan_header d-flex align-items-center gap-2 p-2 border-bottom">
+            <button t-if="state.found" type="button" class="btn btn-light" t-on-click="reset" aria-label="Back"><i class="fa fa-arrow-left"/></button>
+            <button t-else="" type="button" class="btn btn-light" t-on-click="exit" aria-label="Close"><i class="fa fa-times"/></button>
+            <h1 class="fs-3 m-0 flex-grow-1 text-truncate">Barcode</h1>
+            <button type="button" class="btn btn-light" t-on-click="toggleSound" t-att-aria-label="soundLabel"><i class="fa" t-att-class="state.muted ? 'fa-volume-off' : 'fa-volume-up'"/></button>
+            <button type="button" class="btn btn-light" name="type" t-on-click="() => state.typing = true" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
+            <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
+        </header>
+        <QueueStatus/>
+        <Camera t-if="state.camera" onScan.bind="onScan" onError="(text) => { state.camera = false; this.say('wrong', text); }" close="() => state.camera = false"/>
+        <Message message="state.message"/>
+        <EnterCode t-if="state.typing" onScan.bind="onCode" onCode.bind="onCode" close="() => state.typing = false"/>
+        <main class="o_pan_scroll flex-grow-1 overflow-auto p-2 p-md-3">
+            <t t-if="state.found">
+                <t t-call="pan_barcode.Found"/>
+            </t>
+            <t t-elif="state.data">
+                <div class="o_pan_cards">
+                    <button t-foreach="state.data.types" t-as="type" t-key="type.id" type="button" class="o_pan_card btn btn-light border text-start" t-att-data-type="type.id" t-on-click="() => this.openType(type.id)">
+                        <span class="d-flex justify-content-between align-items-center gap-2">
+                            <span class="overflow-hidden">
+                                <strong class="fs-4 d-block text-truncate" t-out="type.name"/>
+                                <span t-if="state.data.warehouses > 1" class="text-muted d-block text-truncate" t-out="type.warehouse"/>
+                                <span class="text-muted">
+                                    <span t-if="type.waiting" class="me-2"><t t-out="type.waiting"/> waiting</span>
+                                    <span t-if="type.late" class="text-danger"><t t-out="type.late"/> late</span>
+                                </span>
+                            </span>
+                            <span class="o_pan_number fs-1 fw-bold" t-att-class="type.ready ? 'text-primary' : 'text-muted'" t-out="type.ready"/>
+                        </span>
+                    </button>
+                    <button t-if="toCount or (!state.data.locations and state.data.stock_location)" type="button" class="o_pan_card btn btn-light border text-start" name="counts" t-on-click="openCounts">
+                        <span class="d-flex justify-content-between align-items-center gap-2">
+                            <strong class="fs-4">Inventory Count</strong>
+                            <span t-if="toCount" class="o_pan_number fs-1 fw-bold text-primary" t-out="toCount"/>
+                        </span>
+                    </button>
+                </div>
+                <t t-if="state.data.locations and state.data.counting.length">
+                    <h2 class="fs-5 mt-3">Counts to Apply</h2>
+                    <div class="o_pan_cards">
+                        <button t-foreach="state.data.counting" t-as="location" t-key="location.id" type="button" class="o_pan_card btn btn-light border text-start" t-on-click="() => this.count(location.id)">
+                            <strong class="fs-5 d-block text-truncate" t-out="location.name"/>
+                            <span class="text-muted"><t t-out="location.count"/> counted</span>
+                        </button>
+                    </div>
+                </t>
+                <button t-if="installs" type="button" class="btn btn-link btn-lg w-100 mt-3" name="install" t-on-click="install"><i class="fa fa-mobile me-2"/>Install App</button>
+            </t>
+            <button t-else="" type="button" class="btn btn-primary btn-lg w-100" t-on-click="load">Try Again</button>
+        </main>
+    </t>
+
+    <t t-name="pan_barcode.Found">
+        <button t-if="state.found.count" type="button" class="btn btn-primary btn-lg w-100 mb-3" name="count" t-on-click="() => this.count(state.found.count)">Count this Location</button>
+        <LotInfo t-foreach="state.found.lots || []" t-as="lot" t-key="lot.id" lot="lot" onPrint.bind="printLabel" onSaved.bind="lookAgain"/>
+        <button t-if="state.found.label" type="button" class="btn btn-light border btn-lg w-100 mb-3" name="print_package" t-on-click="() => this.printLabel('stock.package', state.found.label)"><i class="fa fa-print me-2"/>Label</button>
+        <t t-if="state.found.requests">
+            <h2 class="fs-5">Requested Counts</h2>
+            <div class="o_pan_cards">
+                <button t-foreach="state.found.requests" t-as="location" t-key="location.id" type="button" class="o_pan_card btn btn-light border text-start" t-att-data-location="location.id" t-on-click="() => this.count(location.id, true)">
+                    <strong class="fs-5 d-block text-truncate" t-out="location.name"/>
+                    <span class="text-muted"><t t-out="location.count"/> to count</span>
+                </button>
+            </div>
+        </t>
+        <t t-if="state.found.stock">
+            <h2 class="fs-5">In Stock</h2>
+            <div t-if="!state.found.stock.length" class="text-muted mb-3">Nothing in stock</div>
+            <div t-foreach="state.found.stock" t-as="quant" t-key="quant.id" class="o_pan_quant border-bottom py-2 d-flex justify-content-between gap-3">
+                <span class="text-break">
+                    <strong t-out="quant.product"/>
+                    <span class="d-block"><i class="fa fa-map-marker me-1"/><t t-out="quant.location"/></span>
+                    <span class="text-muted">
+                        <span t-if="quant.lot" class="me-3"><i class="fa fa-barcode me-1"/><t t-out="quant.lot"/></span>
+                        <span t-if="quant.package" class="me-3"><i class="fa fa-archive me-1"/><t t-out="quant.package"/></span>
+                        <span t-if="quant.owner"><i class="fa fa-user me-1"/><t t-out="quant.owner"/></span>
+                    </span>
+                </span>
+                <span t-if="quant.qty !== false" class="text-end flex-shrink-0">
+                    <strong class="fs-4"><t t-out="quant.qty"/> <t t-out="quant.uom"/></strong>
+                    <span class="d-block text-muted"><t t-out="quant.free"/> available</span>
+                </span>
+            </div>
+        </t>
+        <t t-foreach="lists" t-as="list" t-key="list.title">
+            <t t-if="list.cards.length">
+                <h2 class="fs-5 mt-3" t-out="list.title"/>
+                <div class="o_pan_cards">
+                    <TransferCard t-foreach="list.cards" t-as="transfer" t-key="transfer.model + transfer.id" transfer="transfer" onClick="() => this.openWork(transfer)"/>
+                </div>
+            </t>
+        </t>
+    </t>
+
+    <t t-name="pan_barcode.Transfers">
+        <header class="o_pan_header d-flex align-items-center gap-2 p-2 border-bottom">
+            <button type="button" class="btn btn-light" t-on-click="back" aria-label="Back"><i class="fa fa-arrow-left"/></button>
+            <h1 class="fs-3 m-0 flex-grow-1 text-truncate" t-out="state.name"/>
+            <button type="button" class="btn btn-light" name="type" t-on-click="() => state.typing = true" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
+            <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
+            <button type="button" class="btn btn-primary" name="new" t-att-disabled="state.busy" t-on-click="create">New</button>
+        </header>
+        <QueueStatus/>
+        <Camera t-if="state.camera" onScan.bind="onScan" onError="(text) => { state.camera = false; this.say('wrong', text); }" close="() => state.camera = false"/>
+        <Message message="state.message"/>
+        <EnterCode t-if="state.typing" onScan.bind="onCode" onCode.bind="onCode" close="() => state.typing = false"/>
+        <main class="o_pan_scroll flex-grow-1 overflow-auto p-2 p-md-3">
+            <t t-if="state.found" t-call="pan_barcode.Found"/>
+            <t t-else="">
+            <div class="o_pan_cards">
+                <TransferCard t-foreach="state.transfers" t-as="transfer" t-key="transfer.model + transfer.id" transfer="transfer" onClick="() => this.openWork(transfer)"/>
+            </div>
+            <div t-if="!state.transfers.length" class="text-muted text-center p-4">Nothing to do</div>
+            <button t-if="state.transfers.length lt state.total" type="button" class="btn btn-light border btn-lg w-100 mt-2" t-on-click="more">More</button>
+            </t>
+        </main>
+    </t>
+</templates>

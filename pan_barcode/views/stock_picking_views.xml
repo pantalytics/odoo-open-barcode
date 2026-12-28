@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form" model="ir.ui.view">
+        <field name="name">stock.picking.form.pan.barcode</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='do_print_picking']" position="before">
+                <button name="action_pan_barcode" type="object" string="Scan" icon="fa-barcode" groups="stock.group_stock_user"
+                        invisible="not id or state in ('done', 'cancel') or picking_type_code not in ('incoming', 'outgoing', 'internal')"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

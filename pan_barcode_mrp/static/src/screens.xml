@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pan_barcode_mrp.WorkScreen" t-inherit="pan_barcode.WorkScreen" t-inherit-mode="extension">
+        <xpath expr="//section[hasclass('o_pan_current')]" position="after">
+            <div t-if="making and work.numbered" class="px-3 py-2 border-bottom d-grid">
+                <button type="button" class="btn btn-light border btn-lg" name="number" t-att-disabled="state.busy" t-on-click="newNumber"><i class="fa fa-plus me-2"/>New Number</button>
+            </div>
+        </xpath>
+    </t>
+
+    <t t-name="pan_barcode_mrp.HowMany">
+        <Numpad t-if="state.make" name="state.make.name" place="''" unit="state.make.unit" qty="state.make.qty || 1" asked="0" onDone.bind="makeOrder" close="() => state.make = null"/>
+    </t>
+
+    <t t-name="pan_barcode_mrp.Home" t-inherit="pan_barcode.Home" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click='reset']" position="attributes">
+            <attribute name="t-if">state.found or state.choosing</attribute>
+        </xpath>
+        <xpath expr="//main" position="after">
+            <t t-call="pan_barcode_mrp.HowMany"/>
+        </xpath>
+    </t>
+
+    <t t-name="pan_barcode_mrp.Transfers" t-inherit="pan_barcode.Transfers" t-inherit-mode="extension">
+        <xpath expr="//main" position="after">
+            <t t-call="pan_barcode_mrp.HowMany"/>
+        </xpath>
+    </t>
+
+    <t t-name="pan_barcode_mrp.Found" t-inherit="pan_barcode.Found" t-inherit-mode="extension">
+        <xpath expr="//button[@name='count']" position="before">
+            <button t-foreach="state.found.make || []" t-as="make" t-key="make.type" type="button" class="btn btn-primary btn-lg w-100 mb-3" name="make" t-att-data-type="make.type" t-on-click="() => this.askHowMany(make)">New Manufacturing Order<div t-if="make.where" class="small" t-esc="make.where"/></button>
+        </xpath>
+    </t>
+</templates>

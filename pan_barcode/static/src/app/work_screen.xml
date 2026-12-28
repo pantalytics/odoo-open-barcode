@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pan_barcode.WorkScreen">
+        <t t-set="version" t-value="state.version"/>
+        <header class="o_pan_header d-flex align-items-center gap-2 p-2 border-bottom">
+            <button type="button" class="btn btn-light" t-on-click="back" aria-label="Back"><i class="fa fa-arrow-left"/></button>
+            <div class="flex-grow-1 overflow-hidden">
+                <h1 class="fs-5 m-0 text-break"><t t-if="work" t-out="work.document.name"/><t t-else="">Barcode</t></h1>
+                <div class="text-muted text-truncate" t-if="work and !counting and (work.document.partner or work.document.origin or work.document.state !== 'assigned')">
+                    <span t-if="work.document.state !== 'assigned'" class="badge text-bg-warning me-1" t-out="work.document.state_name"/>
+                    <t t-out="work.document.partner"/> <t t-out="work.document.origin"/>
+                </div>
+            </div>
+            <t t-if="state.ready and !state.finished">
+                <span t-if="!counting and progress.all" class="o_pan_progress fs-4 fw-bold flex-shrink-0"><t t-out="progress.done"/>/<t t-out="progress.all"/></span>
+                <button t-if="work.document.open or work.scraps" type="button" class="btn btn-light" name="type" t-on-click="() => this.openHand('code')" aria-label="Enter a Barcode"><i class="fa fa-keyboard-o"/></button>
+                <button type="button" class="btn btn-light" t-on-click="() => state.camera = !state.camera" aria-label="Camera"><i class="fa fa-camera"/></button>
+                <button type="button" class="btn btn-light" name="menu" t-on-click="() => state.menu = !state.menu" aria-label="Menu"><i class="fa fa-ellipsis-v"/></button>
+            </t>
+        </header>
+        <QueueStatus/>
+
+        <div t-if="state.menu" class="o_pan_menu d-grid gap-2 p-2 border-bottom">
+            <button type="button" class="btn btn-light border btn-lg" name="undo" t-on-click="() => this.press('undo')"><i class="fa fa-undo me-2"/>Undo</button>
+            <button t-if="!counting" type="button" class="btn btn-light border btn-lg" name="print" t-on-click="printMenu"><i class="fa fa-print me-2"/>Print</button>
+            <button t-if="!counting and work.canScrap" type="button" class="btn btn-light border btn-lg" name="scrap" t-on-click="startScrap"><i class="fa fa-trash-o me-2"/><t t-out="work.scrapLabels.button"/></button>
+            <button t-if="work.document.sign" type="button" class="btn btn-light border btn-lg" name="sign" t-on-click="sign"><i class="fa fa-pencil-square-o me-2"/>Sign</button>
+            <button t-if="!counting" type="button" class="btn btn-light border btn-lg" name="form" t-on-click="openForm"><i class="fa fa-external-link me-2"/><t t-out="work.labels.form"/></button>
+            <button t-if="!counting" type="button" class="btn btn-light border btn-lg text-danger" name="cancel" t-on-click="askCancel"><i class="fa fa-ban me-2"/><t t-out="work.labels.cancel"/></button>
+            <label t-if="counting and state.ready and !state.finished" class="btn btn-light border btn-lg d-flex justify-content-center align-items-center gap-2">
+                <input type="checkbox" class="form-check-input m-0" name="whole" t-att-checked="work.whole" t-on-change="toggleWhole"/>Count Entire Location
+            </label>
+            <button t-if="counting" type="button" class="btn btn-light border btn-lg text-danger" name="clear" t-on-click="() => this.clearCount()"><i class="fa fa-refresh me-2"/>Start Again</button>
+        </div>
+
+        <div t-if="!state.ready" class="p-4 text-center">
+            <p class="fs-4" t-out="state.failed"/>
+            <button type="button" class="btn btn-primary btn-lg" t-on-click="load">Try Again</button>
+        </div>
+
+        <t t-elif="state.finished">
+            <Message message="state.message" waiting="state.waiting"/>
+            <main class="o_pan_scroll flex-grow-1 overflow-auto p-3">
+                <div class="d-grid gap-2 mb-3">
+                    <button type="button" class="btn btn-primary btn-lg" name="home" t-on-click="back">Next Scan</button>
+                    <t t-if="!counting">
+                        <button type="button" class="btn btn-light border btn-lg" name="print" t-on-click="printMenu"><i class="fa fa-print me-2"/>Print</button>
+                        <button t-if="work.document.sign" type="button" class="btn btn-light border btn-lg" name="sign" t-on-click="sign"><i class="fa fa-pencil-square-o me-2"/>Sign</button>
+                        <button t-if="work.scrapsAfter" type="button" class="btn btn-light border btn-lg" name="scrap" t-on-click="startScrap"><i class="fa fa-trash-o me-2"/>Scrap</button>
+                        <button t-if="props.model === 'stock.picking'" type="button" class="btn btn-light border btn-lg" name="return" t-on-click="makeReturn"><i class="fa fa-reply me-2"/>Return</button>
+                    </t>
+                </div>
+                <t t-if="state.finished.next.length">
+                    <h2 class="fs-5" t-out="work.labels.next"/>
+                    <div class="o_pan_cards">
+                        <TransferCard t-foreach="state.finished.next" t-as="transfer" t-key="transfer.id" transfer="transfer" onClick="() => this.openTransfer(transfer)"/>
+                    </div>
+                </t>
+            </main>
+        </t>
+
+        <t t-else="">
+            <Camera t-if="state.camera" onScan.bind="onScan" onError="(text) => { state.camera = false; this.say('wrong', text); }" close="() => state.camera = false"/>
+            <Message message="state.message" waiting="state.waiting"/>
+            <div t-if="state.message.create" class="px-3 py-2 border-bottom d-grid">
+                <button type="button" class="btn btn-primary btn-lg" name="create" t-on-click="() => this.openHand('create', state.message.create)"><i class="fa fa-plus me-2"/>Create Product</button>
+            </div>
+            <Notes t-if="work.document.notes?.length" notes="work.document.notes"/>
+
+            <div t-if="place" class="o_pan_place px-3 py-1 fw-bold border-bottom"><i class="fa fa-map-marker me-2"/><t t-out="place"/></div>
+
+            <t t-set="now" t-value="current"/>
+            <section t-if="now" class="o_pan_current p-3 border-bottom d-flex gap-3 align-items-center">
+                <img t-if="now.image" t-att-src="now.image" alt="" class="o_pan_image d-none d-sm-block"/>
+                <div class="flex-grow-1 overflow-hidden">
+                    <div class="fs-4 fw-bold o_pan_name" t-out="now.name"/>
+                    <div class="text-muted" t-if="now.lot or now.code"><t t-out="now.lot or now.code"/></div>
+                    <div t-if="now.text" class="o_pan_text" t-out="now.text"/>
+                    <div t-if="now.waiting" class="text-danger fw-bold">Scan the lot or serial number</div>
+                </div>
+                <button type="button" class="o_pan_count btn btn-light border text-center flex-shrink-0" t-on-click="() => this.select(now.product)" t-att-disabled="!work.document.open and !work.scraps" aria-label="Edit Quantity">
+                    <strong class="fs-1" t-out="now.done"/>
+                    <span class="fs-4 text-muted" t-if="now.showAsked and now.asked"> / <t t-out="now.asked"/></span>
+                    <span class="d-block" t-out="now.unit"/>
+                </button>
+            </section>
+            <div t-if="byHand.lot" class="px-3 py-2 border-bottom d-grid">
+                <button type="button" class="btn btn-light border btn-lg" name="lot" t-on-click="() => this.openHand('lot')"><i class="fa fa-list me-2"/>Choose a Lot or Serial Number</button>
+            </div>
+            <t t-if="work.scraps" t-call="pan_barcode.ScrapBar"/>
+
+            <main class="o_pan_scroll flex-grow-1 overflow-auto">
+                <t t-foreach="rows" t-as="row" t-key="row.key">
+                    <h2 t-if="row.part and (row_first or rows[row_index - 1].part !== row.part)" class="o_pan_part fs-6 text-muted bg-light m-0 px-3 py-2 border-bottom" t-out="row.part"/>
+                    <Row row="row" current="row.product === work.current" onClick.bind="select"/>
+                </t>
+                <div t-if="!rows.length" class="text-muted text-center p-4">Nothing here yet</div>
+            </main>
+
+            <div t-if="byHand.product or byHand.location" class="o_pan_hand d-flex gap-2 p-2 border-top">
+                <button t-if="byHand.product" type="button" class="btn btn-light border flex-grow-1" name="add" t-att-disabled="state.busy" t-on-click="() => this.openHand('product')"><i class="fa fa-plus me-2"/>Add Product</button>
+                <button t-if="byHand.location" type="button" class="btn btn-light border flex-grow-1" name="location" t-att-disabled="state.busy" t-on-click="() => this.openHand('location')"><i class="fa fa-map-marker me-2"/>Location</button>
+            </div>
+            <footer t-if="work.document.open" class="o_pan_footer d-flex gap-2 p-2 border-top">
+                <button t-if="!counting and work.settings.packages" type="button" class="btn btn-light border btn-lg flex-grow-1" name="pack" t-att-disabled="state.busy" t-on-click="() => this.press('pack')">Put in Pack</button>
+                <button type="button" class="btn btn-primary btn-lg flex-grow-1" name="validate" t-att-disabled="state.busy" t-on-click="() => this.press('validate')">
+                    <t t-if="state.busy" t-out="state.busy"/>
+                    <t t-elif="counting">Apply</t>
+                    <t t-else="">Validate</t>
+                </button>
+            </footer>
+        </t>
+
+        <div t-if="state.question" t-key="state.message.count" class="o_pan_panel" role="alertdialog">
+            <div class="o_pan_sheet p-3">
+                <h2 t-if="state.question.title" class="fs-3" t-out="state.question.title"/>
+                <ul class="list-unstyled fs-5 o_pan_reasons"><li t-foreach="state.question.lines" t-as="line" t-key="line_index" t-out="line"/></ul>
+                <div class="d-grid gap-3">
+                    <t t-if="state.question.choices">
+                        <button t-foreach="state.question.choices" t-as="choice" t-key="choice_index" type="button" class="btn btn-lg" t-att-class="choice_first ? 'btn-primary' : 'btn-light border'" t-on-click="choice.pick" t-out="choice.label"/>
+                    </t>
+                    <button t-else="" type="button" class="btn btn-primary btn-lg" name="yes" t-on-click="() => state.question.yes()">Take it Anyway</button>
+                    <button type="button" class="btn btn-light border btn-lg" name="no" t-on-click="closeQuestion">Back</button>
+                </div>
+            </div>
+        </div>
+
+        <div t-if="state.choose" class="o_pan_panel" role="alertdialog">
+            <div class="o_pan_sheet p-3">
+                <h2 class="fs-3">Package Type</h2>
+                <div class="d-grid gap-2">
+                    <button t-foreach="state.choose" t-as="type" t-key="type.id" type="button" class="btn btn-light border btn-lg" t-on-click="() => this.choosePackage(type.id)" t-out="type.name"/>
+                    <button type="button" class="btn btn-light border btn-lg" name="no" t-on-click="closeQuestion">Back</button>
+                </div>
+            </div>
+        </div>
+
+        <Numpad t-if="state.keypad" name="state.keypad.name" place="state.keypad.place" unit="state.keypad.unit" qty="state.keypad.qty" asked="state.keypad.asked" packs="packs" adds="state.keypad.adds" onDone.bind="typed" close.bind="closeKeypad"/>
+        <ByHand t-if="state.hand" t-key="state.hand.kind" hand="state.hand" work="work" message="state.message" onScan.bind="onScan" onEnter.bind="enter" onProduct.bind="addProduct" close="() => state.hand = null"/>
+    </t>
+
+    <t t-name="pan_barcode.Row">
+        <button type="button" class="o_pan_row btn w-100 text-start border-bottom rounded-0 px-3 py-2" t-att-class="{ 'o_pan_row_current': props.current }" t-attf-class="o_pan_{{props.row.status}}" t-att-data-product="props.row.product" t-att-data-status="props.row.status" t-on-click="onClick">
+            <span class="d-flex justify-content-between align-items-center gap-3">
+                <span class="overflow-hidden">
+                    <span t-if="props.row.location" class="d-block fw-bold"><i class="fa fa-map-marker me-1"/><t t-out="props.row.location"/></span>
+                    <span class="d-block fs-5 o_pan_name" t-out="props.row.name"/>
+                    <span class="text-muted" t-if="props.row.code" t-out="props.row.code"/>
+                    <span t-if="props.row.text and !props.current" class="o_pan_text d-block text-muted" t-out="props.row.text"/>
+                </span>
+                <span class="fs-3 fw-bold flex-shrink-0 text-end">
+                    <i t-if="props.row.status === 'done'" class="fa fa-check text-success me-1"/>
+                    <i t-if="props.row.status === 'over'" class="fa fa-exclamation-triangle text-danger me-1"/>
+                    <span class="o_pan_qty" t-out="props.row.done"/><t t-if="props.row.showAsked and (props.row.asked or props.row.status === 'over')"> / <span class="o_pan_asked" t-out="props.row.asked"/></t>
+                    <small class="fs-6 fw-normal ms-1" t-out="props.row.unit"/>
+                </span>
+            </span>
+            <span t-foreach="details" t-as="line" t-key="line.id" class="o_pan_detail d-flex justify-content-between gap-3" t-attf-class="{{line.picked ? '' : 'text-muted'}} {{line.colour ? 'o_pan_transfer o_pan_transfer_' + line.colour : ''}}">
+                <span class="text-break">
+                    <span t-if="line.picking" class="me-3 o_pan_transfer_name" t-att-class="{ 'text-success': line.complete }"><i class="fa me-1" t-att-class="line.complete ? 'fa-check' : 'fa-truck'"/><t t-out="line.picking"/></span>
+                    <span t-if="line.lot" class="me-3"><i class="fa fa-barcode me-1"/><t t-out="line.lot"/></span>
+                    <span t-if="line.expires" class="me-3" t-att-class="{ 'text-danger fw-bold': line.expired }"><i class="fa fa-calendar me-1"/><t t-out="line.expires"/></span>
+                    <span t-if="line.package" class="me-3"><i class="fa fa-archive me-1"/><t t-out="line.package"/></span>
+                    <span t-if="line.result" class="me-3"><i class="fa fa-sign-in me-1"/><t t-out="line.result"/></span>
+                    <span t-if="line.dest" class="me-3"><i class="fa fa-long-arrow-right me-1"/><t t-out="line.dest"/></span>
+                    <span t-if="line.owner" class="me-3"><i class="fa fa-user me-1"/><t t-out="line.owner"/></span>
+                    <span t-if="line.user"><i class="fa fa-user-o me-1"/><t t-out="line.user"/></span>
+                </span>
+                <span class="flex-shrink-0"><t t-out="line.qty"/><t t-if="line.asked"> / <t t-out="line.asked"/></t></span>
+            </span>
+        </button>
+    </t>
+
+    <t t-name="pan_barcode.Numpad">
+        <div class="o_pan_panel" role="dialog">
+            <div class="o_pan_sheet p-3">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <strong class="fs-4 o_pan_name" t-out="props.name"/>
+                        <div t-if="props.place" class="o_pan_keypad_place"><i class="fa fa-map-marker me-1"/><t t-out="props.place"/></div>
+                    </div>
+                    <button type="button" class="btn btn-light" t-on-click="props.close" aria-label="Close"><i class="fa fa-times"/></button>
+                </div>
+                <div class="d-flex align-items-center gap-2 my-2">
+                    <button type="button" class="btn btn-light border btn-lg o_pan_key" t-on-click="() => this.step(-1)" aria-label="Less">−</button>
+                    <div class="o_pan_typed flex-grow-1 text-center"><strong class="fs-1" t-out="state.text or '0'"/> <span t-out="props.unit"/></div>
+                    <button type="button" class="btn btn-light border btn-lg o_pan_key" t-on-click="() => this.step(1)" aria-label="More">+</button>
+                </div>
+                <div t-if="props.packs and props.packs.length" class="o_pan_packs d-flex flex-wrap gap-2 mb-2">
+                    <button t-foreach="props.packs" t-as="pack" t-key="pack.id" type="button" class="btn btn-light border flex-grow-1" t-att-data-pack="pack.id" t-on-click="() => this.addPack(pack.qty)">+ <t t-out="pack.name"/></button>
+                </div>
+                <div class="o_pan_keys">
+                    <button t-foreach="keys" t-as="key" t-key="key" type="button" class="btn btn-light border btn-lg o_pan_key" t-att-data-key="key" t-on-click="() => this.press(key)" t-out="key"/>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button t-if="props.asked" type="button" class="btn btn-light border btn-lg flex-grow-1" name="fill" t-on-click="fill">All <t t-out="props.asked"/></button>
+                    <button type="button" class="btn btn-primary btn-lg flex-grow-1" name="ok" t-on-click="done">OK</button>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

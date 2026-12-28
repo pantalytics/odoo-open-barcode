@@ -1,0 +1,61 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_barcode_batch
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: pan_barcode_batch
+#. odoo-python
+#: code:addons/pan_barcode_batch/models/pan_barcode.py:0
+msgid "%s does not fit one transfer. Scan what is in it."
+msgstr "%s past niet op één verplaatsing. Scan wat erin zit."
+
+#. module: pan_barcode_batch
+#. odoo-python
+#: code:addons/pan_barcode_batch/models/pan_barcode.py:0
+msgid "%s is not on this batch."
+msgstr "%s staat niet op deze batch."
+
+#. module: pan_barcode_batch
+#: model:ir.model,name:pan_barcode_batch.model_pan_barcode
+msgid "Barcode"
+msgstr "Barcode"
+
+#. module: pan_barcode_batch
+#. odoo-python
+#: code:addons/pan_barcode_batch/models/pan_barcode.py:0
+msgid "Batch"
+msgstr "Batch"
+
+#. module: pan_barcode_batch
+#: model:ir.model,name:pan_barcode_batch.model_stock_picking_batch
+msgid "Batch Transfer"
+msgstr "Batchverplaatsing"
+
+#. module: pan_barcode_batch
+#: model:ir.model.fields,field_description:pan_barcode_batch.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode_batch.field_stock_picking_batch__display_name
+msgid "Display Name"
+msgstr "Weergavenaam"
+
+#. module: pan_barcode_batch
+#: model:ir.model.fields,field_description:pan_barcode_batch.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode_batch.field_stock_picking_batch__id
+msgid "ID"
+msgstr "ID"
+
+#. module: pan_barcode_batch
+#: model_terms:ir.ui.view,arch_db:pan_barcode_batch.stock_picking_batch_form
+msgid "Scan"
+msgstr "Scan"
+
+#. module: pan_barcode_batch
+#. odoo-python
+#: code:addons/pan_barcode_batch/models/pan_barcode.py:0
+msgid "Wave"
+msgstr "Golf"

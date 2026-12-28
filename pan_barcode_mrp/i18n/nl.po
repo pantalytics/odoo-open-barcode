@@ -1,0 +1,356 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pan_barcode_mrp
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "%(order)s makes lot %(lot)s."
+msgstr "%(order)s maakt partij %(lot)s."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "%(product)s is not on %(order)s."
+msgstr "%(product)s staat niet op %(order)s."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "%s goes in and comes out. Do this one in Manufacturing."
+msgstr "%s gaat erin en komt eruit. Doe deze in Productie."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "%s has no bill of materials."
+msgstr "%s heeft geen stuklijst."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0
+msgid "%s is a kit. Scan its parts."
+msgstr "%s is een kit. Scan de onderdelen."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode.py:0
+msgid "%s is a manufacturing order, not a lot number."
+msgstr "%s is een productieorder, geen partijnummer."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "%s is not a component."
+msgstr "%s is geen onderdeel."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
+msgid "%s is not done."
+msgstr "%s is niet gereed."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0
+msgid "%s is not made here."
+msgstr "%s wordt hier niet gemaakt."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
+msgid "%s: the bill of materials does not allow another quantity."
+msgstr "%s: de stuklijst staat geen andere hoeveelheid toe."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "All Made"
+msgstr "Alles gemaakt"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "As Planned"
+msgstr "Zoals gepland"
+
+#. module: pan_barcode_mrp
+#: model:ir.model,name:pan_barcode_mrp.model_pan_barcode
+msgid "Barcode"
+msgstr "Barcode"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "By-Products"
+msgstr "Bijproducten"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Cancel the Order"
+msgstr "Order annuleren"
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "Choose where to make %s."
+msgstr "Kies waar %s gemaakt wordt."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Components"
+msgstr "Onderdelen"
+
+#. module: pan_barcode_mrp
+#: model:ir.model.fields,field_description:pan_barcode_mrp.field_change_production_qty__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_mrp_production__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_pan_barcode__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_lot__display_name model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_picking_type__display_name
+msgid "Display Name"
+msgstr "Weergavenaam"
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "Enter how many to make."
+msgstr "Vul in hoeveel er gemaakt worden."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Finished Product"
+msgstr "Eindproduct"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.js:0
+msgid "How many to make?"
+msgstr "Hoeveel maken?"
+
+#. module: pan_barcode_mrp
+#: model:ir.model.fields,field_description:pan_barcode_mrp.field_change_production_qty__id model:ir.model.fields,field_description:pan_barcode_mrp.field_mrp_production__id model:ir.model.fields,field_description:pan_barcode_mrp.field_pan_barcode__id model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_lot__id model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_picking_type__id
+msgid "ID"
+msgstr "ID"
+
+#. module: pan_barcode_mrp
+#: model:ir.model,name:pan_barcode_mrp.model_stock_lot
+msgid "Lot/Serial"
+msgstr "Partij/serienummer"
+
+#. module: pan_barcode_mrp
+#: model:ir.model.fields,field_description:pan_barcode_mrp.field_stock_lot__pan_barcode_production_id
+msgid "Made by Scanning On"
+msgstr "Gemaakt door scannen op"
+
+#. module: pan_barcode_mrp
+#: model:ir.model,name:pan_barcode_mrp.model_mrp_production
+msgid "Manufacturing Order"
+msgstr "Productieorder"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.js:0
+msgid "Manufacturing Orders"
+msgstr "Productieorders"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "More used than the bill of materials says"
+msgstr "Meer gebruikt dan de stuklijst zegt"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.xml:0
+msgid "New Manufacturing Order"
+msgstr "Nieuwe productieorder"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.xml:0
+msgid "New Number"
+msgstr "Nieuw nummer"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Next Manufacturing Orders"
+msgstr "Volgende productieorders"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.js:0
+msgid "Not connected. Scan again."
+msgstr "Geen verbinding. Scan opnieuw."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.js:0
+msgid "Not connected. Try again."
+msgstr "Geen verbinding. Probeer het opnieuw."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.js:0
+msgid "Not counted. Finish the quantity first."
+msgstr "Niet geteld. Maak eerst de hoeveelheid af."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Not everything was scanned"
+msgstr "Niet alles is gescand"
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
+msgid "Nothing was scanned."
+msgstr "Er is niets gescand."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Nothing was scanned. Take everything as planned?"
+msgstr "Er is niets gescand. Alles nemen zoals gepland?"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Only What Was Scanned"
+msgstr "Alleen wat gescand is"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Open in Manufacturing"
+msgstr "Openen in Productie"
+
+#. module: pan_barcode_mrp
+#: model:ir.model,name:pan_barcode_mrp.model_stock_picking_type
+msgid "Picking Type"
+msgstr "Soort bewerking"
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode.py:0
+msgid "Production Order"
+msgstr "Productieorder"
+
+#. module: pan_barcode_mrp
+#: model_terms:ir.ui.view,arch_db:pan_barcode_mrp.mrp_production_form_view
+msgid "Scan"
+msgstr "Scannen"
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
+msgid "Scan %s first."
+msgstr "Scan eerst %s."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.js:0
+msgid "Scan a manufacturing order"
+msgstr "Scan een productieorder"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Scan the component to scrap"
+msgstr "Scan het af te keuren onderdeel"
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
+msgid "Scan the lot or serial number of %s."
+msgstr "Scan het partij- of serienummer van %s."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/screens.js:0
+msgid "Scan the product to make"
+msgstr "Scan het te maken product"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Scrap a Component"
+msgstr "Onderdeel afkeuren"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Take Everything"
+msgstr "Alles nemen"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "The finished product was not scanned"
+msgstr "Het eindproduct is niet gescand"
+
+#. module: pan_barcode_mrp
+#: model:ir.model.fields,help:pan_barcode_mrp.field_stock_lot__pan_barcode_production_id
+msgid "The manufacturing order where this lot was made in the Barcode app. When the scan is undone and the lot is used nowhere, it is deleted again."
+msgstr "De productieorder waarop deze partij in de Barcode-app is gemaakt. Wordt de scan ongedaan gemaakt en is de partij nergens gebruikt, dan wordt ze weer verwijderd."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "This document does not exist any more."
+msgstr "Dit document bestaat niet meer."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "This is an order of %s. Switch to that company first."
+msgstr "Dit is een order van %s. Schakel eerst naar dat bedrijf."
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "This is done. Scan the next order."
+msgstr "Dit is gereed. Scan de volgende order."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "This is for users of Manufacturing."
+msgstr "Dit is voor gebruikers van Productie."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_home.py:0
+msgid "Unknown barcode: %s"
+msgstr "Onbekende barcode: %s"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#: code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Validate Anyway"
+msgstr "Toch bevestigen"
+
+#. module: pan_barcode_mrp
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_book.py:0 code:addons/pan_barcode_mrp/static/src/order.js:0
+msgid "Validate first. Then scrap %s in Inventory."
+msgstr "Bevestig eerst. Keur %s daarna af in Voorraad."
+
+#. module: pan_barcode_mrp
+#. odoo-python
+#: code:addons/pan_barcode_mrp/models/pan_barcode_validate.py:0
+msgid "Work orders to do: %s"
+msgstr "Werkorders te doen: %s"
